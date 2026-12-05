@@ -44,7 +44,7 @@ button{cursor:pointer}
 .logo{width:36px;height:36px;border-radius:50%;background:var(--ink);display:grid;place-items:center}
 .logo svg{width:20px;height:20px}
 .brand b{font:800 17px/1 'Inter Tight',Inter,sans-serif;letter-spacing:-.02em}
-.live{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--mut);border-left:1px solid var(--ln);padding-left:10px;margin-left:2px}
+.live{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--mut)}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--mut);flex:none}
 .live.ok .dot{background:var(--live);box-shadow:0 0 0 0 rgba(0,184,100,.6);animation:ping 2s infinite}
 .live.err .dot{background:var(--err)}.live.err{color:var(--err);white-space:normal}
@@ -54,12 +54,12 @@ button{cursor:pointer}
 .srch input{width:100%;height:100%;border:0;background:none;border-radius:26px;padding:0 18px 0 46px;font-size:16px;outline-offset:-3px}
 .srch input::placeholder{color:var(--mut)}
 .fchip{height:26px;border-radius:13px;border:0;background:#00a35a;color:#fff;font:700 12px/1 'Inter Tight',Inter,sans-serif;padding:0 9px 0 7px;margin-left:2px;white-space:nowrap;flex:none;display:inline-flex;align-items:center;gap:5px}.fchip svg{width:15px;height:15px;flex:none}
-.fchip[hidden]{display:none}@media(max-width:400px){.brand:has(.fchip:not([hidden])) .lv{display:none}}.fchip.soft{background:rgba(0,163,90,.14);color:var(--ok)}
+.fchip[hidden]{display:none}@media(max-width:300px){.brand:has(.fchip:not([hidden])) .lv{display:none}}.fchip.soft{background:rgba(0,163,90,.14);color:var(--ok)}
 @media(max-width:760px){.bar{left:10px;right:10px;flex-wrap:wrap;gap:8px}.brand{height:44px;padding-right:12px}.brand b{font-size:15px}.logo{width:30px;height:30px}.srch{flex:1 1 100%;height:48px}}
 </style>
 <div id="map" role="application" aria-label="Carte des véhicules en temps réel"></div>
 <div class="bar">
-  <div class="brand glass"><span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="color:var(--solid)"><rect x="4" y="4" width="16" height="13" rx="3"/><path d="M4 11h16M8 21l1.5-4M16 21l-1.5-4"/></svg></span><b>Rouen en direct</b><span class="live" id="pill"><span class="dot"></span><span id="stat">Connexion…</span></span><button type="button" class="fchip" id="fchip" hidden aria-label="Transports gratuits : voir le détail"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z"/><path d="M14 6v12" stroke-dasharray="2 2"/></svg><span id="ftxt">Bus gratuits</span></button></div>
+  <div class="brand glass" role="banner" aria-label="Rouen en direct"><span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="color:var(--solid)"><rect x="4" y="4" width="16" height="13" rx="3"/><path d="M4 11h16M8 21l1.5-4M16 21l-1.5-4"/></svg></span><span class="live" id="pill"><span class="dot"></span><span id="stat">Connexion…</span></span><button type="button" class="fchip" id="fchip" hidden aria-label="Transports gratuits : voir le détail"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z"/><path d="M14 6v12" stroke-dasharray="2 2"/></svg><span id="ftxt">Bus gratuits</span></button></div>
   <label class="srch glass"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Ligne, arrêt ou n° de véhicule" aria-label="Rechercher une ligne, un arrêt ou un numéro de véhicule" autocomplete="off"></label>
 </div>
 <style>
