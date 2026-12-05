@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-PcXgyjFFqhYr2s/MKt/mh8P3x7rwyxVRSBNEc80sbKE=' 'sha256-FCKr558eCohia78E2NXlUYR00uLGHp/PDSD2o1O8uxk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-TFqiluHTTI8xeiwD4nuDSNl8iHvU63HZ0St8UBRlkoU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<script>try{var c=JSON.parse(localStorage.getItem('rouen-cfg')||'{}');if(c.theme==='dark'||c.theme==='light')document.documentElement.dataset.theme=c.theme}catch(e){}</script>
+<script>if(window.top!==window.self){document.documentElement.style.display='none';try{window.top.location.replace(window.location.href)}catch(e){}}
+try{var c=JSON.parse(localStorage.getItem('rouen-cfg')||'{}');if(c.theme==='dark'||c.theme==='light')document.documentElement.dataset.theme=c.theme}catch(e){}</script>
 <meta name="theme-color" id="tcol" content="#f4f5f7">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -387,6 +388,29 @@ if(!Array.isArray(cfg.hide))cfg.hide=[];
 function lineShown(k){if(!k)return true;let fl=[];try{if(selLine===k)return true;fl=favL}catch(e){}if(cfg.onlyFav&&fl.length)return fl.includes(k);return !cfg.hide.includes(k)}
 const isDarkNow=()=>cfg.theme==='dark'||(cfg.theme==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);
 document.documentElement.dataset.theme=cfg.theme==='auto'?'':cfg.theme;
+
+/* ---------- stockage chiffré des données personnelles (lieux, trajets, destinations) ----------
+   AES-GCM 256 bits, IV aléatoire par écriture ; la clé est générée non exportable et gardée dans IndexedDB :
+   le contenu de localStorage n'est jamais lisible en clair (sauvegardes, extraction du profil, outils). */
+const SEC=(()=>{let kp=null,warned=false;
+  const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open('rouen-sec',1);r.onupgradeneeded=()=>r.result.createObjectStore('k');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+  const key=()=>kp||(kp=(async()=>{const db=await idb();
+    let k=await new Promise((res,rej)=>{const q=db.transaction('k').objectStore('k').get('main');q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)});
+    if(!k){k=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+      await new Promise((res,rej)=>{const tx=db.transaction('k','readwrite');tx.objectStore('k').put(k,'main');tx.oncomplete=res;tx.onerror=()=>rej(tx.error)})}
+    return k})().catch(e=>{kp=null;throw e}));
+  const b64=u=>{let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)};
+  const ub=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+  async function set(name,obj){try{const k=await key(),iv=crypto.getRandomValues(new Uint8Array(12));
+      const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},k,new TextEncoder().encode(JSON.stringify(obj))));
+      localStorage.setItem(name,'enc1:'+b64(iv)+':'+b64(ct))}
+    catch(e){/* jamais d'écriture en clair : sans chiffrement disponible, les données restent en mémoire pour la session */
+      try{localStorage.removeItem(name)}catch(_){}if(!warned){warned=true;try{toast('Stockage sécurisé indisponible dans ce navigateur : tes lieux et trajets ne seront pas gardés après fermeture','warn',5000)}catch(_){}}}}
+  async function get(name,def){let raw=null;try{raw=localStorage.getItem(name)}catch(e){}if(raw==null)return def;
+    if(!raw.startsWith('enc1:')){let v=def;try{v=JSON.parse(raw)}catch(e){}await set(name,v);return v} /* ancienne donnée en clair : chiffrée au passage */
+    try{const [,a,b]=raw.split(':'),pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub(a)},await key(),ub(b));return JSON.parse(new TextDecoder().decode(pt))}catch(e){return def}}
+  function wipe(){kp=null;try{indexedDB.deleteDatabase('rouen-sec')}catch(e){}}
+  return {get,set,wipe}})();
 const BASE='https://gtfs.bus-tracker.fr/gtfs-rt/tcar/';
 const P_POS=3000,P_TU=30000;
 const $=id=>document.getElementById(id);
@@ -714,7 +738,7 @@ function consentCard(){if(!(geoMode===null||consentAsk))return '';
 function privacyLine(){const lab={precise:'précise',approx:'approximative',off:'désactivée'}[geoMode]||'non choisie';
   return `<p class="note">Localisation : ${lab} · <a href="#" data-geoedit="1">modifier</a> · <a href="#" data-wipe="1">effacer mes données</a>. Tes lieux, trajets et réglages sont enregistrés uniquement dans ce navigateur. Services contactés : bus-tracker.fr (positions et horaires), OpenFreeMap (fond de carte), OpenStreetMap (marche, vélo, tracés : points arrondis à ≈ 10 m), IGN Géoplateforme (recherche d'adresse : le texte tapé), Atmo France (pollution), Lovélo (stations, si activé). Aucun cookie, aucune mesure d'audience.</p>`}
 function wipe(){if(!confirmWipe){confirmWipe=true;toast('Touche à nouveau « effacer mes données » pour confirmer','warn',4000);setTimeout(()=>{confirmWipe=false},4000);return}
-  try{['rouen-live','rouen-places','rouen-trips','rouen-geo','rouen-cfg','rouen-favs','rouen-flines','rouen-tour','rouen-ld'].forEach(k=>localStorage.removeItem(k));sessionStorage.removeItem('rouen-sent')}catch(e){}stopGeo();location.reload()}
+  try{['rouen-live','rouen-places','rouen-trips','rouen-geo','rouen-cfg','rouen-favs','rouen-flines','rouen-tour','rouen-ld'].forEach(k=>localStorage.removeItem(k));SEC.wipe();sessionStorage.removeItem('rouen-sent')}catch(e){}stopGeo();location.reload()}
 $('geo').addEventListener('click',()=>locate(false));$('loc').addEventListener('click',()=>locate(true));
 $('pick').addEventListener('click',()=>{picking=!picking;$('pick').classList.toggle('on',picking);$('orig').textContent=picking?'Touche la carte à ton point de départ':(origin?origin.label:'Non défini')});
 map.on('click',e=>{if(!picking)return;picking=false;$('pick').classList.remove('on');setOrigin(e.latlng.lat,e.latlng.lng,'Point choisi sur la carte',true)});
@@ -780,9 +804,9 @@ function favsHtml(){const c=counts();
   return fl+`<div><h2>Mes arrêts</h2><div class="list">${favs.map(name=>{const i=byName.get(name)[0],d=nextDeps(i,3);
     return `<button type="button" class="row fav" data-s="${i}"><span><span class="ttl ell">${esc(name)}</span><span class="fdl">${d.length?d.map(({tu,x})=>`<span class="fd" style="${cv(R[tu.rk])}"><b>${esc(R[tu.rk].n)}</b><span class="ell">${esc(tu.head||'')}</span><em>${esc(mins(x.d))}<i>min</i></em></span>`).join(''):`<span class="note">${tuOk?'Aucun passage prévu prochainement':'Horaires en chargement…'}</span>`}</span></span></button>`}).join('')}</div></div>`}
 /* dernière destination demandée depuis chaque lieu enregistré, pour proposer le prochain départ en y arrivant */
-let LD={};try{LD=JSON.parse(localStorage.getItem('rouen-ld')||'{}')}catch(e){}
+let LD={};
 function rememberDest(A,RAo,RBo){try{if(!RBo||RBo.me)return;const pl=RAo&&RAo.place?places.find(x=>x.id===RAo.place):RAo&&RAo.me&&me?placeNear(me[0],me[1],meAccV):null;if(!pl)return;
-  const B=RBo.place?{place:RBo.place}:{lat:RBo.lat,lon:RBo.lon,label:RBo.label};if(RBo.place===pl.id)return;LD[pl.id]=B;localStorage.setItem('rouen-ld',JSON.stringify(LD))}catch(e){}}
+  const B=RBo.place?{place:RBo.place}:{lat:RBo.lat,lon:RBo.lon,label:RBo.label};if(RBo.place===pl.id)return;LD[pl.id]=B;SEC.set('rouen-ld',LD)}catch(e){}}
 let qgC=null;
 function quickGo(){if(!me||mode||selLine||selStop!=null||onBoard)return '';const P=placeNear(me[0],me[1],meAccV);if(!P)return '';const now=Date.now();
   let j=null,dest=null;
@@ -935,8 +959,8 @@ function raptor(src,dst,t0,K=4){
     return {legs,arr,rides:legs.filter(l=>l.type==='ride').length}}
 }
 /* ---------- points, lieux, temps de sortie ---------- */
-let places=[];try{places=JSON.parse(localStorage.getItem('rouen-places')||'[]')}catch(e){}
-const savePlaces=()=>{try{localStorage.setItem('rouen-places',JSON.stringify(places))}catch(e){}try{drawHome()}catch(e){}};
+let places=[];
+const savePlaces=()=>{SEC.set('rouen-places',places);try{drawHome()}catch(e){}};
 const ICO_HOME='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9v11h13V9"/><path d="M10 20v-6h4v6"/></svg>',ICO_PIN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>';
 const isHome=p=>!!p&&/^(domicile|maison|chez moi)$/i.test(String(p.name).trim());
 const plIco=p=>`<i class="plico${isHome(p)?' home':''}" aria-hidden="true">${isHome(p)?ICO_HOME:ICO_PIN}</i>`;
@@ -1110,8 +1134,15 @@ $('plsave').addEventListener('click',()=>{const n=$('plname').value.trim().slice
   if(plEdit){const p=places.find(x=>x.id===plEdit);Object.assign(p,{name:n,exit:ex,lat:plPt.lat,lon:plPt.lon})}else places.push({id:'p'+Date.now(),name:n,exit:ex,lat:plPt.lat,lon:plPt.lon});
   savePlaces();plEdit=null;plPt=null;$('plname').value='';$('plloc').value='';$('plexit').value='2';$('plform').open=false;renderPlaces();renderTrips();compute();toast('Lieu enregistré','ok')});
 /* ---------- trajets programmés ---------- */
-let trips=[];try{trips=JSON.parse(localStorage.getItem('rouen-trips')||'[]')}catch(e){}
-const saveTrips=()=>{try{localStorage.setItem('rouen-trips',JSON.stringify(trips))}catch(e){}};
+let trips=[];
+/* données personnelles : chargées déchiffrées puis validées (types, bornes) */
+const okPt=p=>p&&typeof p==='object'&&(p.me===true||typeof p.place==='string'||(Number.isFinite(p.lat)&&Number.isFinite(p.lon)));
+const secReady=Promise.all([SEC.get('rouen-places',[]),SEC.get('rouen-trips',[]),SEC.get('rouen-ld',{})]).then(([pl,tr,ld])=>{
+  places=(Array.isArray(pl)?pl:[]).filter(p=>p&&typeof p.id==='string'&&typeof p.name==='string'&&Number.isFinite(p.lat)&&Number.isFinite(p.lon)).map(p=>Object.assign(p,{name:p.name.slice(0,60),exit:Math.max(0,Math.min(30,+p.exit||0))})).slice(0,50);
+  trips=(Array.isArray(tr)?tr:[]).filter(x=>x&&typeof x.id==='string'&&typeof x.name==='string'&&okPt(x.a)&&okPt(x.b)&&/^\d\d:\d\d$/.test(x.time)&&Array.isArray(x.days)).map(x=>Object.assign(x,{name:x.name.slice(0,40)})).slice(0,50);
+  LD=ld&&typeof ld==='object'&&!Array.isArray(ld)?Object.fromEntries(Object.entries(ld).filter(([k,v])=>typeof k==='string'&&okPt(v))):{};
+  try{drawHome()}catch(e){}planCache.clear();lastTop='';render();if(mode==='trips')renderTrips();try{checkTrips()}catch(e){}}).catch(()=>{});
+const saveTrips=()=>{SEC.set('rouen-trips',trips)};
 const DAYS=['D','L','M','M','J','V','S'],DN=['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
 let tA=null,tB=null,tEdit=null;
 wireField($('ta'),$('sta'),it=>{tA=it;$('ta').value=ptLabel(it)},{});
@@ -1430,10 +1461,10 @@ paneK.addEventListener('click',e=>{const b=e.target.closest('[data-lang]');if(b)
 
 if(selLine){drawLine();const bb=bounds(R[selLine]);if(bb.isValid())fitTo(bb)}
 try{if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})})}).catch(()=>{})/* pas de rechargement : la page est déjà chargée depuis le réseau (le cache ne sert que hors connexion) */}}catch(e){}
-netStyle();updStops();render();pollPos();try{const go=new URLSearchParams(location.search).get('go');if(go){history.replaceState(null,'',location.pathname);localStorage.setItem('rouen-tour','1');
+netStyle();updStops();render();pollPos();try{const go=new URLSearchParams(location.search).get('go');if(go){history.replaceState(null,'',location.pathname);localStorage.setItem('rouen-tour','1');secReady.then(()=>{
   if(go==='home'){const h=homePlace();if(h){RA={me:true};RB={place:h.id};openMode('route')}else{openMode('settings');toast('Définis d\'abord ton domicile','warn',3000)}}
   else if(go==='route')openMode('route');
-  else if(go==='favs'){snapI=1;applySheet();if(!favs.length&&!favL.length)toast('Ajoute tes arrêts et lignes en favoris avec ☆','',3000)}}
+  else if(go==='favs'){snapI=1;applySheet();if(!favs.length&&!favL.length)toast('Ajoute tes arrêts et lignes en favoris avec ☆','',3000)}})}
   else if(!localStorage.getItem('rouen-tour'))setTimeout(()=>{if(tourI<0)tourStart()},2500)}catch(e){}setTimeout(pollTu,800);setTimeout(pollAl,1600);setTimeout(pollFree,2400);if(geoMode==='precise'||geoMode==='approx')watchMe();
 }
 </script>
