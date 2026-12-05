@@ -1120,7 +1120,7 @@ function renderTickets(){if(mode!=='tickets')return;const fr=tkLang==='fr',sat=n
 paneK.addEventListener('click',e=>{const b=e.target.closest('[data-lang]');if(b){tkLang=b.dataset.lang;renderTickets()}});
 
 if(selLine){drawLine();const bb=bounds(R[selLine]);if(bb.isValid())fitTo(bb)}
-try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js')}catch(e){}
+try{if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})})}).catch(()=>{});let rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(rl)return;rl=true;if(!document.hidden&&!mode&&!selVeh)location.reload()})}}catch(e){}
 netStyle();updStops();render();pollPos();setTimeout(pollTu,800);setTimeout(pollAl,1600);setTimeout(pollFree,2400);if(geoMode==='precise'||geoMode==='approx')watchMe();
 }
 </script>
