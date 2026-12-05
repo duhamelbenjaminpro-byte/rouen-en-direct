@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-XwYEyM3pLEwNuXTglNhiJe73/o7x60Y67XvwepJQveo='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-3/sKfiIjEgGPzw3jHNbDLKvCvIjLJG2dFcKtXCWxlBk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script>if(window.top!==window.self){document.documentElement.style.display='none';try{window.top.location.replace(window.location.href)}catch(e){}}
 try{var c=JSON.parse(localStorage.getItem('rouen-cfg')||'{}');if(c.theme==='dark'||c.theme==='light')document.documentElement.dataset.theme=c.theme}catch(e){}</script>
@@ -78,7 +78,7 @@ button{cursor:pointer}
 <div class="ctl">
   <button type="button" class="glass" id="bikeb" aria-pressed="false" aria-label="Vélos Lovélo en libre-service"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="17" r="3.5"/><circle cx="18.5" cy="17" r="3.5"/><path d="M5.5 17 9 9h6l3.5 8M9 9 7.5 6H5.5M15 9l-3 8h-6.5"/></svg></button>
   <button type="button" class="glass" id="gear" aria-label="Réglages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
-  <div class="grp2 glass"><button type="button" id="zin" aria-label="Zoomer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button><button type="button" id="zout" aria-label="Dézoomer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14"/></svg></button></div>
+  <div class="grp2 glass zbtn"><button type="button" id="zin" aria-label="Zoomer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button><button type="button" id="zout" aria-label="Dézoomer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14"/></svg></button></div>
   <button type="button" class="glass" id="loc" aria-label="Me localiser"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></svg></button>
 </div>
 <style>
@@ -265,6 +265,7 @@ a.row{text-decoration:none}.tkr .num{box-shadow:inset 0 0 0 2px var(--ink)}
 .bus.l .dir{right:auto;left:calc(var(--h)*-.3)}
 .bus .dir svg,.bus.l .dir svg{position:static;inset:auto;width:68%;height:68%;transform:rotate(var(--hd,0deg));transition:transform .6s ease;filter:none}
 @media(prefers-reduced-motion:reduce){.bus .dir svg{transition:none}}
+@media (hover:none) and (pointer:coarse){.ctl .zbtn{display:none}}
 .sp.hn span{display:none}
 .chip.hid{opacity:.35;background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--c)}
 .chip.sm{min-height:36px;min-width:44px;font-size:14px;border-radius:9px;padding:0 9px}
@@ -476,10 +477,14 @@ if(!vec){const esri=n=>`https://server.arcgisonline.com/ArcGIS/rest/services/Can
   map.createPane('labels').style.zIndex=380;map.getPane('labels').style.pointerEvents='none';
   L.tileLayer(esri('Reference'),{pane:'labels',maxZoom:19,maxNativeZoom:16,detectRetina:true}).addTo(map)}
 /* ---------- feuille mobile, recentrage ---------- */
-const sheet=$('sheet'),mq=matchMedia('(max-width:760px)'),SNAPF=()=>[Math.min(.3,150/innerHeight),.45,.88];let snapI=0;
+const sheet=$('sheet'),mq=matchMedia('(max-width:760px)'),SNAPF=()=>[Math.min(.3,peekPx()/innerHeight),.45,.88];
+/* marge basse du téléphone (barre de gestes), mesurée une fois */
+let sabV=null;function SAB(){if(sabV==null){try{const d=document.createElement('div');d.style.cssText='position:fixed;bottom:0;height:0;visibility:hidden;padding-bottom:env(safe-area-inset-bottom,0px)';document.body.appendChild(d);sabV=d.offsetHeight;d.remove()}catch(e){sabV=0}}return sabV}
+/* hauteur repliée : jusqu'au bas des boutons d'action (et de la carte « prochain départ » si elle est là) */
+function peekPx(){try{const c=$('top').querySelector('.cta');if(c&&panel.scrollTop<4){const sa=SAB(),v=c.getBoundingClientRect().bottom-sheet.getBoundingClientRect().top+18+sa;if(v>60&&v<400)return Math.round(v)}}catch(e){}return 128}let snapI=0;
 const sheetH=()=>mq.matches?Math.round(innerHeight*SNAPF()[snapI]):0;
 function applySheet(px){if(!mq.matches){sheet.style.removeProperty('--sh-h');document.documentElement.style.setProperty('--sheet','0px');return}
-  const h=px==null?sheetH():px;sheet.style.setProperty('--sh-h',h+'px');document.documentElement.style.setProperty('--sheet',h+'px');document.body.classList.toggle('tall',h>innerHeight-330)}
+  const h=px==null?sheetH():px;try{setTimeout(syncHist,0)}catch(e){}sheet.style.setProperty('--sh-h',h+'px');document.documentElement.style.setProperty('--sheet',h+'px');document.body.classList.toggle('tall',h>innerHeight-330)}
 {const hd=$('handle');let y0=null,h0=0,moved=0;
   hd.addEventListener('pointerdown',e=>{y0=e.clientY;h0=sheet.getBoundingClientRect().height;moved=0;hd.setPointerCapture(e.pointerId);sheet.classList.add('drag')});
   hd.addEventListener('pointermove',e=>{if(y0==null)return;const d=y0-e.clientY;moved=Math.max(moved,Math.abs(d));applySheet(Math.max(90,Math.min(innerHeight*.92,h0+d)))});
@@ -705,7 +710,7 @@ function refresh(){try{updStops()}catch(e){}drawLine();drawVeh();drawStop();pain
 function selectLine(k,fit=true){if(!R[k])return;try{if(k!==selLine&&detours.has(k))setTimeout(()=>toast(`<b>${esc(R[k].n)} : déviation probable</b><br>Chemin réel en pointillés orange.`,'warn',4500),300)}catch(e){}mode='';jLayer.clearLayers();if(k!==selLine)selBr='';selLine=k;selStop=null;if(selVeh&&(!V.get(selVeh)||V.get(selVeh).v.rk!==k)){selVeh=null;follow=false}refresh();if(fit){const b=bounds(R[k]);if(b.isValid())fitTo(b)}}
 function selectVehicle(id){if(picking||pickFor)return;mode='';jLayer.clearLayers();const o=V.get(id);if(!o)return;selVeh=id;follow=true;selStop=null;if(o.v.rk)selLine=o.v.rk;peek();refresh();centerOn(o.disp,Math.max(map.getZoom(),15));panel.scrollTop=0}
 function openStop(i){if(picking||pickFor)return;mode='';jLayer.clearLayers();selStop=i;selVeh=null;selLine=null;follow=false;q.value='';peek();refresh();centerOn([S[i][1],S[i][2]],Math.max(map.getZoom(),16));panel.scrollTop=0}
-function home(){mode='';jLayer.clearLayers();selBr='';selLine=null;selVeh=null;selStop=null;follow=false;refresh()}
+function home(){mode='';jLayer.clearLayers();selBr='';selLine=null;selVeh=null;selStop=null;follow=false;if(mq.matches&&snapI>0){snapI=0;applySheet()}refresh()}
 map.on('dragstart',()=>{if(follow){follow=false;render()}if(mq.matches&&snapI>0){snapI=0;applySheet()}});
 /* toucher la carte dans le vide : on revient d'un cran (véhicule → ligne → toutes les lignes) */
 /* seul un vrai toucher bref et immobile compte : pas un glissement, un pincement, un double-tap pour zoomer ni un appui long */
@@ -718,7 +723,19 @@ map.on('click',e=>{if(picking||pickFor||mode)return;const tg=e.originalEvent&&e.
   if(TAP.moved||Date.now()-TAP.t>450)return;
   if(TAP.timer){tapCancel();return} /* 2e toucher rapide = double-tap zoom */
   TAP.timer=setTimeout(()=>{TAP.timer=0;if(selVeh){selVeh=null;follow=false;refresh()}else if(selLine||selStop)home()},320)});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(picking){picking=false;$('pick').classList.remove('on')}else if(selVeh){selVeh=null;follow=false;refresh()}else home()}});
+/* un cran en arrière : visite, bulle, choix sur la carte, bus, puis ligne/arrêt/écran → accueil */
+function goBack(){try{if(tourI>=0){tourEnd();return true}}catch(e){}
+  if(map._popup&&map.hasLayer(map._popup)){map.closePopup();return true}
+  if(picking){picking=false;$('pick').classList.remove('on');return true}
+  if(selVeh){selVeh=null;follow=false;refresh();return true}
+  if(mq.matches&&snapI>0&&!mode&&!selLine&&selStop==null){snapI=0;applySheet();return true}
+  if(selLine||selStop!=null||mode){home();return true}return false}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')goBack()});
+/* historique : une entrée « appli » tant qu'on n'est pas à l'accueil ; « retour » la consomme et remonte d'un cran */
+let histIgnore=false;
+function isDeep(){try{return !!(selVeh||selLine||selStop!=null||mode||tourI>=0||(mq.matches&&snapI>0))}catch(e){return false}}
+function syncHist(){const st=history.state&&history.state.rd;if(isDeep()&&!st){history.pushState({rd:1},'')}else if(!isDeep()&&st){histIgnore=true;history.back()}}
+addEventListener('popstate',()=>{if(histIgnore){histIgnore=false;return}goBack();setTimeout(syncHist,0)});
 
 /* ---------- trajet ---------- */
 let manual=false,meAcc=null,me=null,meWatch=null,meAccV=0;
@@ -850,7 +867,7 @@ function quickGo(){if(!me||mode||selLine||selStop!=null||onBoard)return '';const
   return `<button type="button" class="qgo" data-a="qgo"><span class="qk">Depuis ${plIco(P)} ${esc(P.name)}</span><b class="ell">→ ${esc(B?B.label:'')}</b><span class="qr">${legHtml(j)}</span><span class="qt">${left<=0?'<em>Pars maintenant</em>':`Pars dans <em>${left} min</em> · ${hm(j.ready)}`} · arrivée ${hm(j.arr)}</span></button>`}
 let qgDest=null;
 let lastTop='';
-function render(){
+function render(){setTimeout(()=>{try{syncHist();if(mq.matches&&snapI===0){const h=sheetH(),c=parseFloat(sheet.style.getPropertyValue('--sh-h'))||0;if(Math.abs(h-c)>2)applySheet()}}catch(e){}},0);
   try{updFree()}catch(e){}
   paneR.hidden=mode!=='route';paneT.hidden=mode!=='trips';paneK.hidden=mode!=='tickets';paneS.hidden=mode!=='settings';
   if(mode){top.innerHTML='';lastTop='';list.innerHTML='';plan.hidden=true;if(mode==='route')renderRoute();else if(mode==='trips')renderTrips();else if(mode==='settings')renderSettings();else renderTickets();return}
@@ -1426,10 +1443,10 @@ const TOUR=[
   {s:'#loc',t:'Ta position',d:'Sert à trouver les arrêts proches, calculer la marche et savoir quand tu es dans un bus. Elle n’est demandée qu’avec ton accord et reste sur ton téléphone.'},
   {s:'#gear',t:'Réglages',d:'Thème jour / nuit, ton domicile et ton temps pour sortir, ta vitesse de marche, les lignes affichées sur la carte. Tu peux y <b>revoir cette visite</b>.'}];
 let tourI=-1,tourEl=null;
-function tourEnd(){tourI=-1;if(tourEl){tourEl.remove();tourEl=null}try{localStorage.setItem('rouen-tour','1')}catch(e){}removeEventListener('resize',tourDraw)}
+function tourEnd(){tourI=-1;setTimeout(syncHist,0);if(tourEl){tourEl.remove();tourEl=null}try{localStorage.setItem('rouen-tour','1')}catch(e){}removeEventListener('resize',tourDraw)}
 function tourStart(){tourI=0;if(!tourEl){tourEl=document.createElement('div');tourEl.className='tour';tourEl.innerHTML='<div class="tspot"></div><div class="tcard" role="dialog" aria-modal="true" aria-labelledby="tct"></div>';document.body.appendChild(tourEl);
   tourEl.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.tn==='next'){if(tourI>=TOUR.length-1)tourEnd();else{tourI++;tourDraw()}}else if(b.dataset.tn==='prev'){tourI=Math.max(0,tourI-1);tourDraw()}else if(b.dataset.tn==='skip')tourEnd()})}
-  addEventListener('resize',tourDraw);tourDraw()}
+  addEventListener('resize',tourDraw);tourDraw();setTimeout(syncHist,0)}
 function tourTarget(sel){const W=innerWidth,H=innerHeight,top=sheet.getBoundingClientRect().top,cx=W/2,cy=Math.min(H,top)/2;let best=null,bd=1e9;
   for(const el of document.querySelectorAll(sel)){const r=el.getBoundingClientRect();if(!(r.width>0&&r.height>0&&r.left>=4&&r.right<=W-4&&r.top>=4&&r.bottom<=H-20)||getComputedStyle(el).opacity==='0')continue;
     if(!panel.contains(el)&&!el.closest('.bar,.ctl')&&r.bottom>top-10)continue; /* élément de carte caché par le panneau */
