@@ -604,8 +604,16 @@ function openStop(i){if(picking||pickFor)return;mode='';jLayer.clearLayers();sel
 function home(){mode='';jLayer.clearLayers();selBr='';selLine=null;selVeh=null;selStop=null;follow=false;refresh()}
 map.on('dragstart',()=>{if(follow){follow=false;render()}if(mq.matches&&snapI>0){snapI=0;applySheet()}});
 /* toucher la carte dans le vide : on revient d'un cran (véhicule → ligne → toutes les lignes) */
+/* seul un vrai toucher bref et immobile compte : pas un glissement, un pincement, un double-tap pour zoomer ni un appui long */
+const TAP={x:0,y:0,t:0,n:0,moved:false,timer:0};const mapEl=map.getContainer();
+mapEl.addEventListener('pointerdown',e=>{TAP.n++;if(TAP.n>1){TAP.moved=true;return}TAP.x=e.clientX;TAP.y=e.clientY;TAP.t=Date.now();TAP.moved=false},{passive:true});
+mapEl.addEventListener('pointermove',e=>{if(TAP.n&&Math.hypot(e.clientX-TAP.x,e.clientY-TAP.y)>8)TAP.moved=true},{passive:true});
+const tapUp=()=>{TAP.n=Math.max(0,TAP.n-1)};mapEl.addEventListener('pointerup',tapUp,{passive:true});mapEl.addEventListener('pointercancel',e=>{tapUp();TAP.moved=true},{passive:true});
+const tapCancel=()=>{clearTimeout(TAP.timer);TAP.timer=0};map.on('movestart zoomstart dblclick',tapCancel);
 map.on('click',e=>{if(picking||pickFor||mode)return;const tg=e.originalEvent&&e.originalEvent.target;if(tg&&tg.closest&&tg.closest('.leaflet-interactive,.leaflet-marker-icon'))return;
-  if(selVeh){selVeh=null;follow=false;refresh()}else if(selLine||selStop)home()});
+  if(TAP.moved||Date.now()-TAP.t>450)return;
+  if(TAP.timer){tapCancel();return} /* 2e toucher rapide = double-tap zoom */
+  TAP.timer=setTimeout(()=>{TAP.timer=0;if(selVeh){selVeh=null;follow=false;refresh()}else if(selLine||selStop)home()},320)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(picking){picking=false;$('pick').classList.remove('on')}else if(selVeh){selVeh=null;follow=false;refresh()}else home()}});
 
 /* ---------- trajet ---------- */
