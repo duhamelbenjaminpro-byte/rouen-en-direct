@@ -603,6 +603,9 @@ function selectVehicle(id){if(picking||pickFor)return;mode='';jLayer.clearLayers
 function openStop(i){if(picking||pickFor)return;mode='';jLayer.clearLayers();selStop=i;selVeh=null;selLine=null;follow=false;q.value='';peek();refresh();centerOn([S[i][1],S[i][2]],Math.max(map.getZoom(),16));panel.scrollTop=0}
 function home(){mode='';jLayer.clearLayers();selBr='';selLine=null;selVeh=null;selStop=null;follow=false;refresh()}
 map.on('dragstart',()=>{if(follow){follow=false;render()}if(mq.matches&&snapI>0){snapI=0;applySheet()}});
+/* toucher la carte dans le vide : on revient d'un cran (véhicule → ligne → toutes les lignes) */
+map.on('click',e=>{if(picking||pickFor||mode)return;const tg=e.originalEvent&&e.originalEvent.target;if(tg&&tg.closest&&tg.closest('.leaflet-interactive,.leaflet-marker-icon'))return;
+  if(selVeh){selVeh=null;follow=false;refresh()}else if(selLine||selStop)home()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(picking){picking=false;$('pick').classList.remove('on')}else if(selVeh){selVeh=null;follow=false;refresh()}else home()}});
 
 /* ---------- trajet ---------- */
