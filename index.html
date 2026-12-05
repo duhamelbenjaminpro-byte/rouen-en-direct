@@ -233,6 +233,9 @@ a.row{text-decoration:none}.tkr .num{box-shadow:inset 0 0 0 2px var(--ink)}
 .al.dvn .k{color:#ff8a00}
 #paneS .pane select,#paneS select,#paneS input[type=number]{height:40px;border:1px solid var(--ln);border-radius:12px;padding:0 10px;background:var(--solid);font-size:16px;color:var(--ink)}#paneS input[type=number]{width:80px}
 .sp.hn span{display:none}
+.plico{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--sub);color:var(--mut);flex:none}.plico svg{width:18px;height:18px}
+.plico.home{background:#2f6bff;color:#fff}
+.hmk{width:30px;height:30px;border-radius:50%;background:#2f6bff;color:#fff;display:grid;place-items:center;border:2.5px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.35);cursor:pointer}.hmk svg{width:16px;height:16px}
 .star{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--ln);background:var(--solid);color:var(--mut);font-size:22px;line-height:1;display:grid;place-items:center;cursor:pointer}.star.on{color:#f5a400;border-color:#f5a400;background:rgba(245,164,0,.1)}
 .row.fav{grid-template-columns:minmax(0,1fr);align-items:start}
 .fdl{display:grid;gap:5px;margin-top:7px}
@@ -876,7 +879,10 @@ function raptor(src,dst,t0,K=4){
 }
 /* ---------- points, lieux, temps de sortie ---------- */
 let places=[];try{places=JSON.parse(localStorage.getItem('rouen-places')||'[]')}catch(e){}
-const savePlaces=()=>{try{localStorage.setItem('rouen-places',JSON.stringify(places))}catch(e){}};
+const savePlaces=()=>{try{localStorage.setItem('rouen-places',JSON.stringify(places))}catch(e){}try{drawHome()}catch(e){}};
+const ICO_HOME='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9v11h13V9"/><path d="M10 20v-6h4v6"/></svg>',ICO_PIN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>';
+const isHome=p=>!!p&&/^(domicile|maison|chez moi)$/i.test(String(p.name).trim());
+const plIco=p=>`<i class="plico${isHome(p)?' home':''}" aria-hidden="true">${isHome(p)?ICO_HOME:ICO_PIN}</i>`;
 const placeNear=(lat,lon,acc)=>places.find(p=>dist(lat,lon,p.lat,p.lon)<=Math.max(90,(acc||0)+40));
 function resolvePt(pt){if(!pt)return null;if(pt.me){if(!me)return null;const pl=placeNear(me[0],me[1],meAccV);return {lat:me[0],lon:me[1],label:pl?`${pl.name} (tu y es)`:'Ma position',exit:pl?pl.exit:0}}
   if(pt.place){const pl=places.find(x=>x.id===pt.place);if(!pl)return null;return {lat:pl.lat,lon:pl.lon,label:pl.name,exit:pl.exit}}
@@ -948,9 +954,9 @@ let geoT=null,geoAC=null;
 function suggest(inp,box,cb,opts={}){
   const q0=inp.value.trim(),ql=q0.toLowerCase(),items=[];
   if(!opts.noMe)items.push({me:true,label:'Ma position',sub:me?'Position GPS en direct':'Autorise la localisation'});
-  places.forEach(p=>{if(!ql||p.name.toLowerCase().includes(ql))items.push({place:p.id,label:p.name,sub:`Lieu enregistré · ${p.exit} min pour sortir`})});
+  places.forEach(p=>{if(!ql||p.name.toLowerCase().includes(ql))items.push({place:p.id,label:p.name,ico:plIco(p),sub:`${isHome(p)?'Chez toi':'Lieu enregistré'} · ${p.exit} min pour sortir`})});
   if(ql.length>=2)[...byName.keys()].filter(n=>n.toLowerCase().includes(ql)).slice(0,5).forEach(n=>{const i=byName.get(n)[0];items.push({lat:S[i][1],lon:S[i][2],label:n,sub:'Arrêt'})});
-  const draw=(extra=[])=>{const all=items.concat(extra);box.hidden=!all.length;box.innerHTML=all.map((it,k)=>`<button type="button" class="row" data-k="${k}" style="grid-template-columns:minmax(0,1fr)"><span><span class="ttl ell">${esc(it.label)}</span><span class="sub2">${esc(it.sub||'')}</span></span></button>`).join('');
+  const draw=(extra=[])=>{const all=items.concat(extra);box.hidden=!all.length;box.innerHTML=all.map((it,k)=>`<button type="button" class="row" data-k="${k}" style="grid-template-columns:${it.ico?'auto ':''}minmax(0,1fr)">${it.ico||''}<span><span class="ttl ell">${esc(it.label)}</span><span class="sub2">${esc(it.sub||'')}</span></span></button>`).join('');
     box.onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;const it=all[+b.dataset.k];box.hidden=true;cb(it)}};
   draw();
   clearTimeout(geoT);if(ql.length>=4){geoT=setTimeout(async()=>{try{if(geoAC)geoAC.abort();geoAC=new AbortController();
@@ -1037,7 +1043,7 @@ function openMode(m){if(!m){home();return}mode=m;selLine=null;selVeh=null;selSto
   if(m==='route'){$('ra').value=ptLabel(RA);$('rb').value=ptLabel(RB);compute()}if(m==='trips')renderTrips();if(m==='tickets')renderTickets();panel.scrollTop=0;peek()}
 /* ---------- lieux enregistrés ---------- */
 let plPt=null,plEdit=null;
-function renderPlaces(){plist.innerHTML=places.length?`<div class="list">${places.map(p=>`<div class="row" style="grid-template-columns:minmax(0,1fr) auto"><span><span class="ttl">${esc(p.name)}</span><span class="sub2">${p.exit} min pour sortir · reconnu dans un rayon de 90 m</span></span><span class="acts"><button class="btn sm" type="button" data-pe="${esc(p.id)}">Modifier</button><button class="btn sm" type="button" data-pd="${esc(p.id)}">Supprimer</button></span></div>`).join('')}</div>`:'<div class="empty">Aucun lieu. Ajoute ton domicile : l\'appli comptera ton temps pour sortir dès que tu y es.</div>'}
+function renderPlaces(){plist.innerHTML=places.length?`<div class="list">${places.map(p=>`<div class="row" style="grid-template-columns:auto minmax(0,1fr) auto">${plIco(p)}<span><span class="ttl">${esc(p.name)}</span><span class="sub2">${p.exit} min pour sortir · reconnu dans un rayon de 90 m</span></span><span class="acts"><button class="btn sm" type="button" data-pe="${esc(p.id)}">Modifier</button><button class="btn sm" type="button" data-pd="${esc(p.id)}">Supprimer</button></span></div>`).join('')}</div>`:'<div class="empty">Aucun lieu. Ajoute ton domicile : l\'appli comptera ton temps pour sortir dès que tu y es.</div>'}
 wireField($('plloc'),$('spl'),it=>{if(it.me){if(me){plPt={lat:me[0],lon:me[1],label:'Ma position actuelle'};$('plloc').value=plPt.label}else{locate(false);toast('Localisation en cours, réessaie dans un instant','')}}else{const r=resolvePt(it);plPt={lat:r.lat,lon:r.lon,label:r.label};$('plloc').value=r.label}},{});
 $('plsave').addEventListener('click',()=>{const n=$('plname').value.trim().slice(0,40),ex=Math.max(0,Math.min(30,+$('plexit').value||0));if(!n||!plPt){toast('Indique un nom et un emplacement','warn');return}
   if(plEdit){const p=places.find(x=>x.id===plEdit);Object.assign(p,{name:n,exit:ex,lat:plPt.lat,lon:plPt.lon})}else places.push({id:'p'+Date.now(),name:n,exit:ex,lat:plPt.lat,lon:plPt.lon});
@@ -1246,13 +1252,18 @@ function detourNote(rk){const d=detours.get(rk),ns=unservedFor(rk);if(!d&&!ns.le
     :`<div class="al dvn"><span class="k">Arrêts non desservis</span><b>Signalés par l'exploitant</b>${lst}</div>`}
 /* ---------- réglages ---------- */
 const paneS=$('paneS');
-function homePlace(){return places.find(p=>/^(domicile|maison|chez moi)$/i.test(p.name.trim()))||null}
+function homePlace(){return places.find(isHome)||null}
+/* domicile sur la carte : petite maison */
+map.createPane('homeP').style.zIndex=620;let homeMk=null;
+function drawHome(){if(homeMk){map.removeLayer(homeMk);homeMk=null}const h=homePlace();if(!h||h.lat==null)return;
+  homeMk=L.marker([h.lat,h.lon],{pane:'homeP',keyboard:false,title:h.name,icon:L.divIcon({className:'vi',iconSize:[30,30],iconAnchor:[15,15],html:`<div class="hmk">${ICO_HOME}</div>`})}).on('click',()=>{RB={place:h.id,label:h.name};openMode('route');toast('Itinéraire pour rentrer','',1600)}).addTo(map)}
+drawHome();
 function renderSettings(){if(mode!=='settings')return;
   paneS.querySelectorAll('[data-th]').forEach(b=>b.classList.toggle('on',b.dataset.th===cfg.theme));
   paneS.querySelectorAll('[data-sg]').forEach(b=>b.classList.toggle('on',b.dataset.sg===geoMode));
   $('sSpd').value=[3.5,4.5,6,15].includes(spd)?String(spd):'4.5';$('sMrg').value=String(arrMargin);$('sLead').value=String(cfg.lead||10);$('sHS').checked=!!cfg.hideHS;
   const h=homePlace();
-  $('sHome').innerHTML=h?`<div class="fld" style="gap:10px"><label class="inl" for="sExit">Temps pour sortir de chez moi</label><input id="sExit" type="number" min="0" max="30" step="1" value="${h.exit}" inputmode="numeric"> <span class="note">min</span></div><p class="note" style="margin-top:6px">Le temps entre « prêt·e à la porte » et « dans la rue » (escaliers, ascenseur…). Compté quand tu pars de ${esc(h.name)} ou quand ta position montre que tu y es.</p>`
+  $('sHome').innerHTML=h?`<div class="fld" style="gap:10px"><i class="plico home" aria-hidden="true">${ICO_HOME}</i><label class="inl" for="sExit">Temps pour sortir de chez moi</label><input id="sExit" type="number" min="0" max="30" step="1" value="${h.exit}" inputmode="numeric"> <span class="note">min</span></div><p class="note" style="margin-top:6px">Le temps entre « prêt·e à la porte » et « dans la rue » (escaliers, ascenseur…). Compté quand tu pars de ${esc(h.name)} ou quand ta position montre que tu y es.</p>`
     :`<p class="note">Aucun domicile enregistré. Ajoute-le pour que ton temps de sortie soit compté automatiquement.</p><div class="acts" style="margin-top:8px"><button class="btn sm on" type="button" id="sAddHome">Définir mon domicile</button></div>`;
   const ex=$('sExit');if(ex)ex.addEventListener('change',()=>{const v=Math.max(0,Math.min(30,+ex.value||0));h.exit=v;savePlaces();planCache.clear();toast('Temps de sortie : '+v+' min','',1800)});
   const ad=$('sAddHome');if(ad)ad.addEventListener('click',()=>{openMode('trips');$('plform').open=true;$('plname').value='Domicile';$('plexit').value='2';setTimeout(()=>$('plform').scrollIntoView({block:'start',behavior:'smooth'}),60)})}
