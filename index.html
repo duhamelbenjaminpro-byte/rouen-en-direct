@@ -234,6 +234,9 @@ a.row{text-decoration:none}.tkr .num{box-shadow:inset 0 0 0 2px var(--ink)}
 .al.dvn .k{color:#ff8a00}
 #paneS .pane select,#paneS select,#paneS input[type=number]{height:40px;border:1px solid var(--ln);border-radius:12px;padding:0 10px;background:var(--solid);font-size:16px;color:var(--ink)}#paneS input[type=number]{width:80px}
 .sp.hn span{display:none}
+.chip.hid{opacity:.35;background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--c)}
+.chip.sm{min-height:36px;min-width:44px;font-size:14px;border-radius:9px;padding:0 9px}
+.star.eye svg{width:20px;height:20px}.star.eye.off{color:var(--warn);border-color:var(--warn)}
 .plico{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--sub);color:var(--mut);flex:none}.plico svg{width:18px;height:18px}
 .plico.home{background:#2f6bff;color:#fff}
 .hmk{width:30px;height:30px;border-radius:50%;background:#2f6bff;color:#fff;display:grid;place-items:center;border:2.5px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.35);cursor:pointer}.hmk svg{width:16px;height:16px}
@@ -330,6 +333,7 @@ a.row{text-decoration:none}.tkr .num{box-shadow:inset 0 0 0 2px var(--ink)}
         <label class="inl">Marge à l'arrivée <select id="sMrg"><option value="0">0 min</option><option value="2">2 min</option><option value="3">3 min</option><option value="5">5 min</option></select></label>
         <label class="inl">Alerte avant départ <select id="sLead"><option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option><option value="20">20 min</option></select></label></div></div>
       <div><h2>Localisation</h2><div class="seg" id="sGeo"><button type="button" data-sg="precise">Précise</button><button type="button" data-sg="approx">Approximative</button><button type="button" data-sg="off">Désactivée</button></div></div>
+      <div><h2>Lignes sur la carte</h2><label class="tg"><input type="checkbox" id="sOF"><span>Afficher seulement mes lignes favorites</span></label><p class="note" id="sOFn" style="margin:6px 0 10px"></p><div id="sLines"></div><div class="acts" style="margin-top:10px"><button class="btn sm" type="button" id="sAll">Tout afficher</button><button class="btn sm" type="button" id="sNone">Tout masquer</button></div><p class="note" style="margin-top:6px">Touche une ligne pour la masquer ou l'afficher. Une ligne masquée reste accessible : quand tu l'ouvres, elle s'affiche.</p></div>
       <div><h2>Carte</h2><label class="tg"><input type="checkbox" id="sHS"><span>Masquer les véhicules hors service (sans course en cours, retour au dépôt, ne prenant pas de voyageurs)</span></label></div>
       <div><h2>Mes données</h2><p class="note">Lieux, trajets et réglages sont enregistrés uniquement dans ce navigateur.</p><div class="acts" style="margin-top:8px"><button class="btn sm" type="button" id="sWipe">Effacer mes données</button></div></div>
     </section>
@@ -352,6 +356,9 @@ a.row{text-decoration:none}.tkr .num{box-shadow:inset 0 0 0 2px var(--ink)}
 {
 let cfg={theme:'auto',hideHS:true,lead:10};try{Object.assign(cfg,JSON.parse(localStorage.getItem('rouen-cfg')||'{}'))}catch(e){}
 const saveCfg=()=>{try{localStorage.setItem('rouen-cfg',JSON.stringify(cfg))}catch(e){}};
+if(!Array.isArray(cfg.hide))cfg.hide=[];
+/* lignes affichées sur la carte : la ligne ouverte reste toujours visible */
+function lineShown(k){if(!k)return true;let fl=[];try{if(selLine===k)return true;fl=favL}catch(e){}if(cfg.onlyFav&&fl.length)return fl.includes(k);return !cfg.hide.includes(k)}
 const isDarkNow=()=>cfg.theme==='dark'||(cfg.theme==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);
 document.documentElement.dataset.theme=cfg.theme==='auto'?'':cfg.theme;
 const BASE='https://gtfs.bus-tracker.fr/gtfs-rt/tcar/';
@@ -433,10 +440,10 @@ const lineLayer=L.layerGroup().addTo(map),stopLayer=L.layerGroup().addTo(map);
 const IMP=r=>r.t===1?5:/^T\d$/.test(r.n)?4.5:/^F\d$/.test(r.n)?3.5:2.4;
 const netRoutes=Object.entries(R).filter(([k,r])=>group(r)!=='Scolaires'&&kindOf(r)!=='mini'&&r.n!=='Astuce Pro').sort((a,b)=>IMP(a[1])-IMP(b[1]));
 const casing=dark?'#0f1115':'#ffffff',casePolys=[];
-for(const [k,r] of netRoutes)for(const i of (r.ds||r.s)){const c=L.polyline(geo(i).pts,{renderer:rAll,color:casing,opacity:1,interactive:false,lineCap:'round',lineJoin:'round'});c._w=IMP(r);casePolys.push(c);c.addTo(map)}
-for(const [k,r] of netRoutes)for(const i of (r.ds||r.s)){const p=L.polyline(geo(i).pts,{renderer:rAll,color:hex(r.c),opacity:1,lineCap:'round',lineJoin:'round'});p._w=IMP(r);p.on('click',()=>{if(!picking)selectLine(k)});p.bindTooltip(esc(r.n),{sticky:true});allPolys.push(p);p.addTo(map)}
+for(const [k,r] of netRoutes)for(const i of (r.ds||r.s)){const c=L.polyline(geo(i).pts,{renderer:rAll,color:casing,opacity:1,interactive:false,lineCap:'round',lineJoin:'round'});c._w=IMP(r);c._k=k;casePolys.push(c);c.addTo(map)}
+for(const [k,r] of netRoutes)for(const i of (r.ds||r.s)){const p=L.polyline(geo(i).pts,{renderer:rAll,color:hex(r.c),opacity:1,lineCap:'round',lineJoin:'round'});p._w=IMP(r);p._k=k;p.on('click',()=>{if(!picking&&lineShown(k))selectLine(k)});p.bindTooltip(esc(r.n),{sticky:true});allPolys.push(p);p.addTo(map)}
 function netStyle(){const z=map.getZoom(),f=z<=11?.55:z<=12?.7:z<=13?.85:z<=15?1:1.3,dim=selLine||selStop!=null||(typeof mode!=='undefined'&&mode==='route'&&rRes.length);
-  allPolys.forEach(p=>p.setStyle({weight:p._w*f,opacity:dim?.18:.95}));casePolys.forEach(c=>c.setStyle({weight:p_w(c)*f+(dim?0:2.6),opacity:dim?0:.9}))}
+  allPolys.forEach(p=>p.setStyle({weight:p._w*f,opacity:!lineShown(p._k)?0:dim?.18:.95}));casePolys.forEach(c=>c.setStyle({weight:p_w(c)*f+(dim?0:2.6),opacity:dim||!lineShown(c._k)?0:.9}))}
 const p_w=c=>c._w;
 map.on('zoomend',netStyle);
 new ResizeObserver(()=>map.invalidateSize()).observe($('map'));
@@ -458,7 +465,7 @@ const brOfShape=i=>(D.mb&&D.mb[i]&&BR[D.mb[i]])?D.mb[i]:'';
 const brOf=v=>v&&v.rk==='90'&&v.shape>=0?brOfShape(v.shape):'';
 function kindOf(r){if(!r)return 'bus';if(r.t===1)return 'metro';if(r.t===4)return 'boat';if(/^T\d$/.test(r.n))return 'teor';if(/^Filo|^Astuce Pro$/.test(r.n)||r.n==='51')return 'mini';return 'bus'}
 function paint(o){
-  const hs=cfg.hideHS&&!o.v.rev&&onBoard!==o.v.id&&selVeh!==o.v.id;if(hs!==o.hs){o.hs=hs;o.m.setOpacity(hs?0:1)}
+  const hs=(cfg.hideHS&&!o.v.rev||!lineShown(o.v.rk))&&onBoard!==o.v.id&&selVeh!==o.v.id;if(hs!==o.hs){o.hs=hs;o.m.setOpacity(hs?0:1)}
   const v=o.v,st=stateOf(v),
     pe=hs||st==='dim'; /* bus estompés ou masqués : le toucher passe à la carte */
   const b=baseW(),w0=st==='sel'?Math.max(58,b+16):st==='line'?Math.max(40,b+8):st==='dim'?Math.max(18,Math.round(b*.65)):b;
@@ -757,7 +764,7 @@ function render(){
     const r=R[selLine],vs=[...V.values()].map(o=>o.v).filter(v=>v.rk===selLine);
     t=BACK+(selVeh?vehCard():'');
     const lf=favL.includes(selLine);
-    h=`<div class="lhead" style="${cv(r)}"><span class="bdg">${esc(r.n)}</span><div style="flex:1;min-width:0"><h2 style="margin:0">${esc(r.l)}</h2><p>${vs.length?vs.length+' véhicule'+(vs.length>1?'s':'')+' en circulation':'Aucun véhicule en circulation'} · touche un arrêt pour ses horaires</p></div><button type="button" class="star${lf?' on':''}" data-favl="1" aria-pressed="${lf}" aria-label="${lf?'Retirer des lignes favorites':'Ajouter aux lignes favorites'}">${lf?'★':'☆'}</button></div>`;
+    h=`<div class="lhead" style="${cv(r)}"><span class="bdg">${esc(r.n)}</span><div style="flex:1;min-width:0"><h2 style="margin:0">${esc(r.l)}</h2><p>${vs.length?vs.length+' véhicule'+(vs.length>1?'s':'')+' en circulation':'Aucun véhicule en circulation'} · touche un arrêt pour ses horaires</p></div><button type="button" class="star eye${cfg.hide.includes(selLine)?' off':''}" data-hidel="1" aria-pressed="${cfg.hide.includes(selLine)}" aria-label="${cfg.hide.includes(selLine)?'Afficher cette ligne sur la carte':'Masquer cette ligne sur la carte'}">${cfg.hide.includes(selLine)?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.4 10.4 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6A17.4 17.4 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>'}</button><button type="button" class="star${lf?' on':''}" data-favl="1" aria-pressed="${lf}" aria-label="${lf?'Retirer des lignes favorites':'Ajouter aux lignes favorites'}">${lf?'★':'☆'}</button></div>`;
     if(selLine==='90')h+=`<div class="seg">${[['','Toute la ligne'],['GB','Georges Braque'],['TP','Technopôle']].map(([k,n])=>`<button type="button" class="${selBr===k?'on':''}" data-br="${k}">${n}</button>`).join('')}</div>`;
     const grp=new Map();vs.filter(v=>!selBr||selLine!=='90'||brOf(v)===selBr).forEach(v=>{const b=brOf(v),k=b+'|'+v.dir;if(!grp.has(k))grp.set(k,{b,d:v.dir,l:[]});grp.get(k).l.push(v)});
     [...grp.values()].sort((a,b)=>(a.b+a.d).localeCompare(b.b+b.d)).forEach(({b,d,l})=>{l.sort((x,y)=>y.seq-x.seq);const hd=l[0].head||(d===0||d===1?r.h[d]:'direction inconnue');
@@ -771,7 +778,7 @@ function render(){
     const by={};for(const [k,r] of Object.entries(R)){if(term&&!r.n.toLowerCase().includes(term)&&!(term.length>=3&&r.l.toLowerCase().includes(term)))continue;(by[group(r)]=by[group(r)]||[]).push([k,r])}
     if(!term)t=`<div class="cta"><button type="button" class="ctab" data-a="route"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7"/></svg><b>Itinéraire</b><small>A → B en direct</small></button><button type="button" class="ctab" data-a="trips"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M5 3 2 6M19 3l3 3"/></svg><b>Mes trajets</b><small>${trips.length?trips.length+' programmé'+(trips.length>1?'s':''):'Alerte de départ'}</small></button><button type="button" class="ctab" data-a="tickets"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z"/><path d="M14 6v12" stroke-dasharray="2 2"/></svg><b>Ticket</b><small>SMS, CB, appli</small></button></div>${favsHtml()}<div class="seg">${[['main','Principales'],['bus','Bus'],['other','Autres']].map(([k,n])=>`<button type="button" class="${homeTab===k?'on':''}" data-tab="${k}">${n}</button>`).join('')}</div>`;
     (term?GROUPS:TABS[homeTab]).forEach(g=>{const l=by[g];if(!l)return;l.sort((a,b)=>a[1].n.localeCompare(b[1].n,'fr',{numeric:true}));
-      const chips=l.map(([k,r])=>`<button type="button" class="chip${c[k]?'':' off'}" data-l="${esc(k)}" style="${cv(r)}" title="${esc(r.l)}${alr.has(k)?' · info trafic en cours':''}">${esc(r.n)}${c[k]?`<small>${c[k]}</small>`:''}${alr.has(k)?'<i class="x" aria-label="info trafic"></i>':''}</button>`).join('');
+      const chips=l.map(([k,r])=>`<button type="button" class="chip${c[k]?'':' off'}${lineShown(k)?'':' hid'}" data-l="${esc(k)}" style="${cv(r)}" title="${esc(r.l)}${alr.has(k)?' · info trafic en cours':''}${lineShown(k)?'':' · masquée sur la carte'}">${esc(r.n)}${c[k]?`<small>${c[k]}</small>`:''}${alr.has(k)?'<i class="x" aria-label="info trafic"></i>':''}</button>`).join('');
       h+=`<div><h2>${g}</h2><div class="grp">${chips}</div></div>`});
     if(!term&&!favs.length&&!favL.length)h+=`<p class="note">Astuce : mets tes lignes et arrêts habituels en favoris (☆ sur leur fiche) pour les retrouver ici avec leurs prochains passages.</p>`;
     if(!term)h+=`<p class="note">Touche une ligne pour la mettre en avant, un véhicule pour le suivre, ou cherche un arrêt pour ses prochains passages. Pastille orange : info trafic en cours.</p>`;
@@ -786,6 +793,7 @@ panel.addEventListener('click',e=>{
   if(b.dataset.l){q.value='';selectLine(b.dataset.l)}
   else if(b.dataset.v)selectVehicle(b.dataset.v);
   else if(b.dataset.s)openStop(+b.dataset.s);
+  else if(b.dataset.hidel){const k=selLine,h=cfg.hide.includes(k);cfg.hide=h?cfg.hide.filter(x=>x!==k):[...cfg.hide,k];saveCfg();netStyle();paintAll();render();toast(h?R[k].n+' de nouveau affichée sur la carte':R[k].n+' masquée sur la carte (visible quand tu l\'ouvres)','',2200)}
   else if(b.dataset.favl){const k=selLine;favL=favL.includes(k)?favL.filter(x=>x!==k):[...favL,k].slice(-12);saveFavL();render();toast(favL.includes(k)?R[k].n+' ajoutée à tes lignes':R[k].n+' retirée de tes lignes','',1600)}
   else if(b.dataset.fav){const n=S[selStop][0];favs=favs.includes(n)?favs.filter(x=>x!==n):[...favs,n].slice(-8);saveFavs();lastTop='';render();toast(favs.includes(n)?'Ajouté à tes arrêts':'Retiré de tes arrêts','',1600)}
   else if(b.dataset.tab){homeTab=b.dataset.tab;save();lastTop='';render()}
@@ -1262,6 +1270,9 @@ drawHome();
 function renderSettings(){if(mode!=='settings')return;
   paneS.querySelectorAll('[data-th]').forEach(b=>b.classList.toggle('on',b.dataset.th===cfg.theme));
   paneS.querySelectorAll('[data-sg]').forEach(b=>b.classList.toggle('on',b.dataset.sg===geoMode));
+  $('sOF').checked=!!cfg.onlyFav;$('sOFn').textContent=favL.length?(cfg.onlyFav?`${favL.length} ligne${favL.length>1?'s':''} favorite${favL.length>1?'s':''} affichée${favL.length>1?'s':''} : la sélection ci-dessous est ignorée.`:''):'Aucune ligne favorite pour l\'instant (★ sur la fiche d\'une ligne).';
+  $('sLines').innerHTML=GROUPS.filter(g=>g!=='Scolaires').map(g=>{const l=Object.entries(R).filter(([k,r])=>group(r)===g).sort((a,b)=>a[1].n.localeCompare(b[1].n,'fr',{numeric:true}));if(!l.length)return '';return `<div style="margin-bottom:10px"><div class="note" style="margin-bottom:6px">${g}</div><div class="grp">${l.map(([k,r])=>{const on=!cfg.hide.includes(k);return `<button type="button" class="chip sm${on?'':' hid'}" data-hl="${esc(k)}" aria-pressed="${on}" style="${cv(r)}">${esc(r.n)}</button>`}).join('')}</div></div>`}).join('');
+  $('sLines').style.opacity=cfg.onlyFav&&favL.length?.45:1;
   $('sSpd').value=[3.5,4.5,6,15].includes(spd)?String(spd):'4.5';$('sMrg').value=String(arrMargin);$('sLead').value=String(cfg.lead||10);$('sHS').checked=!!cfg.hideHS;
   const h=homePlace();
   $('sHome').innerHTML=h?`<div class="fld" style="gap:10px"><i class="plico home" aria-hidden="true">${ICO_HOME}</i><label class="inl" for="sExit">Temps pour sortir de chez moi</label><input id="sExit" type="number" min="0" max="30" step="1" value="${h.exit}" inputmode="numeric"> <span class="note">min</span></div><p class="note" style="margin-top:6px">Le temps entre « prêt·e à la porte » et « dans la rue » (escaliers, ascenseur…). Compté quand tu pars de ${esc(h.name)} ou quand ta position montre que tu y es.</p>`
@@ -1275,7 +1286,10 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(cfg
 paneS.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.th){cfg.theme=b.dataset.th;saveCfg();applyTheme();renderSettings()}
   else if(b.dataset.sg){setGeo(b.dataset.sg);mode='settings';refresh()}
-  else if(b.id==='sWipe')wipe()});
+  else if(b.id==='sWipe')wipe();
+  else if(b.dataset.hl){const k=b.dataset.hl;cfg.hide=cfg.hide.includes(k)?cfg.hide.filter(x=>x!==k):[...cfg.hide,k];saveCfg();netStyle();paintAll();renderSettings()}
+  else if(b.id==='sAll'||b.id==='sNone'){cfg.hide=b.id==='sAll'?[]:Object.keys(R);saveCfg();netStyle();paintAll();renderSettings()}});
+$('sOF').addEventListener('change',()=>{cfg.onlyFav=$('sOF').checked;saveCfg();netStyle();paintAll();renderSettings()});
 $('sSpd').addEventListener('change',()=>{spd=+$('sSpd').value;$('spd').value=spd;$('rspd').value=String(spd);save();planCache.clear()});
 $('sMrg').addEventListener('change',()=>{arrMargin=+$('sMrg').value;$('ram').value=String(arrMargin);try{const s=JSON.parse(localStorage.getItem('rouen-live')||'{}');s.am=arrMargin;localStorage.setItem('rouen-live',JSON.stringify(s))}catch(e){}planCache.clear()});
 $('sLead').addEventListener('change',()=>{cfg.lead=+$('sLead').value;saveCfg()});
