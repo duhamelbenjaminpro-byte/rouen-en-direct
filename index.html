@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-f8NQOAfZC+RGajs4/E+xnbXVnKQJP+SRHSUisWYqNIc='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-XwYEyM3pLEwNuXTglNhiJe73/o7x60Y67XvwepJQveo='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script>if(window.top!==window.self){document.documentElement.style.display='none';try{window.top.location.replace(window.location.href)}catch(e){}}
 try{var c=JSON.parse(localStorage.getItem('rouen-cfg')||'{}');if(c.theme==='dark'||c.theme==='light')document.documentElement.dataset.theme=c.theme}catch(e){}</script>
@@ -508,9 +508,12 @@ if(NB){NB.forEach(([k,b,rv,e])=>{const pts=decE(e);if(pts.length<2)return;const 
 else{for(const [k,r] of netRoutes)for(const i of (r.ds||r.s)){const c=L.polyline(geo(i).pts,{renderer:rAll,color:casing,opacity:1,interactive:false,lineCap:'round',lineJoin:'round'});c._w=IMP(r);c._k=k;casePolys.push(c);c.addTo(map)}
 for(const [k,r] of netRoutes)for(const i of (r.ds||r.s)){const p=L.polyline(geo(i).pts,{renderer:rAll,color:hex(r.c),opacity:1,lineCap:'round',lineJoin:'round'});p._w=IMP(r);p._k=k;p.on('click',()=>{if(!picking&&lineShown(k))selectLine(k)});p.bindTooltip(esc(r.n),{sticky:true});allPolys.push(p);p.addTo(map)}}
 /* décalage de chaque ligne dans son faisceau, selon le zoom et les lignes affichées */
-function bundleOff(p,f){if(p._b==null)return 0;const m=D.nbB[p._b].filter(x=>lineShown(x));if(m.length<2)return 0;const g=.6,w=m.map(x=>IMP(R[x])*f),tot=w.reduce((s,x)=>s+x,0)+g*(m.length-1);let c=-tot/2;for(let i=0;i<m.length;i++){if(m[i]===p._k)return c+w[i]/2;c+=w[i]+g}return 0}
+function bundleGeom(p,f){const W=p._w*f;if(p._b==null)return {o:0,w:W};const m=D.nbB[p._b].filter(x=>lineShown(x));if(m.length<2||!m.includes(p._k))return {o:0,w:W};
+  let w=m.map(x=>IMP(R[x])*f),g=.5,tot=w.reduce((s,x)=>s+x,0)+g*(m.length-1);const T=Math.max(Math.max(...w)*1.6,m.length*1.8);
+  if(tot>T){const s=(T)/(tot-g*(m.length-1));w=w.map(x=>x*s);g=0;tot=T}
+  let c=-tot/2;for(let i=0;i<m.length;i++){if(m[i]===p._k)return {o:c+w[i]/2,w:w[i]};c+=w[i]+g}return {o:0,w:W}}
 function netStyle(){const z=map.getZoom(),f=z<=11?.55:z<=12?.7:z<=13?.85:z<=15?1:1.3,dim=selLine||selStop!=null||(typeof mode!=='undefined'&&mode==='route'&&rRes.length);
-  allPolys.forEach(p=>{const o=bundleOff(p,f);if(o!==(p.options.offset||0))p.setOffset(o);p.setStyle({weight:p._w*f,opacity:!lineShown(p._k)?0:dim?.18:.95})});casePolys.forEach(c=>{const o=bundleOff(c,f);if(o!==(c.options.offset||0))c.setOffset(o);c.setStyle({weight:p_w(c)*f+(dim?0:2.6),opacity:dim||!lineShown(c._k)?0:.9})})}
+  allPolys.forEach(p=>{const g=bundleGeom(p,f);if(g.o!==(p.options.offset||0))p.setOffset(g.o);p.setStyle({weight:g.w,opacity:!lineShown(p._k)?0:dim?.18:.95})});casePolys.forEach(c=>{const g=bundleGeom(c,f);if(g.o!==(c.options.offset||0))c.setOffset(g.o);c.setStyle({weight:g.w+(dim?0:2.6),opacity:dim||!lineShown(c._k)?0:.9})})}
 const p_w=c=>c._w;
 map.on('zoomend',netStyle);
 new ResizeObserver(()=>map.invalidateSize()).observe($('map'));
@@ -1349,9 +1352,12 @@ function drawDetours(){dvLayer.clearLayers();const one=!!selLine,W=one?[8,4.5]:[
   /* chemins quasi identiques (même rue, plusieurs lignes ou plusieurs bus) : un seul tracé */
   const segD=(p,A,B)=>{const ax=A[1]*KX,ay=A[0]*KY,bx=B[1]*KX,by=B[0]*KY,x=p[1]*KX,y=p[0]*KY,dx=bx-ax,dy=by-ay,l=dx*dx+dy*dy,u=l?Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/l)):0;return Math.hypot(x-ax-u*dx,y-ay-u*dy)};
   const near=(p,tr)=>{for(let k=0;k<tr.length-1;k++)if(segD(p,tr[k],tr[k+1])<70)return true;return false};
-  const uniq=[];list.flatMap(([rk,d])=>d.trails.map(geomOf)).sort((a,b)=>b.length-a.length).forEach(tr=>{if(!uniq.some(u=>tr.filter(p=>near(p,u)).length>=tr.length*.8))uniq.push(tr)});
-  uniq.forEach(tr=>L.polyline(tr,{pane:'dv',color:dark?'#0f1115':'#fff',weight:W[0],opacity:.85,interactive:false,lineCap:'round',lineJoin:'round'}).addTo(dvLayer));
-  uniq.forEach(tr=>L.polyline(tr,{pane:'dv',color:'#ff8a00',weight:W[1],dashArray:one?'8 7':'6 6',opacity:one?1:.9,interactive:false,lineCap:'round',lineJoin:'round'}).addTo(dvLayer));
+  const uniq=[];list.flatMap(([rk,d])=>d.trails.map(tr=>({tr:geomOf(tr),rk}))).sort((a,b)=>b.tr.length-a.tr.length).forEach(({tr,rk})=>{const u=uniq.find(u=>tr.filter(p=>near(p,u.tr)).length>=tr.length*.8);if(u){if(!u.rks.includes(rk))u.rks.push(rk)}else uniq.push({tr,rks:[rk]})});
+  uniq.forEach(({tr,rks})=>{const n=rks.length,S=n>1?Math.max(W[1]+2,n*2.2):W[1];
+    L.polyline(tr,{pane:'dv',color:dark?'#0f1115':'#fff',weight:S+W[0]-W[1]+3,opacity:.9,interactive:false,lineCap:'round',lineJoin:'round'}).addTo(dvLayer);
+    L.polyline(tr,{pane:'dv',color:'#ff8a00',weight:S+3,dashArray:one?'8 7':'6 6',opacity:1,interactive:false,lineCap:'round',lineJoin:'round'}).addTo(dvLayer);
+    if(n>1){const w=S/n;rks.forEach((rk,i)=>L.polyline(tr,{pane:'dv',color:hex(R[rk].c),weight:w,offset:-S/2+w*(i+.5),opacity:1,interactive:false,lineCap:'round',lineJoin:'round'}).addTo(dvLayer))}
+    else L.polyline(tr,{pane:'dv',color:'#ff8a00',weight:S,dashArray:one?'8 7':'6 6',opacity:1,interactive:false,lineCap:'round',lineJoin:'round'}).addTo(dvLayer)});
   /* arrêts non desservis : ligne ouverte, ou carte assez zoomée */
   if(one||map.getZoom()>=15){const seen=new Set(),ids=one?[...new Set([...(detours.get(selLine)||{skip:[]}).skip,...(SKP.get(selLine)||[])])]:list.flatMap(([,d])=>d.skip);
     ids.forEach(i=>{const k=S[i][0];if(seen.has(k))return;seen.add(k);
