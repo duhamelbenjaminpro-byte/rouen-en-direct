@@ -53,13 +53,13 @@ button{cursor:pointer}
 .srch svg{position:absolute;left:18px;width:18px;height:18px;color:var(--mut);pointer-events:none}
 .srch input{width:100%;height:100%;border:0;background:none;border-radius:26px;padding:0 18px 0 46px;font-size:16px;outline-offset:-3px}
 .srch input::placeholder{color:var(--mut)}
-.fchip{height:26px;border-radius:13px;border:0;background:#00a35a;color:#fff;font:700 12px/1 'Inter Tight',Inter,sans-serif;padding:0 10px;margin-left:2px;white-space:nowrap;flex:none}
-.fchip[hidden]{display:none}.fchip.soft{background:rgba(0,163,90,.14);color:var(--ok)}
+.fchip{height:26px;border-radius:13px;border:0;background:#00a35a;color:#fff;font:700 12px/1 'Inter Tight',Inter,sans-serif;padding:0 9px 0 7px;margin-left:2px;white-space:nowrap;flex:none;display:inline-flex;align-items:center;gap:5px}.fchip svg{width:15px;height:15px;flex:none}
+.fchip[hidden]{display:none}@media(max-width:400px){.brand:has(.fchip:not([hidden])) .lv{display:none}}.fchip.soft{background:rgba(0,163,90,.14);color:var(--ok)}
 @media(max-width:760px){.bar{left:10px;right:10px;flex-wrap:wrap;gap:8px}.brand{height:44px;padding-right:12px}.brand b{font-size:15px}.logo{width:30px;height:30px}.srch{flex:1 1 100%;height:48px}}
 </style>
 <div id="map" role="application" aria-label="Carte des véhicules en temps réel"></div>
 <div class="bar">
-  <div class="brand glass"><span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="color:var(--solid)"><rect x="4" y="4" width="16" height="13" rx="3"/><path d="M4 11h16M8 21l1.5-4M16 21l-1.5-4"/></svg></span><b>Rouen en direct</b><span class="live" id="pill"><span class="dot"></span><span id="stat">Connexion…</span></span><button type="button" class="fchip" id="fchip" hidden aria-label="Transports gratuits : voir le détail"><span id="ftxt">Gratuit</span></button></div>
+  <div class="brand glass"><span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="color:var(--solid)"><rect x="4" y="4" width="16" height="13" rx="3"/><path d="M4 11h16M8 21l1.5-4M16 21l-1.5-4"/></svg></span><b>Rouen en direct</b><span class="live" id="pill"><span class="dot"></span><span id="stat">Connexion…</span></span><button type="button" class="fchip" id="fchip" hidden aria-label="Transports gratuits : voir le détail"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z"/><path d="M14 6v12" stroke-dasharray="2 2"/></svg><span id="ftxt">Bus gratuits</span></button></div>
   <label class="srch glass"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Ligne, arrêt ou n° de véhicule" aria-label="Rechercher une ligne, un arrêt ou un numéro de véhicule" autocomplete="off"></label>
 </div>
 <style>
@@ -594,7 +594,7 @@ async function pollTu(){clearTimeout(tTu);let d=2000;if(!document.hidden){try{co
   tTu=setTimeout(pollTu,d)}
 async function pollAl(){try{ingestAlerts(await get('service-alerts.json'));render()}catch(e){}setTimeout(pollAl,120000)}
 function setErr(e){pill.className='live err';stat.textContent=posOk?'Reconnexion…':'Hors ligne';if(!posOk)render()}
-function status(){if(posOk&&!fails){pill.className='live ok';const a=Math.max(0,Math.round((Date.now()-(posTs||posOk))/1000));stat.textContent=`En direct · ${a} s`;pill.title=`${V.size} véhicules · données d'il y a ${a} s`}}
+function status(){if(posOk&&!fails){pill.className='live ok';const a=Math.max(0,Math.round((Date.now()-(posTs||posOk))/1000));stat.innerHTML=`<span class="lv">En direct · </span>${a} s`;pill.title=`${V.size} véhicules · données d'il y a ${a} s`}}
 function tick(){status();document.querySelectorAll('[data-ts]').forEach(n=>{n.textContent=ago(+n.dataset.ts)});document.querySelectorAll('[data-in]').forEach(n=>{n.textContent=inMin(+n.dataset.in)});document.querySelectorAll('[data-mn]').forEach(n=>{n.textContent=mins(+n.dataset.mn)})}
 setInterval(tick,1000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){pollPos();pollTu()}});
@@ -1138,7 +1138,7 @@ function freeInfo(){const today=[...FREE.today],tomorrow=[...FREE.tomorrow],re=/
   return {today,tomorrow}}
 function updFree(){const c=$('fchip');if(!c)return;const f=freeInfo();
   if(!f.today.length&&!f.tomorrow.length){c.hidden=true;return}c.hidden=false;
-  $('ftxt').textContent=f.today.length?'Gratuit':'Gratuit demain';c.classList.toggle('soft',!f.today.length||!f.today.some(x=>x.src!=='sat'));
+  $('ftxt').textContent=f.today.length?'Bus gratuits':'Gratuits demain';c.setAttribute('aria-label',(f.today.length?'Transports gratuits aujourd\'hui':'Transports gratuits demain')+' : voir le détail');c.classList.toggle('soft',!f.today.length||!f.today.some(x=>x.src!=='sat'));
   c.title=f.today.concat(f.tomorrow).map(x=>x.txt).join(' · ')}
 $('fchip').addEventListener('click',()=>openMode('tickets'));
 function freeBanner(){const f=freeInfo();if(!f.today.length&&!f.tomorrow.length)return '';const sure=f.today.some(x=>x.src!=='sat');
