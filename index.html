@@ -225,6 +225,7 @@ a.row{text-decoration:none}.tkr .num{box-shadow:inset 0 0 0 2px var(--ink)}
  #panel{gap:14px}}
 .tg{display:flex;gap:10px;align-items:flex-start;font-size:14px;cursor:pointer}.tg input{width:22px;height:22px;margin:0;accent-color:#2f6bff;flex:none}
 .dvm{position:absolute;transform:translate(-50%,-130%);display:inline-flex;align-items:center;gap:6px;white-space:nowrap;background:#ff8a00;color:#111;font:700 12px/1 Inter,sans-serif;padding:5px 9px 5px 5px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.dvx{font-weight:700;font-size:11px;margin-left:-2px}.dvm{pointer-events:auto;cursor:pointer}
 .dvm .bdg.s{min-width:28px;height:20px;font-size:11px;border-radius:5px}
 .al.dvn .k{color:#ff8a00}
 #paneS .pane select,#paneS select,#paneS input[type=number]{height:40px;border:1px solid var(--ln);border-radius:12px;padding:0 10px;background:var(--solid);font-size:16px;color:var(--ink)}#paneS input[type=number]{width:80px}
@@ -594,7 +595,7 @@ function drawVeh(){
 function drawStop(){if(stopMark){map.removeLayer(stopMark);stopMark=null}if(selStop==null)return;const gr=stopGroup(selStop),la=gr.reduce((s,i)=>s+S[i][1],0)/gr.length,lo=gr.reduce((s,i)=>s+S[i][2],0)/gr.length;
   stopMark=L.marker([la,lo],{icon:L.divIcon({className:'vi',html:'<div class="stp"></div>',iconSize:[22,22],iconAnchor:[11,11]}),zIndexOffset:2500,keyboard:false}).bindTooltip(esc(S[selStop][0]),{permanent:true,direction:'top',offset:[0,-12]}).addTo(map)}
 function refresh(){try{updStops()}catch(e){}drawLine();drawVeh();drawStop();paintAll();save();render()}
-function selectLine(k,fit=true){if(!R[k])return;mode='';jLayer.clearLayers();if(k!==selLine)selBr='';selLine=k;selStop=null;if(selVeh&&(!V.get(selVeh)||V.get(selVeh).v.rk!==k)){selVeh=null;follow=false}refresh();if(fit){const b=bounds(R[k]);if(b.isValid())fitTo(b)}}
+function selectLine(k,fit=true){if(!R[k])return;try{if(k!==selLine&&detours.has(k))setTimeout(()=>toast(`<b>${esc(R[k].n)} : déviation probable</b><br>Chemin réel en pointillés orange.`,'warn',4500),300)}catch(e){}mode='';jLayer.clearLayers();if(k!==selLine)selBr='';selLine=k;selStop=null;if(selVeh&&(!V.get(selVeh)||V.get(selVeh).v.rk!==k)){selVeh=null;follow=false}refresh();if(fit){const b=bounds(R[k]);if(b.isValid())fitTo(b)}}
 function selectVehicle(id){if(picking||pickFor)return;mode='';jLayer.clearLayers();const o=V.get(id);if(!o)return;selVeh=id;follow=true;selStop=null;if(o.v.rk)selLine=o.v.rk;peek();refresh();centerOn(o.disp,Math.max(map.getZoom(),15));panel.scrollTop=0}
 function openStop(i){if(picking||pickFor)return;mode='';jLayer.clearLayers();selStop=i;selVeh=null;selLine=null;follow=false;q.value='';peek();refresh();centerOn([S[i][1],S[i][2]],Math.max(map.getZoom(),16));panel.scrollTop=0}
 function home(){mode='';jLayer.clearLayers();selBr='';selLine=null;selVeh=null;selStop=null;follow=false;refresh()}
@@ -964,7 +965,9 @@ function renderRoute(){
     h+=`<div class="list">${rRes.map((j,k)=>{const late=j.ready<now-30000,soon=(j.ready-now)/60000;
       const top=rWhen==='arr'?`Pars à ${hm(j.ready)}`:(late&&!j.tight?'Départ passé':soon<1?(j.tight?'Pars maintenant, en pressant le pas':'Pars maintenant'):`Pars dans ${Math.floor(soon)} min · ${hm(j.ready)}`);
       return `<button type="button" class="row opt${k===rSel?' sel':''}" data-opt="${k}"><span class="mn" style="text-align:left"><b>${fmtDur(j.arr-j.ready)}</b></span><span><span class="ttl ell">${top}</span><span class="sub2">Arrivée ${hm(j.arr)}${j.deadline?` · ${Math.round((j.deadline-j.arr)/60000)} min d'avance`:''}${j.rides>1?` · ${j.rides-1} correspondance${j.rides>2?'s':''}`:''}</span><span class="legs">${legHtml(j)}</span></span><span></span></button>`}).join('')}</div>`;
-    const j=rRes[rSel];if(j)h+=`<div><h2>Détail</h2><div class="steps">${stepsHtml(j).map(([a,b,t,ride])=>`<div class="step${ride?' ride':''}"><span class="st-t">${t?hm(t):''}</span><span><span class="ttl">${a}</span>${b?`<span class="sub2" style="white-space:normal">${b}</span>`:''}</span></div>`).join('')}</div>
+    const j=rRes[rSel],dv=j?[...new Set(j.legs.filter(l=>l.type==='ride').map(l=>PAT[l.pi].rk).filter(rk=>detours.has(rk)))]:[];
+    if(dv.length)h+=`<div class="al dvn"><span class="k">Déviation probable</span><b>${dv.map(rk=>esc(R[rk].n)).join(', ')} : des bus passent actuellement hors du tracé habituel</b><span class="note">Certains arrêts peuvent ne pas être desservis. Vérifie la carte (pointillés orange) avant de partir.</span></div>`;
+    if(j)h+=`<div><h2>Détail</h2><div class="steps">${stepsHtml(j).map(([a,b,t,ride])=>`<div class="step${ride?' ride':''}"><span class="st-t">${t?hm(t):''}</span><span><span class="ttl">${a}</span>${b?`<span class="sub2" style="white-space:normal">${b}</span>`:''}</span></div>`).join('')}</div>
       <div class="acts" style="margin-top:12px"><button class="btn on" type="button" data-a="prog">Programmer ce trajet</button>${A&&B?`<a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&origin=${A.lat.toFixed(5)},${A.lon.toFixed(5)}&destination=${B.lat.toFixed(5)},${B.lon.toFixed(5)}&travelmode=transit">Comparer sur Google Maps</a>`:''}</div></div>`;
     h+=`<p class="note">Calcul sur les horaires du réseau corrigés par les retards en direct (recalculé à chaque mise à jour). Prévoit ${arrMargin} min de marge à l'arrivée et 1 min 30 d'avance à l'arrêt.</p>`}
   rres.innerHTML=h}
@@ -1049,6 +1052,8 @@ function checkTrips(){const now=Date.now();
     const r1=j.legs.find(l=>l.type==='ride'),line=r1?R[PAT[r1.pi].rk].n:'à pied';
     if(!s.prep&&now>=j.ready-t.lead*60000&&now<j.ready){s.prep=1;s.ready=j.ready;alertUser(`${t.name} : départ dans ${Math.max(1,Math.round((j.ready-now)/60000))} min`,`Sois prêt·e à ${hm(j.ready)}${j.exit?` (${j.exit} min pour sortir)`:''}. ${line} à ${r1?hm(r1.dep):''}, arrivée ${hm(j.arr)}.`)}
     else if(s.prep&&!s.go&&s.ready&&Math.abs(j.ready-s.ready)>=120000&&now<j.ready){alertUser(`${t.name} : horaire modifié`,`Nouveau départ : ${hm(j.ready)} (${j.ready>s.ready?'tu as un peu plus de temps':'avance ton départ'}).`);s.ready=j.ready}
+    const dvl=j.legs.filter(l=>l.type==='ride').map(l=>PAT[l.pi].rk).filter(rk=>detours.has(rk));
+    if(dvl.length&&!s.dv&&now>=j.ready-Math.max(t.lead,20)*60000&&now<j.ready){s.dv=1;alertUser(`${t.name} : déviation sur ${dvl.map(rk=>R[rk].n).join(', ')}`,`Des bus de la ligne passent hors du tracé habituel. Vérifie ton arrêt sur la carte avant de partir.`)}
     if(!s.go&&now>=j.ready-30000&&now<j.ready+5*60000){s.go=1;alertUser(`${t.name} : pars maintenant`,`${line}${r1?' à '+hm(r1.dep)+' à '+S[PAT[r1.pi].st[r1.bj]][0]:''}. Arrivée prévue ${hm(j.arr)}.`)}});
   try{sessionStorage.setItem('rouen-sent',JSON.stringify(sent))}catch(e){}}
 setInterval(()=>{checkTrips();if(mode==='trips')renderTrips()},15000);
@@ -1129,7 +1134,7 @@ function boardCard(){const o=onBoard&&V.get(onBoard);if(!o)return '';const v=o.v
   return `<div class="offl${ai.nextIsOff?' now':''}"><b>${ai.nextIsOff?'Descends au prochain arrêt : ':'Descends à '}${esc(ai.name)}</b><span>${hm(ai.t)} · <span data-in="${ai.t}">${inMin(ai.t)}</span>${nx?` · puis <span class="bdg s" style="${cv(R[PAT[nx.pi].rk])}">${esc(R[PAT[nx.pi].rk].n)}</span> à ${hm(nx.dep)} depuis ${esc(S[PAT[nx.pi].st[nx.bj]][0])}`:ai.dest&&dist(ai.dest.lat,ai.dest.lon,S[ai.i][1],S[ai.i][2])>80?` · puis à pied jusqu'à ${esc(ai.dest.label)}`:''}</span></div>`})()}<span class="acts">${selVeh!==onBoard?'<button class="btn sm on" type="button" data-a="obv">Voir mon trajet</button>':''}<button class="btn sm" type="button" data-a="obx">Je suis descendu</button></span></div>`}
 
 /* ---------- déviations : plusieurs bus en service d'une même ligne hors du tracé, au même endroit ---------- */
-const DTR=new Map();let detours=new Map();map.createPane('dv').style.zIndex=425;const dvLayer=L.layerGroup().addTo(map);
+const DTR=new Map();let detours=new Map();map.createPane('dv').style.zIndex=425;map.createPane('dvl').style.zIndex=640;const dvLayer=L.layerGroup().addTo(map);
 function offRoute(v){const r=R[v.rk];if(!r)return false;for(const i of r.s){const P=geo(i).pts,e=[P[0],P[P.length-1]];if(e.some(q=>dist(q[0],q[1],v.lat,v.lon)<400))return false}let min=1e9;for(const i of r.s){const p=proj(geo(i),v.lat,v.lon,0);if(p&&p.off<min)min=p.off;if(min<150)return false}return min>=180}
 function splitTrail(a){const out=[];let cur=[];a.forEach(p=>{if(!p){if(cur.length>1)out.push(cur);cur=[]}else cur.push([p.lat,p.lon])});if(cur.length>1)out.push(cur);return out}
 function trackDetours(list){const now=Date.now();
@@ -1143,10 +1148,20 @@ function trackDetours(list){const now=Date.now();
     for(let i=0;i<arr.length&&!ok;i++)for(let j=i+1;j<arr.length&&!ok;j++)ok=arr[i].pts.some(p=>arr[j].pts.some(q=>dist(p.lat,p.lon,q.lat,q.lon)<250));
     if(ok)nd.set(rk,{trails:arr.map(x=>splitTrail(x.a)).flat(),since:Math.min(...arr.map(x=>x.pts[0].t)),n:arr.length})});
   const changed=[...nd.keys()].join()!==[...detours.keys()].join();detours=nd;drawDetours();if(changed)render()}
-function drawDetours(){dvLayer.clearLayers();detours.forEach((d,rk)=>{const r=R[rk];if(selLine&&selLine!==rk)return;
-  d.trails.forEach(tr=>{L.polyline(tr,{pane:'dv',color:'#fff',weight:8,opacity:.9,interactive:false,lineCap:'round',lineJoin:'round'}).addTo(dvLayer);L.polyline(tr,{pane:'dv',color:'#ff8a00',weight:4.5,dashArray:'8 7',interactive:false,lineCap:'round',lineJoin:'round'}).addTo(dvLayer)});
-  const tr=d.trails.slice().sort((a,b)=>b.length-a.length)[0],p=tr&&tr[Math.floor(tr.length/2)];
-  if(p)L.marker(p,{pane:'dv',interactive:false,icon:L.divIcon({className:'vi',iconSize:[0,0],iconAnchor:[0,0],html:`<div class="dvm"><span class="bdg s" style="${cv(r)}">${esc(r.n)}</span>Déviation probable</div>`})}).addTo(dvLayer)})}
+function drawDetours(){dvLayer.clearLayers();const one=!!selLine,W=one?[8,4.5]:[6,3];
+  const list=[...detours.entries()].filter(([rk])=>!one||rk===selLine);
+  /* chemins quasi identiques (même rue, plusieurs lignes ou plusieurs bus) : un seul tracé */
+  const segD=(p,A,B)=>{const ax=A[1]*KX,ay=A[0]*KY,bx=B[1]*KX,by=B[0]*KY,x=p[1]*KX,y=p[0]*KY,dx=bx-ax,dy=by-ay,l=dx*dx+dy*dy,u=l?Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/l)):0;return Math.hypot(x-ax-u*dx,y-ay-u*dy)};
+  const near=(p,tr)=>{for(let k=0;k<tr.length-1;k++)if(segD(p,tr[k],tr[k+1])<70)return true;return false};
+  const uniq=[];list.flatMap(([rk,d])=>d.trails).sort((a,b)=>b.length-a.length).forEach(tr=>{if(!uniq.some(u=>tr.filter(p=>near(p,u)).length>=tr.length*.8))uniq.push(tr)});
+  uniq.forEach(tr=>L.polyline(tr,{pane:'dv',color:dark?'#0f1115':'#fff',weight:W[0],opacity:.85,interactive:false,lineCap:'round',lineJoin:'round'}).addTo(dvLayer));
+  uniq.forEach(tr=>L.polyline(tr,{pane:'dv',color:'#ff8a00',weight:W[1],dashArray:one?'8 7':'6 6',opacity:one?1:.9,interactive:false,lineCap:'round',lineJoin:'round'}).addTo(dvLayer));
+  /* un seul badge par zone : les lignes déviées au même endroit sont regroupées */
+  const pts=list.map(([rk,d])=>{const tr=d.trails.slice().sort((a,b)=>b.length-a.length)[0];return tr&&{rk,p:tr[Math.floor(tr.length/2)]}}).filter(Boolean),cl=[];
+  pts.forEach(x=>{const c=cl.find(c=>dist(c.p[0],c.p[1],x.p[0],x.p[1])<800);if(c)c.rks.push(x.rk);else cl.push({p:x.p,rks:[x.rk]})});
+  cl.forEach(c=>{const rks=c.rks.sort((a,b)=>R[a].n.localeCompare(R[b].n,'fr',{numeric:true})),sh=rks.slice(0,3),more=rks.length-sh.length;
+    const html=`<div class="dvm">${sh.map(rk=>`<span class="bdg s" style="${cv(R[rk])}">${esc(R[rk].n)}</span>`).join('')}${more?`<span class="dvx">+${more}</span>`:''}${one?'Déviation probable':rks.length>1?'Déviations':'Déviation'}</div>`;
+    L.marker(c.p,{pane:'dvl',interactive:!one,icon:L.divIcon({className:'vi',iconSize:[0,0],iconAnchor:[0,0],html})}).on('click',()=>{if(rks.length===1)selectLine(rks[0]);else fitTo(L.latLngBounds(rks.flatMap(rk=>detours.get(rk).trails.flat())))}).addTo(dvLayer)})}
 function detourNote(rk){const d=detours.get(rk);if(!d)return '';return `<div class="al dvn"><span class="k">Déviation probable</span><b>${d.n} bus en service passent hors du tracé habituel depuis ${hm(d.since)}</b><span class="note">Chemin réellement emprunté en pointillés orange sur la carte. Détection automatique à partir des positions GPS.</span></div>`}
 /* ---------- réglages ---------- */
 const paneS=$('paneS');
