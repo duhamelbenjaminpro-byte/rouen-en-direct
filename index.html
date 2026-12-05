@@ -225,6 +225,9 @@ a.row{text-decoration:none}.tkr .num{box-shadow:inset 0 0 0 2px var(--ink)}
  #panel{gap:14px}}
 .tg{display:flex;gap:10px;align-items:flex-start;font-size:14px;cursor:pointer}.tg input{width:22px;height:22px;margin:0;accent-color:#2f6bff;flex:none}
 .dvm{position:absolute;transform:translate(-50%,-130%);display:inline-flex;align-items:center;gap:6px;white-space:nowrap;background:#ff8a00;color:#111;font:700 12px/1 Inter,sans-serif;padding:5px 9px 5px 5px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.nsv{position:absolute;transform:translate(-11px,-11px);display:flex;align-items:center;gap:6px;white-space:nowrap;pointer-events:none}
+.nsv i{font-style:normal;width:22px;height:22px;border-radius:50%;background:#d93025;color:#fff;display:grid;place-items:center;font:800 12px/1 Inter,sans-serif;box-shadow:0 0 0 2px #fff,0 1px 4px rgba(0,0,0,.35)}
+.nsv b{font:700 12px/1 Inter,sans-serif;background:var(--solid);color:#d93025;padding:4px 7px;border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,.25)}
 .dvx{font-weight:700;font-size:11px;margin-left:-2px}.dvm{pointer-events:auto;cursor:pointer}
 .dvm .bdg.s{min-width:28px;height:20px;font-size:11px;border-radius:5px}
 .al.dvn .k{color:#ff8a00}
@@ -429,7 +432,7 @@ new ResizeObserver(()=>map.invalidateSize()).observe($('map'));
 
 /* ---------- état ---------- */
 const V=new Map(),tripVeh=new Map();
-let TU=new Map(),AT=new Map(),tuTs=0,tuOk=0,ALR=[];
+let TU=new Map(),AT=new Map(),tuTs=0,tuOk=0,ALR=[],SKP=new Map();
 let selLine=store.line&&R[store.line]?store.line:null,selVeh=null,selStop=null,follow=false,selBr='';
 let posOk=0,posTs=0,fails=0,tuFails=0,origin=null,picking=false;
 let spd=+store.spd>=2&&+store.spd<=30?+store.spd:4.5,mrg=[0,1,2,3,5].includes(+store.mrg)?+store.mrg:2;
@@ -520,11 +523,11 @@ requestAnimationFrame(frame);
 
 /* ---------- horaires temps réel ---------- */
 function ingestTU(j){
-  const T=new Map(),A=new Map(),cx=new Set();
+  const T=new Map(),A=new Map(),cx=new Set(),sk=new Map();
   for(const e of (Array.isArray(j&&j.entity)?j.entity:[])){
     const u=e&&e.tripUpdate;if(!u||!u.trip)continue;const tk=key(u.trip.tripId),rk=key(u.trip.routeId);if(tk&&u.trip.scheduleRelationship==='CANCELED'){cx.add(tk);continue}if(!tk||!R[rk])continue;
     const ti=D.t[tk],s=[];
-    for(const x of (Array.isArray(u.stopTimeUpdate)?u.stopTimeUpdate:[])){if(!x||x.scheduleRelationship==='SKIPPED'||x.scheduleRelationship==='NO_DATA')continue;
+    for(const x of (Array.isArray(u.stopTimeUpdate)?u.stopTimeUpdate:[])){if(x&&x.scheduleRelationship==='SKIPPED'){const i=D.sid[key(x.stopId)];if(i!=null){if(!sk.has(rk))sk.set(rk,new Set());sk.get(rk).add(i)}continue}if(!x||x.scheduleRelationship==='NO_DATA')continue;
       const i=D.sid[key(x.stopId)];if(i==null)continue;
       const a=(+(x.arrival&&x.arrival.time)||+(x.departure&&x.departure.time)||0)*1000,dp=(+(x.departure&&x.departure.time)||+(x.arrival&&x.arrival.time)||0)*1000;if(!a)continue;
       const dl=x.arrival&&x.arrival.delay!=null?+x.arrival.delay:x.departure&&x.departure.delay!=null?+x.departure.delay:null;
@@ -534,7 +537,7 @@ function ingestTU(j){
     const nT=Date.now(),fu=s.find(x=>x.a>nT-60000)||s[s.length-1];T.set(tk,{tk,rk,s,dl0:fu.dl,head:ti?D.hd[ti[1]]:(dir===0||dir===1?R[rk].h[dir]:'')});
     s.forEach((x,n)=>{if(n===s.length-1)return;const l=A.get(x.i),it={tk,n};l?l.push(it):A.set(x.i,[it])});
   }
-  TU=T;AT=A;CX=cx;sdCache.clear();
+  TU=T;AT=A;CX=cx;SKP=sk;sdCache.clear();
 }
 
 /* ---------- infos trafic officielles ---------- */
@@ -965,8 +968,9 @@ function renderRoute(){
     h+=`<div class="list">${rRes.map((j,k)=>{const late=j.ready<now-30000,soon=(j.ready-now)/60000;
       const top=rWhen==='arr'?`Pars à ${hm(j.ready)}`:(late&&!j.tight?'Départ passé':soon<1?(j.tight?'Pars maintenant, en pressant le pas':'Pars maintenant'):`Pars dans ${Math.floor(soon)} min · ${hm(j.ready)}`);
       return `<button type="button" class="row opt${k===rSel?' sel':''}" data-opt="${k}"><span class="mn" style="text-align:left"><b>${fmtDur(j.arr-j.ready)}</b></span><span><span class="ttl ell">${top}</span><span class="sub2">Arrivée ${hm(j.arr)}${j.deadline?` · ${Math.round((j.deadline-j.arr)/60000)} min d'avance`:''}${j.rides>1?` · ${j.rides-1} correspondance${j.rides>2?'s':''}`:''}</span><span class="legs">${legHtml(j)}</span></span><span></span></button>`}).join('')}</div>`;
-    const j=rRes[rSel],dv=j?[...new Set(j.legs.filter(l=>l.type==='ride').map(l=>PAT[l.pi].rk).filter(rk=>detours.has(rk)))]:[];
-    if(dv.length)h+=`<div class="al dvn"><span class="k">Déviation probable</span><b>${dv.map(rk=>esc(R[rk].n)).join(', ')} : des bus passent actuellement hors du tracé habituel</b><span class="note">Certains arrêts peuvent ne pas être desservis. Vérifie la carte (pointillés orange) avant de partir.</span></div>`;
+    const j=rRes[rSel],rides=j?j.legs.filter(l=>l.type==='ride'):[],dv=[...new Set(rides.map(l=>PAT[l.pi].rk).filter(rk=>detours.has(rk)||(SKP.get(rk)||new Set()).size))];
+    if(dv.length){const mine=rides.flatMap(l=>{const P=PAT[l.pi],u=unservedFor(P.rk);return [S[P.st[l.bj]][0],S[P.st[l.j]][0]].filter(n=>u.includes(n))});
+      h+=`<div class="al dvn"><span class="k">${mine.length?'Ton arrêt risque de ne pas être desservi':'Déviation probable'}</span><b>${mine.length?[...new Set(mine)].map(esc).join(', ')+' : probablement pas desservi en ce moment':dv.map(rk=>esc(R[rk].n)).join(', ')+' : des bus passent hors du tracé habituel'}</b>${dv.map(rk=>{const u=unservedFor(rk);return u.length?`<span class="note"><b>${esc(R[rk].n)}</b>, arrêts sautés : ${u.slice(0,6).map(esc).join(', ')}${u.length>6?'…':''}</span>`:''}).join('')}<span class="note">${mine.length?'Choisis un autre trajet ou l\'arrêt suivant desservi.':'Vérifie la carte (pointillés orange) avant de partir.'}</span></div>`}
     if(j)h+=`<div><h2>Détail</h2><div class="steps">${stepsHtml(j).map(([a,b,t,ride])=>`<div class="step${ride?' ride':''}"><span class="st-t">${t?hm(t):''}</span><span><span class="ttl">${a}</span>${b?`<span class="sub2" style="white-space:normal">${b}</span>`:''}</span></div>`).join('')}</div>
       <div class="acts" style="margin-top:12px"><button class="btn on" type="button" data-a="prog">Programmer ce trajet</button>${A&&B?`<a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&origin=${A.lat.toFixed(5)},${A.lon.toFixed(5)}&destination=${B.lat.toFixed(5)},${B.lon.toFixed(5)}&travelmode=transit">Comparer sur Google Maps</a>`:''}</div></div>`;
     h+=`<p class="note">Calcul sur les horaires du réseau corrigés par les retards en direct (recalculé à chaque mise à jour). Prévoit ${arrMargin} min de marge à l'arrivée et 1 min 30 d'avance à l'arrêt.</p>`}
@@ -1053,7 +1057,7 @@ function checkTrips(){const now=Date.now();
     if(!s.prep&&now>=j.ready-t.lead*60000&&now<j.ready){s.prep=1;s.ready=j.ready;alertUser(`${t.name} : départ dans ${Math.max(1,Math.round((j.ready-now)/60000))} min`,`Sois prêt·e à ${hm(j.ready)}${j.exit?` (${j.exit} min pour sortir)`:''}. ${line} à ${r1?hm(r1.dep):''}, arrivée ${hm(j.arr)}.`)}
     else if(s.prep&&!s.go&&s.ready&&Math.abs(j.ready-s.ready)>=120000&&now<j.ready){alertUser(`${t.name} : horaire modifié`,`Nouveau départ : ${hm(j.ready)} (${j.ready>s.ready?'tu as un peu plus de temps':'avance ton départ'}).`);s.ready=j.ready}
     const dvl=j.legs.filter(l=>l.type==='ride').map(l=>PAT[l.pi].rk).filter(rk=>detours.has(rk));
-    if(dvl.length&&!s.dv&&now>=j.ready-Math.max(t.lead,20)*60000&&now<j.ready){s.dv=1;alertUser(`${t.name} : déviation sur ${dvl.map(rk=>R[rk].n).join(', ')}`,`Des bus de la ligne passent hors du tracé habituel. Vérifie ton arrêt sur la carte avant de partir.`)}
+    if(dvl.length&&!s.dv&&now>=j.ready-Math.max(t.lead,20)*60000&&now<j.ready){s.dv=1;{const mine=j.legs.filter(l=>l.type==='ride').flatMap(l=>{const P=PAT[l.pi],u=unservedFor(P.rk);return [S[P.st[l.bj]][0],S[P.st[l.j]][0]].filter(n=>u.includes(n))});alertUser(`${t.name} : déviation sur ${dvl.map(rk=>R[rk].n).join(', ')}`,mine.length?`${[...new Set(mine)].join(', ')} : probablement pas desservi. Ouvre l'appli pour un autre trajet.`:`Des bus de la ligne passent hors du tracé habituel. Vérifie ton arrêt sur la carte avant de partir.`)}}
     if(!s.go&&now>=j.ready-30000&&now<j.ready+5*60000){s.go=1;alertUser(`${t.name} : pars maintenant`,`${line}${r1?' à '+hm(r1.dep)+' à '+S[PAT[r1.pi].st[r1.bj]][0]:''}. Arrivée prévue ${hm(j.arr)}.`)}});
   try{sessionStorage.setItem('rouen-sent',JSON.stringify(sent))}catch(e){}}
 setInterval(()=>{checkTrips();if(mode==='trips')renderTrips()},15000);
@@ -1134,35 +1138,71 @@ function boardCard(){const o=onBoard&&V.get(onBoard);if(!o)return '';const v=o.v
   return `<div class="offl${ai.nextIsOff?' now':''}"><b>${ai.nextIsOff?'Descends au prochain arrêt : ':'Descends à '}${esc(ai.name)}</b><span>${hm(ai.t)} · <span data-in="${ai.t}">${inMin(ai.t)}</span>${nx?` · puis <span class="bdg s" style="${cv(R[PAT[nx.pi].rk])}">${esc(R[PAT[nx.pi].rk].n)}</span> à ${hm(nx.dep)} depuis ${esc(S[PAT[nx.pi].st[nx.bj]][0])}`:ai.dest&&dist(ai.dest.lat,ai.dest.lon,S[ai.i][1],S[ai.i][2])>80?` · puis à pied jusqu'à ${esc(ai.dest.label)}`:''}</span></div>`})()}<span class="acts">${selVeh!==onBoard?'<button class="btn sm on" type="button" data-a="obv">Voir mon trajet</button>':''}<button class="btn sm" type="button" data-a="obx">Je suis descendu</button></span></div>`}
 
 /* ---------- déviations : plusieurs bus en service d'une même ligne hors du tracé, au même endroit ---------- */
-const DTR=new Map();let detours=new Map();map.createPane('dv').style.zIndex=425;map.createPane('dvl').style.zIndex=640;const dvLayer=L.layerGroup().addTo(map);
+const DTR=new Map(),ONR=new Map(),MM=new Map();let detours=new Map();
+map.createPane('dv').style.zIndex=425;map.createPane('dvl').style.zIndex=640;const dvLayer=L.layerGroup().addTo(map);
 function offRoute(v){const r=R[v.rk];if(!r)return false;for(const i of r.s){const P=geo(i).pts,e=[P[0],P[P.length-1]];if(e.some(q=>dist(q[0],q[1],v.lat,v.lon)<400))return false}let min=1e9;for(const i of r.s){const p=proj(geo(i),v.lat,v.lon,0);if(p&&p.off<min)min=p.off;if(min<150)return false}return min>=180}
 function splitTrail(a){const out=[];let cur=[];a.forEach(p=>{if(!p){if(cur.length>1)out.push(cur);cur=[]}else cur.push([p.lat,p.lon])});if(cur.length>1)out.push(cur);return out}
+/* arrêts de la ligne situés sur la portion contournée : ni le bus ni sa trace n'y passent */
+function unservedStops(rk,arr){const out=new Set(),r=R[rk];
+  for(const x of arr){const o=x.pts.find(p=>p.sh>=0);if(!o)continue;const g=geo(o.sh);
+    const ds=x.a.filter(Boolean).map(p=>{const q=proj(g,p.lat,p.lon,0);return q?q.d:null}).filter(d=>d!=null);if(ds.length<2)continue;
+    const lo=Math.min(...ds),hi=Math.max(...ds);
+    for(const i of r.st){const q=proj(g,S[i][1],S[i][2],0);if(!q||q.off>60||q.d<lo+25||q.d>hi-25)continue;
+      if(x.pts.some(p=>dist(p.lat,p.lon,S[i][1],S[i][2])<120))continue;out.add(i)}}
+  (SKP.get(rk)||[]).forEach(i=>out.add(i));return [...out]}
 function trackDetours(list){const now=Date.now();
-  for(const v of list){if(!v.rev||v.stale||!v.rk||!v.ts||now-v.ts>120000)continue;let a=DTR.get(v.id);
-    if(offRoute(v)){if(!a)DTR.set(v.id,a=[]);const l=a.filter(Boolean).pop();if(!l||l.ts!==v.ts){if(l&&l.rk!==v.rk)a.length=0;a.push({lat:v.lat,lon:v.lon,t:now,ts:v.ts,rk:v.rk})}}
-    else if(a&&a.length&&a[a.length-1])a.push(null)}
-  DTR.forEach((a,id)=>{const f=a.filter(p=>!p||now-p.t<45*60000);while(f.length&&!f[0])f.shift();if(!f.some(Boolean))DTR.delete(id);else DTR.set(id,f)});
-  const per=new Map();DTR.forEach((a,id)=>{const pts=a.filter(Boolean);if(pts.length<2)return;const rk=pts[0].rk;if(!per.has(rk))per.set(rk,[]);per.get(rk).push({id,pts,a})});
+  for(const v of list){if(!v.rev||v.stale||!v.rk||!v.ts||now-v.ts>120000)continue;let a=DTR.get(v.id);const pt={lat:v.lat,lon:v.lon,t:now,ts:v.ts,rk:v.rk,sh:v.shape};
+    if(offRoute(v)){if(!a)DTR.set(v.id,a=[]);const l=a.filter(Boolean).pop();if(l&&l.rk!==v.rk)a.length=0;
+      if(!l||l.ts!==v.ts){if(!a.length||!a[a.length-1]){const o=ONR.get(v.id);if(o&&o.rk===v.rk&&now-o.t<180000)a.push({...o,an:1})}a.push(pt)}}
+    else{ONR.set(v.id,pt);if(a&&a.length&&a[a.length-1]&&!a[a.length-1].an){a.push({...pt,an:1});a.push(null)}}}
+  ONR.forEach((p,id)=>{if(now-p.t>600000)ONR.delete(id)});
+  DTR.forEach((a,id)=>{const f=a.filter(p=>!p||now-p.t<45*60000);while(f.length&&!f[0])f.shift();if(!f.some(p=>p&&!p.an))DTR.delete(id);else DTR.set(id,f)});
+  const per=new Map();DTR.forEach((a,id)=>{const pts=a.filter(p=>p&&!p.an);if(pts.length<2)return;const rk=pts[0].rk;if(!per.has(rk))per.set(rk,[]);per.get(rk).push({id,pts,a})});
   const nd=new Map();
   per.forEach((arr,rk)=>{if(arr.length<2)return;let ok=false;
     for(let i=0;i<arr.length&&!ok;i++)for(let j=i+1;j<arr.length&&!ok;j++)ok=arr[i].pts.some(p=>arr[j].pts.some(q=>dist(p.lat,p.lon,q.lat,q.lon)<250));
-    if(ok)nd.set(rk,{trails:arr.map(x=>splitTrail(x.a)).flat(),since:Math.min(...arr.map(x=>x.pts[0].t)),n:arr.length})});
-  const changed=[...nd.keys()].join()!==[...detours.keys()].join();detours=nd;drawDetours();if(changed)render()}
+    if(ok)nd.set(rk,{trails:arr.map(x=>splitTrail(x.a)).flat(),since:Math.min(...arr.map(x=>x.pts[0].t)),n:arr.length,skip:unservedStops(rk,arr)})});
+  const sig=m=>[...m].map(([k,d])=>k+':'+d.skip.length).join();const changed=sig(nd)!==sig(detours);detours=nd;drawDetours();matchAll();if(changed)render()}
+/* recalage des traces GPS sur les vraies rues (Valhalla, profil bus) : seulement pour les déviations confirmées, 1 fois/min max par trace */
+const pl6=s=>{let i=0,la=0,lo=0;const o=[];while(i<s.length){for(let k=0;k<2;k++){let r=0,sh=0,b;do{b=s.charCodeAt(i++)-63;r|=(b&31)<<sh;sh+=5}while(b>=32&&i<s.length);const d=r&1?~(r>>1):r>>1;if(k)lo+=d;else la+=d}o.push([la/1e6,lo/1e6])}return o};
+const tk0=tr=>tr[0][0].toFixed(4)+','+tr[0][1].toFixed(4);
+const plen=a=>a.reduce((s,p,i)=>i?s+dist(a[i-1][0],a[i-1][1],p[0],p[1]):0,0);
+let mmBusy=false;
+async function matchAll(){if(mmBusy)return;const now=Date.now(),todo=[];
+  detours.forEach(d=>d.trails.forEach(tr=>{const m=MM.get(tk0(tr));if(!m||(tr.length>m.n&&now-m.t>60000))todo.push(tr)}));if(!todo.length)return;mmBusy=true;
+  try{for(const tr of todo.slice(0,4)){const k=tk0(tr),prev=MM.get(k);MM.set(k,{...(prev||{}),n:prev?prev.n:0,t:Date.now()});
+    let pts=tr;if(pts.length>60){const s=(tr.length-1)/59;pts=Array.from({length:60},(_,i)=>tr[Math.round(i*s)])}
+    try{const r=await fetch('https://valhalla1.openstreetmap.de/trace_route',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({shape:pts.map(p=>({lat:+p[0].toFixed(5),lon:+p[1].toFixed(5)})),costing:'bus',shape_match:'map_snap'})});
+      if(r.ok){const j=await r.json(),g=(j&&j.trip&&Array.isArray(j.trip.legs)?j.trip.legs:[]).flatMap(l=>pl6(String(l.shape||'')));
+        if(g.length>1&&plen(g)<plen(tr)*2.5+300)MM.set(k,{g,n:tr.length,t:Date.now()})}}catch(e){}
+    await new Promise(r=>setTimeout(r,1200))}}finally{mmBusy=false}
+  if(MM.size>200)MM.clear();drawDetours()}
+const geomOf=tr=>{const m=MM.get(tk0(tr));return m&&m.g?m.g.concat(tr.slice(Math.max(0,m.n-1))):tr};
 function drawDetours(){dvLayer.clearLayers();const one=!!selLine,W=one?[8,4.5]:[6,3];
   const list=[...detours.entries()].filter(([rk])=>!one||rk===selLine);
   /* chemins quasi identiques (même rue, plusieurs lignes ou plusieurs bus) : un seul tracé */
   const segD=(p,A,B)=>{const ax=A[1]*KX,ay=A[0]*KY,bx=B[1]*KX,by=B[0]*KY,x=p[1]*KX,y=p[0]*KY,dx=bx-ax,dy=by-ay,l=dx*dx+dy*dy,u=l?Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/l)):0;return Math.hypot(x-ax-u*dx,y-ay-u*dy)};
   const near=(p,tr)=>{for(let k=0;k<tr.length-1;k++)if(segD(p,tr[k],tr[k+1])<70)return true;return false};
-  const uniq=[];list.flatMap(([rk,d])=>d.trails).sort((a,b)=>b.length-a.length).forEach(tr=>{if(!uniq.some(u=>tr.filter(p=>near(p,u)).length>=tr.length*.8))uniq.push(tr)});
+  const uniq=[];list.flatMap(([rk,d])=>d.trails.map(geomOf)).sort((a,b)=>b.length-a.length).forEach(tr=>{if(!uniq.some(u=>tr.filter(p=>near(p,u)).length>=tr.length*.8))uniq.push(tr)});
   uniq.forEach(tr=>L.polyline(tr,{pane:'dv',color:dark?'#0f1115':'#fff',weight:W[0],opacity:.85,interactive:false,lineCap:'round',lineJoin:'round'}).addTo(dvLayer));
   uniq.forEach(tr=>L.polyline(tr,{pane:'dv',color:'#ff8a00',weight:W[1],dashArray:one?'8 7':'6 6',opacity:one?1:.9,interactive:false,lineCap:'round',lineJoin:'round'}).addTo(dvLayer));
+  /* arrêts non desservis : ligne ouverte, ou carte assez zoomée */
+  if(one||map.getZoom()>=15){const seen=new Set(),ids=one?[...new Set([...(detours.get(selLine)||{skip:[]}).skip,...(SKP.get(selLine)||[])])]:list.flatMap(([,d])=>d.skip);
+    ids.forEach(i=>{const k=S[i][0];if(seen.has(k))return;seen.add(k);
+      L.marker([S[i][1],S[i][2]],{pane:'dvl',interactive:false,icon:L.divIcon({className:'vi',iconSize:[0,0],iconAnchor:[0,0],html:`<div class="nsv"><i>✕</i>${one?`<b>${esc(S[i][0])} · non desservi</b>`:''}</div>`})}).addTo(dvLayer)})}
   /* un seul badge par zone : les lignes déviées au même endroit sont regroupées */
   const pts=list.map(([rk,d])=>{const tr=d.trails.slice().sort((a,b)=>b.length-a.length)[0];return tr&&{rk,p:tr[Math.floor(tr.length/2)]}}).filter(Boolean),cl=[];
   pts.forEach(x=>{const c=cl.find(c=>dist(c.p[0],c.p[1],x.p[0],x.p[1])<800);if(c)c.rks.push(x.rk);else cl.push({p:x.p,rks:[x.rk]})});
   cl.forEach(c=>{const rks=c.rks.sort((a,b)=>R[a].n.localeCompare(R[b].n,'fr',{numeric:true})),sh=rks.slice(0,3),more=rks.length-sh.length;
     const html=`<div class="dvm">${sh.map(rk=>`<span class="bdg s" style="${cv(R[rk])}">${esc(R[rk].n)}</span>`).join('')}${more?`<span class="dvx">+${more}</span>`:''}${one?'Déviation probable':rks.length>1?'Déviations':'Déviation'}</div>`;
     L.marker(c.p,{pane:'dvl',interactive:!one,icon:L.divIcon({className:'vi',iconSize:[0,0],iconAnchor:[0,0],html})}).on('click',()=>{if(rks.length===1)selectLine(rks[0]);else fitTo(L.latLngBounds(rks.flatMap(rk=>detours.get(rk).trails.flat())))}).addTo(dvLayer)})}
-function detourNote(rk){const d=detours.get(rk);if(!d)return '';return `<div class="al dvn"><span class="k">Déviation probable</span><b>${d.n} bus en service passent hors du tracé habituel depuis ${hm(d.since)}</b><span class="note">Chemin réellement emprunté en pointillés orange sur la carte. Détection automatique à partir des positions GPS.</span></div>`}
+map.on('zoomend',()=>{if(detours.size&&!selLine)drawDetours()});
+const stopNames=ids=>[...new Set(ids.map(i=>S[i][0]))];
+function unservedFor(rk){return stopNames([...((detours.get(rk)||{}).skip||[]),...(SKP.get(rk)||[])])}
+function detourNote(rk){const d=detours.get(rk),ns=unservedFor(rk);if(!d&&!ns.length)return '';
+  const lst=ns.length?`<span class="note"><b>Arrêts probablement non desservis :</b> ${ns.slice(0,8).map(esc).join(', ')}${ns.length>8?` et ${ns.length-8} autres`:''}</span>`:'';
+  return d?`<div class="al dvn"><span class="k">Déviation probable</span><b>${d.n} bus en service passent hors du tracé habituel depuis ${hm(d.since)}</b>${lst}<span class="note">Chemin réellement emprunté en pointillés orange, arrêts sautés marqués ✕. Détection automatique à partir des positions GPS.</span></div>`
+    :`<div class="al dvn"><span class="k">Arrêts non desservis</span><b>Signalés par l'exploitant</b>${lst}</div>`}
 /* ---------- réglages ---------- */
 const paneS=$('paneS');
 function homePlace(){return places.find(p=>/^(domicile|maison|chez moi)$/i.test(p.name.trim()))||null}
