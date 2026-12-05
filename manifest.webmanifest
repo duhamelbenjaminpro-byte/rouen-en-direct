@@ -1,1 +1,64 @@
-{"name":"Rouen en direct","short_name":"Rouen direct","description":"Bus, TEOR et métro de Rouen en temps réel, itinéraires et alertes de départ.","lang":"fr","start_url":"./","scope":"./","display":"standalone","background_color":"#0b0d10","theme_color":"#0b0d10","icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png","purpose":"any maskable"},{"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]}
+{
+ "name": "Rouen en direct",
+ "short_name": "Rouen direct",
+ "description": "Bus, TEOR et métro de Rouen en temps réel, itinéraires et alertes de départ.",
+ "lang": "fr",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#0b0d10",
+ "theme_color": "#0b0d10",
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any maskable"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any maskable"
+  }
+ ],
+ "shortcuts": [
+  {
+   "name": "Rentrer à la maison",
+   "short_name": "Rentrer",
+   "description": "Itinéraire vers ton domicile",
+   "url": "./?go=home",
+   "icons": [
+    {
+     "src": "icon-192.png",
+     "sizes": "192x192",
+     "type": "image/png"
+    }
+   ]
+  },
+  {
+   "name": "Itinéraire",
+   "short_name": "Itinéraire",
+   "url": "./?go=route",
+   "icons": [
+    {
+     "src": "icon-192.png",
+     "sizes": "192x192",
+     "type": "image/png"
+    }
+   ]
+  },
+  {
+   "name": "Mes arrêts et lignes",
+   "short_name": "Mes arrêts",
+   "url": "./?go=favs",
+   "icons": [
+    {
+     "src": "icon-192.png",
+     "sizes": "192x192",
+     "type": "image/png"
+    }
+   ]
+  }
+ ]
+}
