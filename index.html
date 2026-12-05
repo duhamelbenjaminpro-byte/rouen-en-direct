@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-TFqiluHTTI8xeiwD4nuDSNl8iHvU63HZ0St8UBRlkoU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-4KsBRm7TQvTHQoDRSrM34s7NiTRRdLvQUyFW6uc3dek='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script>if(window.top!==window.self){document.documentElement.style.display='none';try{window.top.location.replace(window.location.href)}catch(e){}}
 try{var c=JSON.parse(localStorage.getItem('rouen-cfg')||'{}');if(c.theme==='dark'||c.theme==='light')document.documentElement.dataset.theme=c.theme}catch(e){}</script>
@@ -258,6 +258,10 @@ a.row{text-decoration:none}.tkr .num{box-shadow:inset 0 0 0 2px var(--ink)}
 .qgo>b{font:700 17px/1.2 'Inter Tight',Inter,sans-serif}.qgo .qr{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.qgo .qr .wk,.qgo .qr .sep{color:#fff;opacity:.85}
 .qgo .qt{font-size:13px}.qgo .qt em{font-style:normal;font-weight:800;font-size:15px}
 .tkt.acc{color:#2f6bff}.btn .bi{width:15px;height:15px;margin-right:5px;vertical-align:-2px}
+.bus .dir{position:absolute;top:calc(var(--h)*-.32);right:calc(var(--h)*-.3);width:calc(var(--h)*.62);height:calc(var(--h)*.62);min-width:15px;min-height:15px;border-radius:50%;background:var(--c);color:var(--t);border:2px solid #fff;display:grid;place-items:center;box-shadow:0 1px 3px rgba(0,0,0,.35);z-index:2;pointer-events:none}
+.bus.l .dir{right:auto;left:calc(var(--h)*-.3)}
+.bus .dir svg,.bus.l .dir svg{position:static;inset:auto;width:68%;height:68%;transform:rotate(var(--hd,0deg));transition:transform .6s ease;filter:none}
+@media(prefers-reduced-motion:reduce){.bus .dir svg{transition:none}}
 .sp.hn span{display:none}
 .chip.hid{opacity:.35;background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--c)}
 .chip.sm{min-height:36px;min-width:44px;font-size:14px;border-radius:9px;padding:0 9px}
@@ -520,14 +524,17 @@ function paint(o){
   const v=o.v,st=stateOf(v),
     pe=hs||st==='dim'; /* bus estompés ou masqués : le toucher passe à la carte */
   const b=baseW(),w0=st==='sel'?Math.max(58,b+16):st==='line'?Math.max(40,b+8):st==='dim'?Math.max(18,Math.round(b*.65)):b;
-  if(v.bear!=null){const x=v.bear%360;if(x>10&&x<170)o.left=false;else if(x>190&&x<350)o.left=true}
-  const r=R[v.rk],K=KIND[kindOf(r)],h=Math.round(w0*.625),w=Math.round(h*K.r),br=brOf(v),ob=onBoard===v.id,ik=[st,w,!!o.left,v.stale,v.rk,br,ob].join('|');
+  const r=R[v.rk],K=KIND[kindOf(r)],h=Math.round(w0*.625),w=Math.round(h*K.r),br=brOf(v),ob=onBoard===v.id,ik=[st,w,!!o.left,v.stale,v.rk,br,ob,o.hd!=null].join('|');
   if(ik!==o.ik){const [tx,tw,ty,th]=K.t,lbl=st!=='dim';
-    o.m.setIcon(L.divIcon({className:'vi',iconSize:[w,h],iconAnchor:[w/2,h/2],html:`<div class="bus ${st}${ob?' ob':''}${o.left?' l':''}${v.stale?' stale':''}" style="${cv(r)};--w:${w}px;--h:${h}px;--tx:${tx}%;--txl:${100-tx-tw}%;--tw:${tw}%;--ty:${ty}%;--th:${th}%">${K.svg}${lbl?`<b>${esc(br?BR[br].s:shortName(r))}</b>`:''}${ob?`<span class="tag tme">Toi · n° ${esc(v.num)}</span>`:st==='sel'?`<span class="tag">n° ${esc(v.num)}</span>`:''}</div>`}));o.ik=ik}
+    o.m.setIcon(L.divIcon({className:'vi',iconSize:[w,h],iconAnchor:[w/2,h/2],html:`<div class="bus ${st}${ob?' ob':''}${o.left?' l':''}${v.stale?' stale':''}" style="${cv(r)};--w:${w}px;--h:${h}px;--tx:${tx}%;--txl:${100-tx-tw}%;--tw:${tw}%;--ty:${ty}%;--th:${th}%">${K.svg}${lbl?`<b>${esc(br?BR[br].s:shortName(r))}</b>`:''}${lbl&&o.hd!=null?`<i class="dir" style="--hd:${Math.round(o.hd)}deg"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3 20 20 12 16 4 20z"/></svg></i>`:''}${ob?`<span class="tag tme">Toi · n° ${esc(v.num)}</span>`:st==='sel'?`<span class="tag">n° ${esc(v.num)}</span>`:''}</div>`}));o.ik=ik}
   {const el=o.m.getElement();if(el){const v2=pe?'none':'';if(el.style.pointerEvents!==v2)el.style.pointerEvents=v2}}
   o.m.setZIndexOffset(ob?3500:st==='sel'?3000:st==='line'?2000:st==='dim'?0:1000);
 }
 const paintAll=()=>V.forEach(paint);
+/* sens de marche : la flèche tourne, et le pictogramme regarde à gauche ou à droite */
+function headTo(o){if(o.hd==null)return;const s=Math.sin(o.hd*Math.PI/180);
+  if(s>.17&&o.left!==false){o.left=false;paint(o)}else if(s<-.17&&o.left!==true){o.left=true;paint(o)}
+  const el=o.m.getElement(),bx=el&&el.firstElementChild;if(!bx)return;if(o.hdShown==null||Math.abs(((o.hd-o.hdShown+540)%360)-180)>4||bx.dataset.hd==null){o.hdShown=o.hd;bx.style.setProperty('--hd',Math.round(o.hd)+'deg');bx.dataset.hd='1'}}
 map.on('zoomend',paintAll);
 
 /* ---------- positions GPS ---------- */
@@ -574,7 +581,9 @@ function estimate(o,now){
   const el=Math.max(0,(now-(v.ts||now))/1000),cap=o.gD+Math.max(60,Math.min(900,el*13));
   if(d==null||d<o.gD)d=o.gD;if(d>cap)d=cap;
   if(o.lastD!=null&&d<o.lastD)d=o.lastD;o.lastD=d;
-  return pointAt(geo(v.shape),d);
+  const g=geo(v.shape),a=pointAt(g,Math.max(0,d-15)),b=pointAt(g,d+15);
+  if(a[0]!==b[0]||a[1]!==b[1])o.hd=(Math.atan2((b[1]-a[1])*Math.cos(a[0]*Math.PI/180),b[0]-a[0])*180/Math.PI+360)%360;
+  return pointAt(g,d);
 }
 const rm=matchMedia('(prefers-reduced-motion: reduce)');
 /* animation continue : chaque image, chaque bus glisse vers sa position estimée */
@@ -584,7 +593,7 @@ function frame(now){
   if(!document.hidden){
     const wall=Date.now(),recalc=wall-tgtT>200;if(recalc)tgtT=wall;
     const k=rm.matches?1:1-Math.exp(-dt/450);
-    V.forEach(o=>{if(recalc)o.tgt=estimate(o,wall)||[o.v.lat,o.v.lon];const t=o.tgt||[o.v.lat,o.v.lon];
+    V.forEach(o=>{if(recalc){o.tgt=estimate(o,wall)||[o.v.lat,o.v.lon];if(o.v.shape<0&&o.v.bear!=null)o.hd=o.v.bear;headTo(o)}const t=o.tgt||[o.v.lat,o.v.lon];
       const nx=o.disp[0]+(t[0]-o.disp[0])*k,ny=o.disp[1]+(t[1]-o.disp[1])*k;
       if(Math.abs(nx-o.disp[0])+Math.abs(ny-o.disp[1])>1e-7){o.disp=[nx,ny];o.m.setLatLng(o.disp)}});
     if(follow&&(selVeh||onBoard)){const o=V.get(selVeh||onBoard);if(o){const z=map.getZoom(),of=visOff(),want=map.project(o.disp,z).subtract(L.point(of[0],of[1])),cur=map.project(map.getCenter(),z);if(want.distanceTo(cur)>1.5)map.setView(map.unproject(want,z),z,{animate:false})}}
@@ -1328,7 +1337,7 @@ function drawDetours(){dvLayer.clearLayers();const one=!!selLine,W=one?[8,4.5]:[
   /* arrêts non desservis : ligne ouverte, ou carte assez zoomée */
   if(one||map.getZoom()>=15){const seen=new Set(),ids=one?[...new Set([...(detours.get(selLine)||{skip:[]}).skip,...(SKP.get(selLine)||[])])]:list.flatMap(([,d])=>d.skip);
     ids.forEach(i=>{const k=S[i][0];if(seen.has(k))return;seen.add(k);
-      L.marker([S[i][1],S[i][2]],{pane:'dvl',interactive:false,icon:L.divIcon({className:'vi',iconSize:[0,0],iconAnchor:[0,0],html:`<div class="nsv"><i>✕</i>${one&&map.getZoom()>=14?`<b>${esc(S[i][0])} · non desservi</b>`:''}</div>`})}).addTo(dvLayer)})}
+      L.marker([S[i][1],S[i][2]],{pane:'dvl',interactive:false,icon:L.divIcon({className:'vi',iconSize:[0,0],iconAnchor:[0,0],html:`<div class="nsv"><i>✕</i>${one&&map.getZoom()>=16?`<b>${esc(S[i][0])} · non desservi</b>`:''}</div>`})}).addTo(dvLayer)})}
   /* un seul badge par zone : les lignes déviées au même endroit sont regroupées */
   const pts=list.map(([rk,d])=>{const tr=d.trails.slice().sort((a,b)=>b.length-a.length)[0];return tr&&{rk,p:tr[Math.floor(tr.length/2)]}}).filter(Boolean),cl=[];
   pts.forEach(x=>{const c=cl.find(c=>dist(c.p[0],c.p[1],x.p[0],x.p[1])<800);if(c)c.rks.push(x.rk);else cl.push({p:x.p,rks:[x.rk]})});
