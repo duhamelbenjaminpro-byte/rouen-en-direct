@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-ul8GKwP9orpaPJnWpm6XfzvBTfUlZac4JmrSLrUXeZA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-zqK98qUyzyLeGo68QUuiFeEVkN4vXu3hRqAvh4+73kg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script>if(window.top!==window.self){document.documentElement.style.display='none';try{window.top.location.replace(window.location.href)}catch(e){}}
 try{var c=JSON.parse(localStorage.getItem('rouen-cfg')||'{}');if(c.theme==='dark'||c.theme==='light')document.documentElement.dataset.theme=c.theme}catch(e){}</script>
@@ -266,6 +266,32 @@ a.row{text-decoration:none}.tkr .num{box-shadow:inset 0 0 0 2px var(--ink)}
 .bus .dir svg,.bus.l .dir svg{position:static;inset:auto;width:68%;height:68%;transform:rotate(var(--hd,0deg));transition:transform .6s ease;filter:none}
 @media(prefers-reduced-motion:reduce){.bus .dir svg{transition:none}}
 @media (hover:none) and (pointer:coarse){.ctl .zbtn{display:none}}
+.fsS aside{position:fixed;inset:0!important;width:auto!important;height:auto!important;border-radius:0!important;z-index:3000;top:0!important;transition:none}
+.fsS .handle{display:none!important}.fsS .ctl{visibility:hidden}
+.fsS #panel{padding:0 16px calc(28px + env(safe-area-inset-bottom))}
+#paneS{gap:22px;max-width:640px;width:100%;margin:0 auto}
+.shd{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:6px;margin:0 -16px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;background:var(--solid);border-bottom:1px solid var(--ln)}
+.shd .h1{margin:0;font-size:22px}
+.sback{width:44px;height:44px;border-radius:50%;border:0;background:transparent;color:var(--ink);display:grid;place-items:center;cursor:pointer}.sback:hover{background:var(--sub)}
+.sgrp h3{margin:0 4px 8px;font:700 12px/1 Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+.sgrp .card{background:var(--sub);border-radius:16px;overflow:hidden}
+.srow{display:flex;align-items:center;gap:12px;min-height:58px;padding:10px 14px;border:0;background:transparent;color:var(--ink);width:100%;text-align:left;font:inherit;cursor:pointer}
+.srow+.srow{border-top:1px solid var(--ln)}
+.srow.col{flex-direction:column;align-items:stretch;gap:10px;cursor:default}
+.srow .st{flex:1;min-width:0;display:grid;gap:3px}.srow .st b{font-weight:600;font-size:15px}.srow .st small{font-size:12.5px;color:var(--mut);line-height:1.35}
+.srow select{height:38px;border:1px solid var(--ln);border-radius:10px;padding:0 8px;background:var(--solid);color:var(--ink);font-size:15px;max-width:42%}
+.srow .sx{display:flex;align-items:center;gap:6px;color:var(--mut)}.srow .sx input{width:64px;height:38px;border:1px solid var(--ln);border-radius:10px;background:var(--solid);color:var(--ink);font-size:16px;text-align:center}
+.srow .plico{flex:none}.srow .chev{width:18px;height:18px;color:var(--mut);flex:none}
+.srow.lnk:hover{background:rgba(127,127,127,.08)}.srow.dng .st b{color:#d93025}
+.sdet summary{display:flex;align-items:center;gap:12px;list-style:none;cursor:pointer}.sdet summary::-webkit-details-marker{display:none}
+.sdet[open] summary .chev{transform:rotate(90deg)}.sdet .chev{transition:transform .2s}
+.sdet #sLines{margin-top:4px}.sdet .acts{margin-top:4px}
+.sfoot{margin:8px 4px 0;font-size:12.5px;color:var(--mut)}
+input.sw{appearance:none;-webkit-appearance:none;flex:none;width:50px;height:30px;border-radius:15px;background:rgba(127,127,127,.35);position:relative;cursor:pointer;transition:background .2s;margin:0}
+input.sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s}
+input.sw:checked{background:#00a35a}input.sw:checked::after{transform:translateX(20px)}input.sw:disabled{opacity:.4;cursor:not-allowed}
+input.sw:focus-visible{outline:2px solid #2f6bff;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){input.sw,input.sw::after{transition:none}}
 .sp.hn span{display:none}
 .chip.hid{opacity:.35;background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--c)}
 .chip.sm{min-height:36px;min-width:44px;font-size:14px;border-radius:9px;padding:0 9px}
@@ -357,20 +383,36 @@ a.row{text-decoration:none}.tkr .num{box-shadow:inset 0 0 0 2px var(--ink)}
       </div></details>
     </section>
     <section id="paneS" class="pane" hidden>
-      <button class="back" type="button" data-a="home"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Carte</button>
-      <p class="h1">Réglages</p>
-      <div><h2>Apparence</h2><div class="seg" id="sTheme"><button type="button" data-th="auto">Auto</button><button type="button" data-th="light">Jour</button><button type="button" data-th="dark">Nuit</button></div><p class="note" style="margin-top:6px">Auto suit le réglage clair / sombre du téléphone.</p></div>
-      <div><h2>Chez moi</h2><div id="sHome"></div></div>
-      <div><h2>Trajets</h2><div class="fld" style="gap:12px">
-        <label class="inl">Marche <select id="sSpd"><option value="3.5">Lente</option><option value="4.5">Normale</option><option value="6">Rapide</option><option value="15">Vélo</option></select></label>
-        <label class="inl">Marge à l'arrivée <select id="sMrg"><option value="0">0 min</option><option value="2">2 min</option><option value="3">3 min</option><option value="5">5 min</option></select></label>
-        <label class="inl">Alerte avant départ <select id="sLead"><option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option><option value="20">20 min</option></select></label></div></div>
-      <div><h2>Localisation</h2><div class="seg" id="sGeo"><button type="button" data-sg="precise">Précise</button><button type="button" data-sg="approx">Approximative</button><button type="button" data-sg="off">Désactivée</button></div></div>
-      <div><h2>Vélos</h2><label class="tg"><input type="checkbox" id="sBk"><span>Afficher les stations Lovélo (vélos et places disponibles) et proposer un trajet à vélo dans les itinéraires</span></label></div>
-      <div><h2>Accessibilité</h2><label class="tg"><input type="checkbox" id="sAcc"><span>J'ai besoin d'arrêts accessibles (fauteuil, poussette) : les itinéraires montent et descendent de préférence aux arrêts déclarés accessibles, et les arrêts et bus accessibles sont signalés par ♿.</span></label><p class="note" style="margin-top:6px">D'après le réseau, <span id="sAccN"></span> arrêts sont déclarés accessibles ; pour les autres, l'information n'est pas renseignée.</p></div>
-      <div><h2>Lignes sur la carte</h2><label class="tg"><input type="checkbox" id="sOF"><span>Afficher seulement mes lignes favorites</span></label><p class="note" id="sOFn" style="margin:6px 0 10px"></p><div id="sLines"></div><div class="acts" style="margin-top:10px"><button class="btn sm" type="button" id="sAll">Tout afficher</button><button class="btn sm" type="button" id="sNone">Tout masquer</button></div><p class="note" style="margin-top:6px">Touche une ligne pour la masquer ou l'afficher. Une ligne masquée reste accessible : quand tu l'ouvres, elle s'affiche.</p></div>
-      <div><h2>Carte</h2><label class="tg"><input type="checkbox" id="sHS"><span>Masquer les véhicules hors service (sans course en cours, retour au dépôt, ne prenant pas de voyageurs)</span></label></div>
-      <div><h2>Mes données</h2><p class="note">Lieux, trajets et réglages sont enregistrés uniquement dans ce navigateur.</p><div class="acts" style="margin-top:8px"><button class="btn sm" type="button" id="sWipe">Effacer mes données</button><button class="btn sm" type="button" id="sTour">Revoir la visite guidée</button></div></div>
+      <header class="shd"><button class="sback" type="button" data-a="home" aria-label="Retour à la carte"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button><p class="h1">Réglages</p></header>
+
+      <div class="sgrp"><h3>Affichage</h3><div class="card">
+        <div class="srow col"><div class="st"><b>Thème</b><small>Auto suit le réglage du téléphone</small></div><div class="seg" id="sTheme"><button type="button" data-th="auto">Auto</button><button type="button" data-th="light">Jour</button><button type="button" data-th="dark">Nuit</button></div></div>
+        <label class="srow"><div class="st"><b>Masquer les véhicules hors service</b><small>Retour au dépôt, sans voyageurs</small></div><input type="checkbox" class="sw" id="sHS"></label>
+        <label class="srow"><div class="st"><b>Vélos Lovélo</b><small>Stations sur la carte et trajets à vélo</small></div><input type="checkbox" class="sw" id="sBk"></label>
+      </div></div>
+
+      <div class="sgrp"><h3>Lignes sur la carte</h3><div class="card">
+        <label class="srow"><div class="st"><b>Seulement mes lignes favorites</b><small id="sOFn"></small></div><input type="checkbox" class="sw" id="sOF"></label>
+        <details class="srow col sdet" id="sLinesD"><summary><div class="st"><b>Choisir les lignes affichées</b><small id="sLinesN"></small></div><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary>
+          <div id="sLines"></div><div class="acts"><button class="btn sm" type="button" id="sAll">Tout afficher</button><button class="btn sm" type="button" id="sNone">Tout masquer</button></div></details>
+      </div><p class="sfoot">Une ligne masquée reste accessible : quand tu l'ouvres, elle s'affiche.</p></div>
+
+      <div class="sgrp"><h3>Mes trajets</h3><div class="card">
+        <div class="srow" id="sHome"></div>
+        <label class="srow"><div class="st"><b>Vitesse de marche</b></div><select id="sSpd"><option value="3.5">Lente</option><option value="4.5">Normale</option><option value="6">Rapide</option><option value="15">Vélo</option></select></label>
+        <label class="srow"><div class="st"><b>Marge à l'arrivée</b><small>Pour arriver un peu en avance</small></div><select id="sMrg"><option value="0">0 min</option><option value="2">2 min</option><option value="3">3 min</option><option value="5">5 min</option></select></label>
+        <label class="srow"><div class="st"><b>Alerte avant le départ</b><small>Pour les trajets programmés</small></div><select id="sLead"><option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option><option value="20">20 min</option></select></label>
+      </div></div>
+
+      <div class="sgrp"><h3>Position et accessibilité</h3><div class="card">
+        <div class="srow col"><div class="st"><b>Ma position</b><small>Reste sur ton téléphone</small></div><div class="seg" id="sGeo"><button type="button" data-sg="precise">Précise</button><button type="button" data-sg="approx">Approx.</button><button type="button" data-sg="off">Désactivée</button></div></div>
+        <label class="srow"><div class="st"><b>Arrêts accessibles</b><small>Fauteuil, poussette : itinéraires par les <span id="sAccN"></span> arrêts déclarés accessibles</small></div><input type="checkbox" class="sw" id="sAcc"></label>
+      </div></div>
+
+      <div class="sgrp"><h3>Aide et données</h3><div class="card">
+        <button class="srow lnk" type="button" id="sTour"><div class="st"><b>Revoir la visite guidée</b></div><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <button class="srow lnk dng" type="button" id="sWipe"><div class="st"><b>Effacer mes données</b><small>Lieux, trajets, favoris et réglages de ce téléphone</small></div></button>
+      </div><p class="sfoot">Tout reste enregistré uniquement sur ce téléphone, chiffré.</p></div>
     </section>
     <section id="paneK" class="pane" hidden>
       <button class="back" type="button" data-a="home"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Carte</button>
@@ -901,7 +943,7 @@ function quickGo(){if(!me||mode||selLine||selStop!=null||onBoard)return '';const
   return `<button type="button" class="qgo" data-a="qgo"><span class="qk">Depuis ${plIco(P)} ${esc(P.name)}</span><b class="ell">→ ${esc(B?B.label:'')}</b><span class="qr">${legHtml(j)}</span><span class="qt">${left<=0?'<em>Pars maintenant</em>':`Pars dans <em>${left} min</em> · ${hm(j.ready)}`} · arrivée ${hm(j.arr)}</span></button>`}
 let qgDest=null;
 let lastTop='';
-function render(){setTimeout(()=>{try{syncHist();if(mq.matches&&snapI===0){const h=sheetH(),c=parseFloat(sheet.style.getPropertyValue('--sh-h'))||0;if(Math.abs(h-c)>2)applySheet()}}catch(e){}},0);
+function render(){document.body.classList.toggle('fsS',mode==='settings');setTimeout(()=>{try{syncHist();if(mq.matches&&snapI===0){const h=sheetH(),c=parseFloat(sheet.style.getPropertyValue('--sh-h'))||0;if(Math.abs(h-c)>2)applySheet()}}catch(e){}},0);
   try{updFree()}catch(e){}
   paneR.hidden=mode!=='route';paneT.hidden=mode!=='trips';paneK.hidden=mode!=='tickets';paneS.hidden=mode!=='settings';
   if(mode){top.innerHTML='';lastTop='';list.innerHTML='';plan.hidden=true;if(mode==='route')renderRoute();else if(mode==='trips')renderTrips();else if(mode==='settings')renderSettings();else renderTickets();return}
@@ -1437,13 +1479,14 @@ drawHome();
 function renderSettings(){if(mode!=='settings')return;
   paneS.querySelectorAll('[data-th]').forEach(b=>b.classList.toggle('on',b.dataset.th===cfg.theme));
   paneS.querySelectorAll('[data-sg]').forEach(b=>b.classList.toggle('on',b.dataset.sg===geoMode));
-  $('sBk').checked=!!cfg.bikes;$('sAcc').checked=!!cfg.acc;$('sAccN').textContent=WA.size;$('sOF').checked=!!cfg.onlyFav;$('sOFn').textContent=favL.length?(cfg.onlyFav?`${favL.length} ligne${favL.length>1?'s':''} favorite${favL.length>1?'s':''} affichée${favL.length>1?'s':''} : la sélection ci-dessous est ignorée.`:''):'Aucune ligne favorite pour l\'instant (★ sur la fiche d\'une ligne).';
+  $('sBk').checked=!!cfg.bikes;$('sAcc').checked=!!cfg.acc;$('sAccN').textContent=WA.size;$('sOF').checked=!!cfg.onlyFav;$('sOFn').textContent=favL.length?`${favL.length} ligne${favL.length>1?'s':''} favorite${favL.length>1?'s':''}`:'Aucune pour l\'instant (★ sur la fiche d\'une ligne)';$('sOF').disabled=!favL.length;
   $('sLines').innerHTML=GROUPS.filter(g=>g!=='Scolaires').map(g=>{const l=Object.entries(R).filter(([k,r])=>group(r)===g).sort((a,b)=>a[1].n.localeCompare(b[1].n,'fr',{numeric:true}));if(!l.length)return '';return `<div style="margin-bottom:10px"><div class="note" style="margin-bottom:6px">${g}</div><div class="grp">${l.map(([k,r])=>{const on=!cfg.hide.includes(k);return `<button type="button" class="chip sm${on?'':' hid'}" data-hl="${esc(k)}" aria-pressed="${on}" style="${cv(r)}">${esc(r.n)}</button>`}).join('')}</div></div>`}).join('');
   $('sLines').style.opacity=cfg.onlyFav&&favL.length?.45:1;
+  {const tot=Object.keys(R).filter(k=>group(R[k])!=='Scolaires').length,hid=cfg.hide.filter(k=>R[k]&&group(R[k])!=='Scolaires').length;$('sLinesN').textContent=cfg.onlyFav&&favL.length?'Ignoré : seules tes favorites sont affichées':hid?`${tot-hid} affichées sur ${tot}`:'Toutes les lignes sont affichées'}
   $('sSpd').value=[3.5,4.5,6,15].includes(spd)?String(spd):'4.5';$('sMrg').value=String(arrMargin);$('sLead').value=String(cfg.lead||10);$('sHS').checked=!!cfg.hideHS;
   const h=homePlace();
-  $('sHome').innerHTML=h?`<div class="fld" style="gap:10px"><i class="plico home" aria-hidden="true">${ICO_HOME}</i><label class="inl" for="sExit">Temps pour sortir de chez moi</label><input id="sExit" type="number" min="0" max="30" step="1" value="${h.exit}" inputmode="numeric"> <span class="note">min</span></div><p class="note" style="margin-top:6px">Le temps entre « prêt·e à la porte » et « dans la rue » (escaliers, ascenseur…). Compté quand tu pars de ${esc(h.name)} ou quand ta position montre que tu y es.</p>`
-    :`<p class="note">Aucun domicile enregistré. Ajoute-le pour que ton temps de sortie soit compté automatiquement.</p><div class="acts" style="margin-top:8px"><button class="btn sm on" type="button" id="sAddHome">Définir mon domicile</button></div>`;
+  $('sHome').innerHTML=h?`<i class="plico home" aria-hidden="true">${ICO_HOME}</i><label class="st" for="sExit"><b>Temps pour sortir de chez moi</b><small>Escaliers, ascenseur… compté au départ de ${esc(h.name)}</small></label><span class="sx"><input id="sExit" type="number" min="0" max="30" step="1" value="${h.exit}" inputmode="numeric"><span>min</span></span>`
+    :`<i class="plico home" aria-hidden="true">${ICO_HOME}</i><div class="st"><b>Domicile</b><small>Pas encore défini</small></div><button class="btn sm on" type="button" id="sAddHome">Définir</button>`;
   const ex=$('sExit');if(ex)ex.addEventListener('change',()=>{const v=Math.max(0,Math.min(30,+ex.value||0));h.exit=v;savePlaces();planCache.clear();toast('Temps de sortie : '+v+' min','',1800)});
   const ad=$('sAddHome');if(ad)ad.addEventListener('click',()=>{openMode('trips');$('plform').open=true;$('plname').value='Domicile';$('plexit').value='2';setTimeout(()=>$('plform').scrollIntoView({block:'start',behavior:'smooth'}),60)})}
 function applyTheme(){document.documentElement.dataset.theme=cfg.theme==='auto'?'':cfg.theme;const d=isDarkNow();try{$('tcol').content=d?'#0b0d10':'#f4f5f7'}catch(e){}if(d===dark)return;dark=d;
