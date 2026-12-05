@@ -220,6 +220,8 @@ a.row{text-decoration:none}.tkr .num{box-shadow:inset 0 0 0 2px var(--ink)}
 .offm span{position:absolute;left:16px;top:-12px;white-space:nowrap;background:#2f6bff;color:#fff;font:700 12px/1 Inter,sans-serif;padding:6px 9px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 .cons{display:grid;gap:10px;padding:14px;border-radius:16px;background:var(--sub);border:1px solid var(--ln)}
 .cons b{font:700 16px/1.25 'Inter Tight',Inter,sans-serif}.cons p{margin:0;font-size:13px;line-height:1.45}
+@media(max-width:760px){.cta{gap:6px}.ctab{min-height:50px;flex-direction:row;align-items:center;justify-content:center;gap:6px;padding:8px 6px;border-radius:14px}.ctab small{display:none}.ctab svg{width:18px;height:18px;margin:0;flex:none}.ctab b{font-size:14px}
+ #panel{gap:14px}}
 /* marqueurs */
 .vi{background:none;border:0}
 .bus{position:relative;width:var(--w);height:var(--h);filter:drop-shadow(0 2px 3px rgba(0,0,0,.35));transition:opacity .3s}
@@ -371,15 +373,15 @@ if(!vec){const esri=n=>`https://server.arcgisonline.com/ArcGIS/rest/services/Can
   map.createPane('labels').style.zIndex=380;map.getPane('labels').style.pointerEvents='none';
   L.tileLayer(esri('Reference'),{pane:'labels',maxZoom:19,maxNativeZoom:16,detectRetina:true}).addTo(map)}
 /* ---------- feuille mobile, recentrage ---------- */
-const sheet=$('sheet'),mq=matchMedia('(max-width:760px)'),SNAP=[.24,.5,.88];let snapI=1;
-const sheetH=()=>mq.matches?Math.round(innerHeight*SNAP[snapI]):0;
+const sheet=$('sheet'),mq=matchMedia('(max-width:760px)'),SNAPF=()=>[Math.min(.3,150/innerHeight),.45,.88];let snapI=0;
+const sheetH=()=>mq.matches?Math.round(innerHeight*SNAPF()[snapI]):0;
 function applySheet(px){if(!mq.matches){sheet.style.removeProperty('--sh-h');document.documentElement.style.setProperty('--sheet','0px');return}
   const h=px==null?sheetH():px;sheet.style.setProperty('--sh-h',h+'px');document.documentElement.style.setProperty('--sheet',h+'px')}
 {const hd=$('handle');let y0=null,h0=0,moved=0;
   hd.addEventListener('pointerdown',e=>{y0=e.clientY;h0=sheet.getBoundingClientRect().height;moved=0;hd.setPointerCapture(e.pointerId);sheet.classList.add('drag')});
   hd.addEventListener('pointermove',e=>{if(y0==null)return;const d=y0-e.clientY;moved=Math.max(moved,Math.abs(d));applySheet(Math.max(90,Math.min(innerHeight*.92,h0+d)))});
   const end=()=>{if(y0==null)return;sheet.classList.remove('drag');const h=sheet.getBoundingClientRect().height/innerHeight;
-    if(moved<6)snapI=(snapI+1)%SNAP.length;else{let b=0;SNAP.forEach((s,i)=>{if(Math.abs(s-h)<Math.abs(SNAP[b]-h))b=i});snapI=b}y0=null;applySheet()};
+    const SN=SNAPF();if(moved<6)snapI=(snapI+1)%SN.length;else{let b=0;SN.forEach((s,i)=>{if(Math.abs(s-h)<Math.abs(SN[b]-h))b=i});snapI=b}y0=null;applySheet()};
   hd.addEventListener('pointerup',end);hd.addEventListener('pointercancel',end)}
 applySheet();addEventListener('resize',()=>applySheet());mq.addEventListener('change',()=>applySheet());
 const barB=()=>document.querySelector('.bar').getBoundingClientRect().bottom;
@@ -570,7 +572,7 @@ function selectLine(k,fit=true){if(!R[k])return;mode='';jLayer.clearLayers();if(
 function selectVehicle(id){if(picking||pickFor)return;mode='';jLayer.clearLayers();const o=V.get(id);if(!o)return;selVeh=id;follow=true;selStop=null;if(o.v.rk)selLine=o.v.rk;peek();refresh();centerOn(o.disp,Math.max(map.getZoom(),15));panel.scrollTop=0}
 function openStop(i){if(picking||pickFor)return;mode='';jLayer.clearLayers();selStop=i;selVeh=null;selLine=null;follow=false;q.value='';peek();refresh();centerOn([S[i][1],S[i][2]],Math.max(map.getZoom(),16));panel.scrollTop=0}
 function home(){mode='';jLayer.clearLayers();selBr='';selLine=null;selVeh=null;selStop=null;follow=false;refresh()}
-map.on('dragstart',()=>{if(follow){follow=false;render()}});
+map.on('dragstart',()=>{if(follow){follow=false;render()}if(mq.matches&&snapI>0){snapI=0;applySheet()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(picking){picking=false;$('pick').classList.remove('on')}else if(selVeh){selVeh=null;follow=false;refresh()}else home()}});
 
 /* ---------- trajet ---------- */
