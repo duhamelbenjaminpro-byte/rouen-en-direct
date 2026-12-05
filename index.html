@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-3/sKfiIjEgGPzw3jHNbDLKvCvIjLJG2dFcKtXCWxlBk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-iJS3KHFcDtydYsCB3etf1Gy0WE/cWoGyTxSkYV7ZlOA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script>if(window.top!==window.self){document.documentElement.style.display='none';try{window.top.location.replace(window.location.href)}catch(e){}}
 try{var c=JSON.parse(localStorage.getItem('rouen-cfg')||'{}');if(c.theme==='dark'||c.theme==='light')document.documentElement.dataset.theme=c.theme}catch(e){}</script>
@@ -629,12 +629,18 @@ function frame(now){
 requestAnimationFrame(frame);
 
 /* ---------- horaires temps réel ---------- */
+/* début de course en ms, d'après startDate (AAAAMMJJ) et startTime (HH:MM:SS, peut dépasser 24 h) */
+function tripStartMs(tr){const m=/^(\d\d):(\d\d)/.exec(tr&&tr.startTime||'');if(!m)return null;let d=new Date();const sd=/^(\d{4})(\d\d)(\d\d)$/.exec(tr.startDate||'');if(sd)d=new Date(+sd[1],+sd[2]-1,+sd[3]);d.setHours(0,0,0,0);return d.getTime()+(+m[1]*60+ +m[2])*60000}
+let SRV=new Map();
 function ingestTU(j){
   const T=new Map(),A=new Map(),cx=new Set(),sk=new Map(),skc=new Map();
   for(const e of (Array.isArray(j&&j.entity)?j.entity:[])){
     const u=e&&e.tripUpdate;if(!u||!u.trip)continue;const tk=key(u.trip.tripId),rk=key(u.trip.routeId);if(tk&&u.trip.scheduleRelationship==='CANCELED'){cx.add(tk);continue}if(!tk||!R[rk])continue;
     const ti=D.t[tk],s=[],stu=Array.isArray(u.stopTimeUpdate)?u.stopTimeUpdate:[],allSk=stu.length>0&&stu.every(x=>x&&x.scheduleRelationship==='SKIPPED');
-    for(const x of stu){if(x&&x.scheduleRelationship==='SKIPPED'){if(allSk)continue;const i=D.sid[key(x.stopId)];if(i!=null){const m=skc.get(rk)||skc.set(rk,new Map()).get(rk),c=m.get(i)||m.set(i,[0,0]).get(i);c[0]++}continue}if(!x||x.scheduleRelationship==='NO_DATA')continue;
+    /* course déjà terminée ou trop lointaine : ses arrêts sautés ne comptent pas (le flux garde parfois les courses de l'après-midi) */
+    const st0=tripStartMs(u.trip),tms=stu.map(x=>(+(x&&x.arrival&&x.arrival.time)||+(x&&x.departure&&x.departure.time)||0)*1000).filter(Boolean),last=tms.length?Math.max(...tms):null,nowT=Date.now();
+    const live=last!=null?last>nowT-5*60000&&Math.min(...tms)<nowT+90*60000:st0!=null&&st0>nowT-90*60000&&st0<nowT+60*60000;
+    for(const x of stu){if(x&&x.scheduleRelationship==='SKIPPED'){if(allSk||!live)continue;const i=D.sid[key(x.stopId)];if(i!=null){const m=skc.get(rk)||skc.set(rk,new Map()).get(rk),c=m.get(i)||m.set(i,[0,0]).get(i);c[0]++}continue}if(!x||x.scheduleRelationship==='NO_DATA')continue;
       const i=D.sid[key(x.stopId)];if(i==null)continue;
       const a=(+(x.arrival&&x.arrival.time)||+(x.departure&&x.departure.time)||0)*1000,dp=(+(x.departure&&x.departure.time)||+(x.arrival&&x.arrival.time)||0)*1000;if(!a)continue;
       const dl=x.arrival&&x.arrival.delay!=null?+x.arrival.delay:x.departure&&x.departure.delay!=null?+x.departure.delay:null;
@@ -644,9 +650,11 @@ function ingestTU(j){
     const nT=Date.now(),fu=s.find(x=>x.a>nT-60000)||s[s.length-1];T.set(tk,{tk,rk,s,dl0:fu.dl,head:ti?D.hd[ti[1]]:(dir===0||dir===1?R[rk].h[dir]:'')});
     s.forEach((x,n)=>{if(n===s.length-1)return;const l=A.get(x.i),it={tk,n};l?l.push(it):A.set(x.i,[it])});
   }
-  /* arrêt « non desservi » seulement si la plupart des prochaines courses le sautent (pas une course raccourcie isolée) */
-  skc.forEach((m,rk)=>m.forEach(([n,ok],i)=>{if(n>=3&&ok*3<=n){if(!sk.has(rk))sk.set(rk,new Set());sk.get(rk).add(i)}}));
-  TU=T;AT=A;CX=cx;SKP=sk;sdCache.clear();
+  /* arrêt « non desservi » : au moins 2 courses en cours ou à venir le sautent, et AUCUNE ne le dessert.
+     Dès qu'un bus à venir le dessert de nouveau, l'arrêt redevient actif. */
+  const srv=new Map();
+  skc.forEach((m,rk)=>m.forEach(([n,ok],i)=>{if(ok>0){if(!srv.has(rk))srv.set(rk,new Set());srv.get(rk).add(S[i][0])}else if(n>=2){if(!sk.has(rk))sk.set(rk,new Set());sk.get(rk).add(i)}}));
+  TU=T;AT=A;CX=cx;SKP=sk;SRV=srv;sdCache.clear();
 }
 
 /* ---------- infos trafic officielles ---------- */
@@ -734,7 +742,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')goBack()});
 /* historique : une entrée « appli » tant qu'on n'est pas à l'accueil ; « retour » la consomme et remonte d'un cran */
 let histIgnore=false;
 function isDeep(){try{return !!(selVeh||selLine||selStop!=null||mode||tourI>=0||(mq.matches&&snapI>0))}catch(e){return false}}
-function syncHist(){const st=history.state&&history.state.rd;if(isDeep()&&!st){history.pushState({rd:1},'')}else if(!isDeep()&&st){histIgnore=true;history.back()}}
+function syncHist(){if(histIgnore)return; /* un retour est déjà en cours : ne pas reculer deux fois */
+  const st=history.state&&history.state.rd;if(isDeep()&&!st){history.pushState({rd:1},'')}else if(!isDeep()&&st){histIgnore=true;history.back();setTimeout(()=>{histIgnore=false},800)}}
 addEventListener('popstate',()=>{if(histIgnore){histIgnore=false;return}goBack();setTimeout(syncHist,0)});
 
 /* ---------- trajet ---------- */
@@ -1334,7 +1343,7 @@ function unservedStops(rk,arr){const out=new Set(),r=R[rk];
     const ds=x.a.filter(Boolean).map(p=>{const q=proj(g,p.lat,p.lon,0);return q?q.d:null}).filter(d=>d!=null);if(ds.length<2)continue;
     const lo=Math.min(...ds),hi=Math.max(...ds);
     for(const i of r.st){const q=proj(g,S[i][1],S[i][2],0);if(!q||q.off>60||q.d<lo+25||q.d>hi-25)continue;
-      if(x.pts.some(p=>dist(p.lat,p.lon,S[i][1],S[i][2])<120))continue;out.add(i)}}
+      if(x.pts.some(p=>dist(p.lat,p.lon,S[i][1],S[i][2])<120))continue;if((SRV.get(rk)||new Set()).has(S[i][0]))continue;out.add(i)}}
   (SKP.get(rk)||[]).forEach(i=>out.add(i));return [...out]}
 function trackDetours(list){const now=Date.now();
   for(const v of list){if(!v.rev||v.stale||!v.rk||!v.ts||now-v.ts>120000)continue;let a=DTR.get(v.id);const pt={lat:v.lat,lon:v.lon,t:now,ts:v.ts,rk:v.rk,sh:v.shape};
@@ -1342,7 +1351,7 @@ function trackDetours(list){const now=Date.now();
       if(!l||l.ts!==v.ts){if(!a.length||!a[a.length-1]){const o=ONR.get(v.id);if(o&&o.rk===v.rk&&now-o.t<180000)a.push({...o,an:1})}a.push(pt)}}
     else{ONR.set(v.id,pt);if(a&&a.length&&a[a.length-1]&&!a[a.length-1].an){a.push({...pt,an:1});a.push(null)}}}
   ONR.forEach((p,id)=>{if(now-p.t>600000)ONR.delete(id)});
-  DTR.forEach((a,id)=>{const f=a.filter(p=>!p||now-p.t<45*60000);while(f.length&&!f[0])f.shift();if(!f.some(p=>p&&!p.an))DTR.delete(id);else DTR.set(id,f)});
+  DTR.forEach((a,id)=>{const f=a.filter(p=>!p||now-p.t<20*60000);while(f.length&&!f[0])f.shift();if(!f.some(p=>p&&!p.an))DTR.delete(id);else DTR.set(id,f)});
   const per=new Map();DTR.forEach((a,id)=>{const pts=a.filter(p=>p&&!p.an);if(pts.length<2)return;const rk=pts[0].rk;if(!per.has(rk))per.set(rk,[]);per.get(rk).push({id,pts,a})});
   const nd=new Map();
   per.forEach((arr,rk)=>{if(arr.length<2)return;let ok=false;
@@ -1376,7 +1385,7 @@ function drawDetours(){dvLayer.clearLayers();const one=!!selLine,W=one?[8,4.5]:[
     if(n>1){const w=S/n;rks.forEach((rk,i)=>L.polyline(tr,{pane:'dv',color:hex(R[rk].c),weight:w,offset:-S/2+w*(i+.5),opacity:1,interactive:false,lineCap:'round',lineJoin:'round'}).addTo(dvLayer))}
     else L.polyline(tr,{pane:'dv',color:'#ff8a00',weight:S,dashArray:one?'8 7':'6 6',opacity:1,interactive:false,lineCap:'round',lineJoin:'round'}).addTo(dvLayer)});
   /* arrêts non desservis : ligne ouverte, ou carte assez zoomée */
-  if(one||map.getZoom()>=15){const seen=new Set(),ids=one?[...new Set([...(detours.get(selLine)||{skip:[]}).skip,...(SKP.get(selLine)||[])])]:list.flatMap(([,d])=>d.skip);
+  if(one||map.getZoom()>=15){const seen=new Set(),okN=rk=>SRV.get(rk)||new Set(),ids=one?[...new Set([...(detours.get(selLine)||{skip:[]}).skip,...(SKP.get(selLine)||[])])].filter(i=>!okN(selLine).has(S[i][0])):list.flatMap(([rk,d])=>d.skip.filter(i=>!okN(rk).has(S[i][0])));
     ids.forEach(i=>{const k=S[i][0];if(seen.has(k))return;seen.add(k);
       L.marker([S[i][1],S[i][2]],{pane:'dvl',interactive:false,icon:L.divIcon({className:'vi',iconSize:[0,0],iconAnchor:[0,0],html:`<div class="nsv"><i>✕</i>${one&&map.getZoom()>=16?`<b>${esc(S[i][0])} · non desservi</b>`:''}</div>`})}).addTo(dvLayer)})}
   /* un seul badge par zone : les lignes déviées au même endroit sont regroupées */
@@ -1387,7 +1396,7 @@ function drawDetours(){dvLayer.clearLayers();const one=!!selLine,W=one?[8,4.5]:[
     L.marker(c.p,{pane:'dvl',interactive:!one,icon:L.divIcon({className:'vi',iconSize:[0,0],iconAnchor:[0,0],html})}).on('click',()=>{if(rks.length===1)selectLine(rks[0]);else fitTo(L.latLngBounds(rks.flatMap(rk=>detours.get(rk).trails.flat())))}).addTo(dvLayer)})}
 map.on('zoomend',()=>{if(detours.size||SKP.size)drawDetours()});
 const stopNames=ids=>[...new Set(ids.map(i=>S[i][0]))];
-function unservedFor(rk){return stopNames([...((detours.get(rk)||{}).skip||[]),...(SKP.get(rk)||[])])}
+function unservedFor(rk){const ok=SRV.get(rk)||new Set();return stopNames([...((detours.get(rk)||{}).skip||[]),...(SKP.get(rk)||[])]).filter(n=>!ok.has(n))}
 function detourNote(rk){const d=detours.get(rk),ns=unservedFor(rk);if(!d&&!ns.length)return '';
   const lst=ns.length?`<span class="note"><b>Arrêts probablement non desservis :</b> ${ns.slice(0,8).map(esc).join(', ')}${ns.length>8?` et ${ns.length-8} autres`:''}</span>`:'';
   return d?`<div class="al dvn"><span class="k">Déviation probable</span><b>${d.n} bus en service passent hors du tracé habituel depuis ${hm(d.since)}</b>${lst}<span class="note">Chemin réellement emprunté en pointillés orange, arrêts sautés marqués ✕. Détection automatique à partir des positions GPS.</span></div>`
