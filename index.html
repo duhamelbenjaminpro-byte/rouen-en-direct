@@ -454,12 +454,15 @@ const brOfShape=i=>(D.mb&&D.mb[i]&&BR[D.mb[i]])?D.mb[i]:'';
 const brOf=v=>v&&v.rk==='90'&&v.shape>=0?brOfShape(v.shape):'';
 function kindOf(r){if(!r)return 'bus';if(r.t===1)return 'metro';if(r.t===4)return 'boat';if(/^T\d$/.test(r.n))return 'teor';if(/^Filo|^Astuce Pro$/.test(r.n)||r.n==='51')return 'mini';return 'bus'}
 function paint(o){
-  const hs=cfg.hideHS&&!o.v.rev&&onBoard!==o.v.id&&selVeh!==o.v.id;if(hs!==o.hs){o.hs=hs;o.m.setOpacity(hs?0:1);const el=o.m.getElement();if(el)el.style.pointerEvents=hs?'none':''}
-  const v=o.v,st=stateOf(v),b=baseW(),w0=st==='sel'?Math.max(58,b+16):st==='line'?Math.max(40,b+8):st==='dim'?Math.max(18,Math.round(b*.65)):b;
+  const hs=cfg.hideHS&&!o.v.rev&&onBoard!==o.v.id&&selVeh!==o.v.id;if(hs!==o.hs){o.hs=hs;o.m.setOpacity(hs?0:1)}
+  const v=o.v,st=stateOf(v),
+    pe=hs||st==='dim'; /* bus estompés ou masqués : le toucher passe à la carte */
+  const b=baseW(),w0=st==='sel'?Math.max(58,b+16):st==='line'?Math.max(40,b+8):st==='dim'?Math.max(18,Math.round(b*.65)):b;
   if(v.bear!=null){const x=v.bear%360;if(x>10&&x<170)o.left=false;else if(x>190&&x<350)o.left=true}
   const r=R[v.rk],K=KIND[kindOf(r)],h=Math.round(w0*.625),w=Math.round(h*K.r),br=brOf(v),ob=onBoard===v.id,ik=[st,w,!!o.left,v.stale,v.rk,br,ob].join('|');
   if(ik!==o.ik){const [tx,tw,ty,th]=K.t,lbl=st!=='dim';
     o.m.setIcon(L.divIcon({className:'vi',iconSize:[w,h],iconAnchor:[w/2,h/2],html:`<div class="bus ${st}${ob?' ob':''}${o.left?' l':''}${v.stale?' stale':''}" style="${cv(r)};--w:${w}px;--h:${h}px;--tx:${tx}%;--txl:${100-tx-tw}%;--tw:${tw}%;--ty:${ty}%;--th:${th}%">${K.svg}${lbl?`<b>${esc(br?BR[br].s:shortName(r))}</b>`:''}${ob?`<span class="tag tme">Toi · n° ${esc(v.num)}</span>`:st==='sel'?`<span class="tag">n° ${esc(v.num)}</span>`:''}</div>`}));o.ik=ik}
+  {const el=o.m.getElement();if(el){const v2=pe?'none':'';if(el.style.pointerEvents!==v2)el.style.pointerEvents=v2}}
   o.m.setZIndexOffset(ob?3500:st==='sel'?3000:st==='line'?2000:st==='dim'?0:1000);
 }
 const paintAll=()=>V.forEach(paint);
@@ -488,7 +491,7 @@ function ingestPos(l){
   const seen=new Set();tripVeh.clear();
   for(const v of l){
     seen.add(v.id);if(v.tk)tripVeh.set(v.tk,v.id);let o=V.get(v.id);
-    if(!o){o={disp:[v.lat,v.lon],m:L.marker([v.lat,v.lon],{keyboard:false,title:`${R[v.rk]?R[v.rk].n:'Ligne inconnue'} · véhicule ${v.num}`})};o.m.on('click',()=>selectVehicle(v.id));o.m.addTo(map);V.set(v.id,o)}
+    if(!o){o={disp:[v.lat,v.lon],m:L.marker([v.lat,v.lon],{keyboard:false,title:`${R[v.rk]?R[v.rk].n:'Ligne inconnue'} · véhicule ${v.num}`})};o.m.on('click',()=>{if(typeof TAP!=='undefined'&&(TAP.moved||Date.now()-TAP.t>450))return;selectVehicle(v.id)});o.m.addTo(map);V.set(v.id,o)}
     if(!o.v||o.v.tk!==v.tk){o.gD=null;o.lastD=null}
     if(v.shape>=0&&(!o.v||o.v.ts!==v.ts||o.gD==null)){const p=proj(geo(v.shape),v.lat,v.lon,o.gD!=null?o.gD-150:0);o.gD=p&&p.off<150?p.d:null;if(o.gD==null)o.lastD=null}
     o.v=v;paint(o);
