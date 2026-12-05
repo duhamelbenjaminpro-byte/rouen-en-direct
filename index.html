@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script>try{var c=JSON.parse(localStorage.getItem('rouen-cfg')||'{}');if(c.theme==='dark'||c.theme==='light')document.documentElement.dataset.theme=c.theme}catch(e){}</script>
 <meta name="theme-color" id="tcol" content="#f4f5f7">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -26,7 +27,7 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased;background:#e9ebee}
+body{margin:0;color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased;background:light-dark(#e9ebee,#0f1115)}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid #2f6bff;outline-offset:2px}
@@ -36,7 +37,7 @@ button{cursor:pointer}
 </head>
 <body>
 <style>
-#map{position:fixed;inset:0;background:#e9ebee}
+#map{position:fixed;inset:0;background:light-dark(#e9ebee,#0f1115)}
 .bar{position:fixed;z-index:1000;top:calc(12px + env(safe-area-inset-top));left:16px;right:16px;display:flex;gap:10px;align-items:center;pointer-events:none}
 .bar>*{pointer-events:auto}
 .brand{display:flex;align-items:center;gap:10px;height:52px;padding:0 16px 0 8px;border-radius:26px;white-space:nowrap}
@@ -1299,7 +1300,7 @@ function renderTickets(){if(mode!=='tickets')return;const fr=tkLang==='fr',sat=n
 paneK.addEventListener('click',e=>{const b=e.target.closest('[data-lang]');if(b){tkLang=b.dataset.lang;renderTickets()}});
 
 if(selLine){drawLine();const bb=bounds(R[selLine]);if(bb.isValid())fitTo(bb)}
-try{if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})})}).catch(()=>{});let rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(rl)return;rl=true;if(!document.hidden&&!mode&&!selVeh)location.reload()})}}catch(e){}
+try{if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})})}).catch(()=>{})/* pas de rechargement : la page est déjà chargée depuis le réseau (le cache ne sert que hors connexion) */}}catch(e){}
 netStyle();updStops();render();pollPos();setTimeout(pollTu,800);setTimeout(pollAl,1600);setTimeout(pollFree,2400);if(geoMode==='precise'||geoMode==='approx')watchMe();
 }
 </script>
