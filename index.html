@@ -233,6 +233,15 @@ a.row{text-decoration:none}.tkr .num{box-shadow:inset 0 0 0 2px var(--ink)}
 .dvm .bdg.s{min-width:28px;height:20px;font-size:11px;border-radius:5px}
 .al.dvn .k{color:#ff8a00}
 #paneS .pane select,#paneS select,#paneS input[type=number]{height:40px;border:1px solid var(--ln);border-radius:12px;padding:0 10px;background:var(--solid);font-size:16px;color:var(--ink)}#paneS input[type=number]{width:80px}
+.tour{position:fixed;inset:0;z-index:5000}
+.tour.nospot{background:rgba(5,7,10,.55)}
+.tspot{position:fixed;box-shadow:0 0 0 2px #fff,0 0 0 9999px rgba(5,7,10,.62);transition:all .3s cubic-bezier(.2,.8,.2,1);pointer-events:none}
+.tcard{position:fixed;left:12px;right:12px;max-width:420px;margin:0 auto;background:var(--solid);color:var(--ink);border-radius:20px;padding:18px 18px 14px;box-shadow:var(--sh);display:grid;gap:8px}
+.tcard.mid{top:50%;transform:translateY(-50%)}
+.tcard .h1{margin:0}.tstep{margin:0;font:700 12px/1 Inter,sans-serif;color:var(--mut);letter-spacing:.04em}
+.tdesc{margin:0;font-size:15px;line-height:1.5}.tcard .acts{justify-content:flex-end;margin-top:6px}
+.tcard [data-tn=skip]{margin-right:auto}
+@media(prefers-reduced-motion:reduce){.tspot{transition:none}}
 .sp.hn span{display:none}
 .chip.hid{opacity:.35;background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--c)}
 .chip.sm{min-height:36px;min-width:44px;font-size:14px;border-radius:9px;padding:0 9px}
@@ -335,7 +344,7 @@ a.row{text-decoration:none}.tkr .num{box-shadow:inset 0 0 0 2px var(--ink)}
       <div><h2>Localisation</h2><div class="seg" id="sGeo"><button type="button" data-sg="precise">Précise</button><button type="button" data-sg="approx">Approximative</button><button type="button" data-sg="off">Désactivée</button></div></div>
       <div><h2>Lignes sur la carte</h2><label class="tg"><input type="checkbox" id="sOF"><span>Afficher seulement mes lignes favorites</span></label><p class="note" id="sOFn" style="margin:6px 0 10px"></p><div id="sLines"></div><div class="acts" style="margin-top:10px"><button class="btn sm" type="button" id="sAll">Tout afficher</button><button class="btn sm" type="button" id="sNone">Tout masquer</button></div><p class="note" style="margin-top:6px">Touche une ligne pour la masquer ou l'afficher. Une ligne masquée reste accessible : quand tu l'ouvres, elle s'affiche.</p></div>
       <div><h2>Carte</h2><label class="tg"><input type="checkbox" id="sHS"><span>Masquer les véhicules hors service (sans course en cours, retour au dépôt, ne prenant pas de voyageurs)</span></label></div>
-      <div><h2>Mes données</h2><p class="note">Lieux, trajets et réglages sont enregistrés uniquement dans ce navigateur.</p><div class="acts" style="margin-top:8px"><button class="btn sm" type="button" id="sWipe">Effacer mes données</button></div></div>
+      <div><h2>Mes données</h2><p class="note">Lieux, trajets et réglages sont enregistrés uniquement dans ce navigateur.</p><div class="acts" style="margin-top:8px"><button class="btn sm" type="button" id="sWipe">Effacer mes données</button><button class="btn sm" type="button" id="sTour">Revoir la visite guidée</button></div></div>
     </section>
     <section id="paneK" class="pane" hidden>
       <button class="back" type="button" data-a="home"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Carte</button>
@@ -687,7 +696,7 @@ function consentCard(){if(!(geoMode===null||consentAsk))return '';
 function privacyLine(){const lab={precise:'précise',approx:'approximative',off:'désactivée'}[geoMode]||'non choisie';
   return `<p class="note">Localisation : ${lab} · <a href="#" data-geoedit="1">modifier</a> · <a href="#" data-wipe="1">effacer mes données</a>. Tes lieux, trajets et réglages sont enregistrés uniquement dans ce navigateur.</p>`}
 function wipe(){if(!confirmWipe){confirmWipe=true;toast('Touche à nouveau « effacer mes données » pour confirmer','warn',4000);setTimeout(()=>{confirmWipe=false},4000);return}
-  try{['rouen-live','rouen-places','rouen-trips','rouen-geo','rouen-cfg','rouen-favs','rouen-flines'].forEach(k=>localStorage.removeItem(k));sessionStorage.removeItem('rouen-sent')}catch(e){}stopGeo();location.reload()}
+  try{['rouen-live','rouen-places','rouen-trips','rouen-geo','rouen-cfg','rouen-favs','rouen-flines','rouen-tour'].forEach(k=>localStorage.removeItem(k));sessionStorage.removeItem('rouen-sent')}catch(e){}stopGeo();location.reload()}
 $('geo').addEventListener('click',()=>locate(false));$('loc').addEventListener('click',()=>locate(true));
 $('pick').addEventListener('click',()=>{picking=!picking;$('pick').classList.toggle('on',picking);$('orig').textContent=picking?'Touche la carte à ton point de départ':(origin?origin.label:'Non défini')});
 map.on('click',e=>{if(!picking)return;picking=false;$('pick').classList.remove('on');setOrigin(e.latlng.lat,e.latlng.lng,'Point choisi sur la carte',true)});
@@ -1287,6 +1296,7 @@ paneS.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)retu
   if(b.dataset.th){cfg.theme=b.dataset.th;saveCfg();applyTheme();renderSettings()}
   else if(b.dataset.sg){setGeo(b.dataset.sg);mode='settings';refresh()}
   else if(b.id==='sWipe')wipe();
+  else if(b.id==='sTour'){home();setTimeout(tourStart,400)}
   else if(b.dataset.hl){const k=b.dataset.hl;cfg.hide=cfg.hide.includes(k)?cfg.hide.filter(x=>x!==k):[...cfg.hide,k];saveCfg();netStyle();paintAll();renderSettings()}
   else if(b.id==='sAll'||b.id==='sNone'){cfg.hide=b.id==='sAll'?[]:Object.keys(R);saveCfg();netStyle();paintAll();renderSettings()}});
 $('sOF').addEventListener('change',()=>{cfg.onlyFav=$('sOF').checked;saveCfg();netStyle();paintAll();renderSettings()});
@@ -1295,6 +1305,35 @@ $('sMrg').addEventListener('change',()=>{arrMargin=+$('sMrg').value;$('ram').val
 $('sLead').addEventListener('change',()=>{cfg.lead=+$('sLead').value;saveCfg()});
 $('sHS').addEventListener('change',()=>{cfg.hideHS=$('sHS').checked;saveCfg();paintAll()});
 $('gear').addEventListener('click',()=>openMode('settings'));
+
+/* ---------- visite guidée (première ouverture, puis depuis les réglages) ---------- */
+const TOUR=[
+  {t:'Bienvenue 👋',d:'Bus, TEOR et métro de Rouen <b>en direct</b> : les véhicules roulent sur la carte au fil des positions GPS publiées par le réseau. 7 étapes, une minute.'},
+  {s:'.leaflet-marker-icon:has(.bus)',t:'Les véhicules',d:'Chaque pictogramme est un bus, un TEOR ou une rame de métro, avec sa ligne. <b>Touche-le</b> pour le suivre et voir ses prochains arrêts. Un toucher dans le vide de la carte revient en arrière.'},
+  {s:'.srch',t:'Rechercher',d:'Une <b>ligne</b> (T2, F1, 11…), un <b>arrêt</b> pour ses prochains passages, ou le <b>n° d’un bus</b>.'},
+  {s:'.cta',sheet:1,t:'Se déplacer',d:'<b>Itinéraire</b> : de A à B avec les horaires en direct et la marche réelle. <b>Mes trajets</b> : tes trajets habituels, avec une alerte quand il faut partir. <b>Ticket</b> : SMS, carte bancaire, appli.'},
+  {s:'.grp .chip',sheet:1,t:'Les lignes',d:'Touche une ligne pour la mettre en avant avec tous ses véhicules. Sur sa fiche : <b>★</b> pour la mettre en favori, <b>👁</b> pour la masquer sur la carte. Une pastille orange signale une info trafic.'},
+  {s:'#pill',t:'En direct',d:'Le point vert indique que les données arrivent, avec l’âge de la dernière mise à jour. La vignette <b>Bus gratuits</b> apparaît les jours où le réseau est gratuit (samedi, pic de pollution…).'},
+  {s:'#loc',t:'Ta position',d:'Sert à trouver les arrêts proches, calculer la marche et savoir quand tu es dans un bus. Elle n’est demandée qu’avec ton accord et reste sur ton téléphone.'},
+  {s:'#gear',t:'Réglages',d:'Thème jour / nuit, ton domicile et ton temps pour sortir, ta vitesse de marche, les lignes affichées sur la carte. Tu peux y <b>revoir cette visite</b>.'}];
+let tourI=-1,tourEl=null;
+function tourEnd(){tourI=-1;if(tourEl){tourEl.remove();tourEl=null}try{localStorage.setItem('rouen-tour','1')}catch(e){}removeEventListener('resize',tourDraw)}
+function tourStart(){tourI=0;if(!tourEl){tourEl=document.createElement('div');tourEl.className='tour';tourEl.innerHTML='<div class="tspot"></div><div class="tcard" role="dialog" aria-modal="true" aria-labelledby="tct"></div>';document.body.appendChild(tourEl);
+  tourEl.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.tn==='next'){if(tourI>=TOUR.length-1)tourEnd();else{tourI++;tourDraw()}}else if(b.dataset.tn==='prev'){tourI=Math.max(0,tourI-1);tourDraw()}else if(b.dataset.tn==='skip')tourEnd()})}
+  addEventListener('resize',tourDraw);tourDraw()}
+function tourTarget(sel){const W=innerWidth,H=innerHeight,top=sheet.getBoundingClientRect().top,cx=W/2,cy=Math.min(H,top)/2;let best=null,bd=1e9;
+  for(const el of document.querySelectorAll(sel)){const r=el.getBoundingClientRect();if(!(r.width>0&&r.height>0&&r.left>=4&&r.right<=W-4&&r.top>=4&&r.bottom<=H-20)||getComputedStyle(el).opacity==='0')continue;
+    if(!panel.contains(el)&&!el.closest('.bar,.ctl')&&r.bottom>top-10)continue; /* élément de carte caché par le panneau */
+    const d=Math.hypot(r.left+r.width/2-cx,r.top+r.height/2-cy);if(d<bd){bd=d;best=el}}return best}
+function tourDraw(){if(tourI<0||!tourEl)return;const st=TOUR[tourI],sp=tourEl.querySelector('.tspot'),cd=tourEl.querySelector('.tcard');
+  if(st.sheet&&mq.matches&&snapI<1){snapI=1;applySheet();setTimeout(tourDraw,380)}
+  let el=null;if(st.s){el=tourTarget(st.s);if(!el){const e2=document.querySelector(st.s);if(e2&&panel.contains(e2)){e2.scrollIntoView({block:'center'});el=tourTarget(st.s)}}}
+  cd.innerHTML=`<p class="tstep">${tourI+1} / ${TOUR.length}</p><p class="h1" id="tct" style="font-size:22px">${st.t}</p><p class="tdesc">${st.d}</p><div class="acts"><button class="btn sm" type="button" data-tn="skip">${tourI===TOUR.length-1?'Fermer':'Passer'}</button>${tourI?'<button class="btn sm" type="button" data-tn="prev">Précédent</button>':''}<button class="btn sm on" type="button" data-tn="next">${tourI===TOUR.length-1?'C’est parti':'Suivant'}</button></div>`;
+  if(el){const r=el.getBoundingClientRect(),pad=8;Object.assign(sp.style,{display:'block',left:r.left-pad+'px',top:r.top-pad+'px',width:r.width+pad*2+'px',height:r.height+pad*2+'px',borderRadius:Math.min(28,r.height/2+pad)+'px'});
+    const below=r.top<innerHeight/2;cd.style.top=below?Math.min(innerHeight-cd.offsetHeight-12,r.bottom+pad+12)+'px':'';cd.style.bottom=below?'':Math.max(12,innerHeight-r.top+pad+12)+'px';cd.classList.remove('mid')}
+  else{sp.style.display='none';cd.style.top='';cd.style.bottom='';cd.classList.add('mid')}
+  tourEl.classList.toggle('nospot',!el);cd.querySelector('[data-tn=next]').focus({preventScroll:true})}
+document.addEventListener('keydown',e=>{if(tourI<0)return;if(e.key==='Escape'){e.stopImmediatePropagation();tourEnd()}else if(e.key==='ArrowRight'){tourI=Math.min(TOUR.length-1,tourI+1);tourDraw()}else if(e.key==='ArrowLeft'){tourI=Math.max(0,tourI-1);tourDraw()}},true);
 /* ---------- toasts ---------- */
 function toast(html,kind,ms=2200){const t=document.createElement('div');t.className='toast '+(kind||'');t.innerHTML=html;$('toasts').appendChild(t);setTimeout(()=>{t.classList.add('out');setTimeout(()=>t.remove(),300)},ms);t.addEventListener('click',()=>t.remove())}
 /* ---------- tickets ---------- */
@@ -1315,7 +1354,7 @@ paneK.addEventListener('click',e=>{const b=e.target.closest('[data-lang]');if(b)
 
 if(selLine){drawLine();const bb=bounds(R[selLine]);if(bb.isValid())fitTo(bb)}
 try{if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})})}).catch(()=>{})/* pas de rechargement : la page est déjà chargée depuis le réseau (le cache ne sert que hors connexion) */}}catch(e){}
-netStyle();updStops();render();pollPos();setTimeout(pollTu,800);setTimeout(pollAl,1600);setTimeout(pollFree,2400);if(geoMode==='precise'||geoMode==='approx')watchMe();
+netStyle();updStops();render();pollPos();try{if(!localStorage.getItem('rouen-tour'))setTimeout(()=>{if(tourI<0)tourStart()},2500)}catch(e){}setTimeout(pollTu,800);setTimeout(pollAl,1600);setTimeout(pollFree,2400);if(geoMode==='precise'||geoMode==='approx')watchMe();
 }
 </script>
 </body>
