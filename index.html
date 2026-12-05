@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-4KsBRm7TQvTHQoDRSrM34s7NiTRRdLvQUyFW6uc3dek='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-yFqxOwK4nBuXUaqBGeWT4FitiZJh8F3vWYKMDayxOnA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script>if(window.top!==window.self){document.documentElement.style.display='none';try{window.top.location.replace(window.location.href)}catch(e){}}
 try{var c=JSON.parse(localStorage.getItem('rouen-cfg')||'{}');if(c.theme==='dark'||c.theme==='light')document.documentElement.dataset.theme=c.theme}catch(e){}</script>
@@ -258,6 +258,9 @@ a.row{text-decoration:none}.tkr .num{box-shadow:inset 0 0 0 2px var(--ink)}
 .qgo>b{font:700 17px/1.2 'Inter Tight',Inter,sans-serif}.qgo .qr{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.qgo .qr .wk,.qgo .qr .sep{color:#fff;opacity:.85}
 .qgo .qt{font-size:13px}.qgo .qt em{font-style:normal;font-weight:800;font-size:15px}
 .tkt.acc{color:#2f6bff}.btn .bi{width:15px;height:15px;margin-right:5px;vertical-align:-2px}
+.vp{display:flex;align-items:center;justify-content:center;width:100%;height:18px;border-radius:9px;background:var(--c);color:var(--t);font:800 11px/1 'Inter Tight',Inter,sans-serif;letter-spacing:-.01em;box-shadow:0 0 0 1.5px #fff,0 1px 3px rgba(0,0,0,.35);cursor:pointer}
+:root[data-theme=dark] .vp,.vp{--ring:#fff}
+.vp.dim{opacity:.3;box-shadow:none}.vp.stale{opacity:.55}
 .bus .dir{position:absolute;top:calc(var(--h)*-.32);right:calc(var(--h)*-.3);width:calc(var(--h)*.62);height:calc(var(--h)*.62);min-width:15px;min-height:15px;border-radius:50%;background:var(--c);color:var(--t);border:2px solid #fff;display:grid;place-items:center;box-shadow:0 1px 3px rgba(0,0,0,.35);z-index:2;pointer-events:none}
 .bus.l .dir{right:auto;left:calc(var(--h)*-.3)}
 .bus .dir svg,.bus.l .dir svg{position:static;inset:auto;width:68%;height:68%;transform:rotate(var(--hd,0deg));transition:transform .6s ease;filter:none}
@@ -523,10 +526,15 @@ function paint(o){
   const hs=(cfg.hideHS&&!o.v.rev||!lineShown(o.v.rk))&&onBoard!==o.v.id&&selVeh!==o.v.id;if(hs!==o.hs){o.hs=hs;o.m.setOpacity(hs?0:1)}
   const v=o.v,st=stateOf(v),
     pe=hs||st==='dim'; /* bus estompés ou masqués : le toucher passe à la carte */
+  const z=map.getZoom(),full=st==='sel'||st==='line'||onBoard===v.id,tier=full?'f':z<13.5?'p':z<15.5?'i':'f';
+  if(tier==='p'){const r=R[v.rk],lb=shortName(r),pw=Math.max(22,10+lb.length*7),ik='p|'+[st,v.stale,v.rk,lb].join('|');
+    if(ik!==o.ik){o.m.setIcon(L.divIcon({className:'vi',iconSize:[pw,18],iconAnchor:[pw/2,9],html:`<div class="vp ${st}${v.stale?' stale':''}" style="${cv(r)}">${esc(lb)}</div>`}));o.ik=ik}
+    {const el=o.m.getElement();if(el){const v2=pe?'none':'';if(el.style.pointerEvents!==v2)el.style.pointerEvents=v2}}
+    o.m.setZIndexOffset(st==='dim'?0:1000);return}
   const b=baseW(),w0=st==='sel'?Math.max(58,b+16):st==='line'?Math.max(40,b+8):st==='dim'?Math.max(18,Math.round(b*.65)):b;
-  const r=R[v.rk],K=KIND[kindOf(r)],h=Math.round(w0*.625),w=Math.round(h*K.r),br=brOf(v),ob=onBoard===v.id,ik=[st,w,!!o.left,v.stale,v.rk,br,ob,o.hd!=null].join('|');
+  const r=R[v.rk],K=KIND[kindOf(r)],h=Math.round(w0*.625),w=Math.round(h*K.r),br=brOf(v),ob=onBoard===v.id,ik=[tier,st,w,!!o.left,v.stale,v.rk,br,ob,o.hd!=null].join('|');
   if(ik!==o.ik){const [tx,tw,ty,th]=K.t,lbl=st!=='dim';
-    o.m.setIcon(L.divIcon({className:'vi',iconSize:[w,h],iconAnchor:[w/2,h/2],html:`<div class="bus ${st}${ob?' ob':''}${o.left?' l':''}${v.stale?' stale':''}" style="${cv(r)};--w:${w}px;--h:${h}px;--tx:${tx}%;--txl:${100-tx-tw}%;--tw:${tw}%;--ty:${ty}%;--th:${th}%">${K.svg}${lbl?`<b>${esc(br?BR[br].s:shortName(r))}</b>`:''}${lbl&&o.hd!=null?`<i class="dir" style="--hd:${Math.round(o.hd)}deg"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3 20 20 12 16 4 20z"/></svg></i>`:''}${ob?`<span class="tag tme">Toi · n° ${esc(v.num)}</span>`:st==='sel'?`<span class="tag">n° ${esc(v.num)}</span>`:''}</div>`}));o.ik=ik}
+    o.m.setIcon(L.divIcon({className:'vi',iconSize:[w,h],iconAnchor:[w/2,h/2],html:`<div class="bus ${st}${ob?' ob':''}${o.left?' l':''}${v.stale?' stale':''}" style="${cv(r)};--w:${w}px;--h:${h}px;--tx:${tx}%;--txl:${100-tx-tw}%;--tw:${tw}%;--ty:${ty}%;--th:${th}%">${K.svg}${lbl?`<b>${esc(br?BR[br].s:shortName(r))}</b>`:''}${lbl&&tier==='f'&&o.hd!=null?`<i class="dir" style="--hd:${Math.round(o.hd)}deg"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3 20 20 12 16 4 20z"/></svg></i>`:''}${ob?`<span class="tag tme">Toi · n° ${esc(v.num)}</span>`:st==='sel'?`<span class="tag">n° ${esc(v.num)}</span>`:''}</div>`}));o.ik=ik}
   {const el=o.m.getElement();if(el){const v2=pe?'none':'';if(el.style.pointerEvents!==v2)el.style.pointerEvents=v2}}
   o.m.setZIndexOffset(ob?3500:st==='sel'?3000:st==='line'?2000:st==='dim'?0:1000);
 }
