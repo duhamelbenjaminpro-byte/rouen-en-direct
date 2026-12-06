@@ -157,6 +157,48 @@ async def main():
         lt=await pg.evaluate("window.__lt");js=await pg.evaluate("performance.memory?Math.round(performance.memory.usedJSHeapSize/1e6):0")
         ok('Mémoire JavaScript raisonnable (< 150 Mo)',js<150,f'{js} Mo')
         await ctx.close()
+
+        # 14. nuit : prochains départs prévus quand il n'y a plus de temps réel
+        import datetime
+        ctx=await b.new_context(viewport={'width':390,'height':844});await ctx.add_init_script(BASE)
+        pg=await ctx.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
+        await pg.clock.install(time=datetime.datetime.now().replace(hour=1,minute=30)+datetime.timedelta(days=1))
+        await pg.goto(URL);await pg.clock.run_for(8000);await pg.wait_for_timeout(2500)
+        await pg.fill('#q','theatre des arts');await pg.keyboard.press('Enter');await pg.clock.run_for(2000);await pg.wait_for_timeout(600)
+        txt=await pg.inner_text('#list')
+        ok('Nuit : prochains départs prévus affichés',"Prochains départs prévus" in txt,txt.split('prévus :')[-1].strip().replace('\n',' ')[:80])
+        await ctx.close()
+
+        # 15. ordinateur et paysage
+        for label,vp in [('Ordinateur 1280×800',{'width':1280,'height':800}),('Téléphone en paysage 844×390',{'width':844,'height':390})]:
+            ctx=await b.new_context(viewport=vp);await ctx.add_init_script(BASE);pg=await ctx.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
+            await pg.goto(URL);await pg.wait_for_timeout(6000)
+            vis=await pg.evaluate("""(()=>{const s=document.getElementById('sheet').getBoundingClientRect(),m=document.getElementById('map').getBoundingClientRect(),q=document.getElementById('q').getBoundingClientRect();
+              return {sheet:s.width>200&&s.height>80,map:m.width>300,search:q.width>150&&q.top>=0,overflow:document.documentElement.scrollWidth<=innerWidth+1}})()""")
+            await pg.fill('#q','T2');await pg.keyboard.press('Enter');await pg.wait_for_timeout(1200)
+            ok(label+' : mise en page et ligne ouverte',all(vis.values()) and await pg.locator('.lhead').count()==1 and not errs,str(vis)+(' '+errs[0][:80] if errs else ''))
+            await pg.screenshot(path=f"/home/claude/build/vp_{vp['width']}.png");await ctx.close()
+
+        # 16. démarrage sans réseau (cache hors ligne)
+        if URL.startswith('https'):  # le cache hors ligne n'est actif qu'en HTTPS
+            ctx=await b.new_context(viewport={'width':390,'height':844});await ctx.add_init_script(BASE);pg=await ctx.new_page()
+            await pg.goto(URL);await pg.wait_for_timeout(5000)
+            await pg.evaluate("Promise.race([navigator.serviceWorker.ready,new Promise(r=>setTimeout(r,8000))])");await pg.reload();await pg.wait_for_timeout(4000)
+            await ctx.set_offline(True);errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
+            try:
+                await pg.reload(timeout=20000);await pg.wait_for_timeout(5000)
+                okk=await pg.locator('#q').count()==1;stt=await pg.inner_text('#stat')
+            except Exception as e:okk=False;stt=str(e)[:80]
+            ok('Démarrage sans réseau depuis le cache',okk and 'Hors ligne' in stt,stt)
+            await ctx.close()
+
+        # 17. stabilité : 3 minutes de fonctionnement
+        ctx,pg=await page(b)
+        m0=await pg.evaluate("performance.memory?performance.memory.usedJSHeapSize:0");n0=await pg.evaluate("document.getElementsByTagName('*').length")
+        await pg.wait_for_timeout(180000)
+        await pg.evaluate("window.gc&&gc()");m1=await pg.evaluate("performance.memory?performance.memory.usedJSHeapSize:0");n1=await pg.evaluate("document.getElementsByTagName('*').length")
+        ok('Stabilité sur 3 min (mémoire et nœuds stables)',m1<m0*1.6+20e6 and n1<n0*1.3+200 and not pg._errs,f'mémoire {round(m0/1e6)}→{round(m1/1e6)} Mo, nœuds {n0}→{n1}')
+        await ctx.close()
         await b.close()
     n=sum(1 for _,o,_ in RES if o);print(f'\n{n}/{len(RES)} tests réussis')
     sys.exit(0 if n==len(RES) else 1)
