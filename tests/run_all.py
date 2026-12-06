@@ -67,6 +67,8 @@ async def main():
         # 5. arrêt + favoris
         await pg.fill('#q','theatre des arts');await pg.wait_for_timeout(400);await pg.keyboard.press('Enter');await pg.wait_for_timeout(1500)
         ok('Fiche d\'arrêt avec prochains passages',await pg.evaluate(STATE)=='ARRET' and await pg.locator('#list .row').count()>0)
+        await pg.click('.dtab summary');await pg.wait_for_timeout(400)
+        ok('Fiche horaire du jour (passages prévus par ligne)',await pg.locator('.dtab .dtl').count()>0,f"{await pg.locator('.dtab .dtl').count()} lignes")
         await pg.click('[data-fav]');await pg.keyboard.press('Escape');await pg.fill('#q','');await pg.wait_for_timeout(800)
         ok('Arrêt favori sur l\'accueil',await pg.locator('.row.fav',has_text='Théâtre des Arts').count()>0)
         # 6. itinéraire
