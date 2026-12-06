@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-1POMHLCJtpg0/UegSW3VSqLxFb8JUbKsclfALHGsu5U='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-DT20DJaSqyBdaLEfwm8+GeIZtgW1Dmx37X3a7K3llI4='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script>if(window.top!==window.self){document.documentElement.style.display='none';try{window.top.location.replace(window.location.href)}catch(e){}}
 try{var c=JSON.parse(localStorage.getItem('rouen-cfg')||'{}');if(c.theme==='dark'||c.theme==='light')document.documentElement.dataset.theme=c.theme}catch(e){}</script>
@@ -696,6 +696,9 @@ function ingestPos(l){
   for(const v of l){
     seen.add(v.id);if(v.tk)tripVeh.set(v.tk,v.id);let o=V.get(v.id);
     if(!o){o={disp:[v.lat,v.lon],m:L.marker([v.lat,v.lon],{keyboard:false,title:`${R[v.rk]?R[v.rk].n:'Ligne inconnue'} · véhicule ${v.num}`})};o.m.on('click',()=>{if(typeof TAP!=='undefined'&&(TAP.moved||Date.now()-TAP.t>450))return;selectVehicle(v.id)});o.m.addTo(map);V.set(v.id,o)}
+    if(o.v&&v.ts&&o.v.ts!==v.ts){const iv=o.v.ts?Math.min(20000,Math.max(4000,v.ts-o.v.ts)):10000,far=dist(o.disp[0],o.disp[1],v.lat,v.lon)>1500;
+      let d0=null;if(!far&&v.shape>=0&&o.v.shape===v.shape){const q=proj(geo(v.shape),o.disp[0],o.disp[1],0);if(q&&q.off<80)d0=q.d}
+      o.gl=far?null:{p0:o.disp.slice(),d0,sh:v.shape,t0:Date.now(),dur:iv}}
     if(!o.v||o.v.tk!==v.tk){o.gD=null;o.lastD=null}
     if(v.shape>=0&&(!o.v||o.v.ts!==v.ts||o.gD==null)){const p=proj(geo(v.shape),v.lat,v.lon,o.gD!=null?o.gD-150:0);o.gD=p&&p.off<80?p.d:null;o.lastD=null}
     o.v=v;paint(o);
@@ -712,6 +715,12 @@ const GPS_HOLD=45000;
 const disr=new Map();let disrT=0;
 function disrupted(rk){const now=Date.now();if(now-disrT>5000){disr.clear();disrT=now}let r=disr.get(rk);
   if(r==null){r=detours.has(rk)||!!((SKP.get(rk)||new Set()).size)||alertsFor([rk],[]).some(a=>/^(Déviation|Pas de service|Service réduit|Retards importants)$/.test(a.eff));disr.set(rk,r)}return r}
+/* sans estimation, le bus ne saute pas : il parcourt, le long de la rue, le chemin entre sa position affichée et le nouveau relevé GPS,
+   en autant de temps qu'il en a fallu au vrai bus. Rien n'est inventé au-delà du dernier relevé. */
+function glide(o,now){const G=o.gl,v=o.v;o.glS=false;if(!G)return null;const f=Math.min(1,Math.max(0,(now-G.t0)/G.dur));
+  if(v.shape>=0&&G.sh===v.shape&&G.d0!=null&&o.gD!=null&&o.gD>=G.d0-40){const g=geo(v.shape),d=G.d0+(o.gD-G.d0)*f,a=pointAt(g,Math.max(0,d-15)),b=pointAt(g,d+15);
+    if(a[0]!==b[0]||a[1]!==b[1])o.hd=(Math.atan2((b[1]-a[1])*Math.cos(a[0]*Math.PI/180),b[0]-a[0])*180/Math.PI+360)%360;o.glS=true;return pointAt(g,d)}
+  return [G.p0[0]+(v.lat-G.p0[0])*f,G.p0[1]+(v.lon-G.p0[1])*f]}
 function estimate(o,now){
   const v=o.v;if(v.shape<0||o.gD==null)return null;
   if(!v.ts||now-v.ts>GPS_HOLD||disrupted(v.rk))return null;
@@ -735,7 +744,7 @@ function frame(now){
   if(!document.hidden){
     const wall=Date.now(),recalc=wall-tgtT>200;if(recalc)tgtT=wall;
     const k=rm.matches?1:1-Math.exp(-dt/450);
-    V.forEach(o=>{if(recalc){const e=estimate(o,wall);o.tgt=e||[o.v.lat,o.v.lon];if(!e&&o.v.bear!=null)o.hd=o.v.bear;headTo(o);const me_=o.m.getElement();if(me_)me_.classList.toggle('old',!!o.v.ts&&wall-o.v.ts>GPS_HOLD)}const t=o.tgt||[o.v.lat,o.v.lon];
+    V.forEach(o=>{if(recalc){const e=estimate(o,wall),gl=e?null:glide(o,wall);o.tgt=e||gl||[o.v.lat,o.v.lon];if(!e&&!o.glS&&o.v.bear!=null)o.hd=o.v.bear;headTo(o);const me_=o.m.getElement();if(me_)me_.classList.toggle('old',!!o.v.ts&&wall-o.v.ts>GPS_HOLD)}const t=o.tgt||[o.v.lat,o.v.lon];
       const nx=o.disp[0]+(t[0]-o.disp[0])*k,ny=o.disp[1]+(t[1]-o.disp[1])*k;
       if(Math.abs(nx-o.disp[0])+Math.abs(ny-o.disp[1])>1e-7){o.disp=[nx,ny];o.m.setLatLng(o.disp)}});
     if(follow&&(selVeh||onBoard)){const o=V.get(selVeh||onBoard);if(o){const z=map.getZoom(),of=visOff(),want=map.project(o.disp,z).subtract(L.point(of[0],of[1])),cur=map.project(map.getCenter(),z);if(want.distanceTo(cur)>1.5)map.setView(map.unproject(want,z),z,{animate:false})}}
