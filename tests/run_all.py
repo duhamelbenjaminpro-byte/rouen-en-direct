@@ -196,7 +196,7 @@ async def main():
         await pg.fill('#q','T2');await pg.keyboard.press('Enter');await pg.wait_for_timeout(1200);await ergo('ligne')
         await pg.go_back();await pg.wait_for_timeout(500);await pg.fill('#q','theatre des arts');await pg.keyboard.press('Enter');await pg.wait_for_timeout(1200);await ergo('arrêt')
         # un appui à 15 px du centre d'un arrêt voisin doit encore l'ouvrir
-        c=await pg.evaluate("(()=>{const top=document.getElementById('sheet').getBoundingClientRect().top;for(const e of document.querySelectorAll('.leaflet-marker-icon.hit')){if(!e.querySelector('.sp span')||e.querySelector('.hn'))continue;const r=e.getBoundingClientRect();const x=r.left+r.width/2,y=r.top+r.height/2;if(y>90&&y<top-30&&x>30&&x<360){const t=document.elementFromPoint(x+15,y);if(t===e)return [x+15,y,e.querySelector('.sp span').textContent.trim()]}}return null})()")
+        c=await pg.evaluate("(()=>{const top=document.getElementById('sheet').getBoundingClientRect().top;for(const e of document.querySelectorAll('.leaflet-marker-icon.hit')){if(!e.querySelector('.sp span')||e.querySelector('.hn'))continue;const r=e.getBoundingClientRect();const x=r.left+r.width/2,y=r.top+r.height/2;if(y>90&&y<top-30&&x>30&&x<360)for(const[dx,dy]of[[15,0],[-15,0],[0,15],[0,-15]]){if(document.elementFromPoint(x+dx,y+dy)===e)return [x+dx,y+dy,e.querySelector('.sp span').textContent.trim()]}}return null})()")
         near=False
         if c:
             t0=(await pg.inner_text('#panel'))[:60];await pg.touchscreen.tap(c[0],c[1]);await pg.wait_for_timeout(900);t1=(await pg.inner_text('#panel'))[:60];near=await pg.evaluate(STATE)=='ARRET' and t1!=t0 and c[2][:8].lower() in t1.lower()
