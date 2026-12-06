@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-DT20DJaSqyBdaLEfwm8+GeIZtgW1Dmx37X3a7K3llI4='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-vd5FiiZAL+zIn93PVSIecxsRq29OU36/UJo4eTqVXEw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script>if(window.top!==window.self){document.documentElement.style.display='none';try{window.top.location.replace(window.location.href)}catch(e){}}
 try{var c=JSON.parse(localStorage.getItem('rouen-cfg')||'{}');if(c.theme==='dark'||c.theme==='light')document.documentElement.dataset.theme=c.theme}catch(e){}</script>
@@ -548,7 +548,7 @@ function routesAt(gr){const set=new Set(gr);return Object.keys(R).filter(k=>grou
 const map=L.map('map',{zoomControl:false,zoomSnap:.5,maxZoom:19}).setView([49.435,1.09],12);
 map.attributionControl.setPrefix(false);
 let dark=isDarkNow(),GM=null;
-[['all',350],['line',420],['veh',430],['stops',440]].forEach(([n,z])=>{map.createPane(n).style.zIndex=z});
+[['all',350],['line',420],['veh',430],['vtr',435],['stops',440]].forEach(([n,z])=>{map.createPane(n).style.zIndex=z});
 let vec=false;
 try{const c=document.createElement('canvas'),gl=c.getContext('webgl2')||c.getContext('webgl');
   if(gl&&window.maplibregl&&L.maplibreGL){const vl=L.maplibreGL({style:`https://tiles.openfreemap.org/styles/${dark?'dark':'positron'}`,attribution:'<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(map);vec=true;
@@ -696,13 +696,16 @@ function ingestPos(l){
   for(const v of l){
     seen.add(v.id);if(v.tk)tripVeh.set(v.tk,v.id);let o=V.get(v.id);
     if(!o){o={disp:[v.lat,v.lon],m:L.marker([v.lat,v.lon],{keyboard:false,title:`${R[v.rk]?R[v.rk].n:'Ligne inconnue'} · véhicule ${v.num}`})};o.m.on('click',()=>{if(typeof TAP!=='undefined'&&(TAP.moved||Date.now()-TAP.t>450))return;selectVehicle(v.id)});o.m.addTo(map);V.set(v.id,o)}
+    const newFix=!!v.ts&&(!o.v||o.v.ts!==v.ts),newTrip=!o.v||o.v.tk!==v.tk;
     if(o.v&&v.ts&&o.v.ts!==v.ts){const iv=o.v.ts?Math.min(20000,Math.max(4000,v.ts-o.v.ts)):10000,far=dist(o.disp[0],o.disp[1],v.lat,v.lon)>1500;
       let d0=null;if(!far&&v.shape>=0&&o.v.shape===v.shape){const q=proj(geo(v.shape),o.disp[0],o.disp[1],0);if(q&&q.off<80)d0=q.d}
       o.gl=far?null:{p0:o.disp.slice(),d0,sh:v.shape,t0:Date.now(),dur:iv}}
     if(!o.v||o.v.tk!==v.tk){o.gD=null;o.lastD=null}
     if(v.shape>=0&&(!o.v||o.v.ts!==v.ts||o.gD==null)){const p=proj(geo(v.shape),v.lat,v.lon,o.gD!=null?o.gD-150:0);o.gD=p&&p.off<80?p.d:null;o.lastD=null}
+    if(newFix){if(!o.hist||newTrip)o.hist=[];o.hist.push({lat:v.lat,lon:v.lon,t:v.ts,off:v.shape>=0&&o.gD==null});const lim=v.ts-30*60000;while(o.hist.length>2&&(o.hist[0].t<lim||o.hist.length>150))o.hist.shift()}
     o.v=v;paint(o);
   }
+  try{if(selVeh)drawVehTrail()}catch(e){}
   for(const [id,o] of V)if(!seen.has(id)){map.removeLayer(o.m);V.delete(id)}
   try{trackDetours(l)}catch(e){}
 }
@@ -761,18 +764,18 @@ function ingestTU(j){
   const T=new Map(),A=new Map(),cx=new Set(),sk=new Map(),skc=new Map();
   for(const e of (Array.isArray(j&&j.entity)?j.entity:[])){
     const u=e&&e.tripUpdate;if(!u||!u.trip)continue;const tk=key(u.trip.tripId),rk=key(u.trip.routeId);if(tk&&u.trip.scheduleRelationship==='CANCELED'){cx.add(tk);continue}if(!tk||!R[rk])continue;
-    const ti=D.t[tk],s=[],stu=Array.isArray(u.stopTimeUpdate)?u.stopTimeUpdate:[],allSk=stu.length>0&&stu.every(x=>x&&x.scheduleRelationship==='SKIPPED');
+    const ti=D.t[tk],s=[],skl=[],stu=Array.isArray(u.stopTimeUpdate)?u.stopTimeUpdate:[],allSk=stu.length>0&&stu.every(x=>x&&x.scheduleRelationship==='SKIPPED');
     /* course déjà terminée ou trop lointaine : ses arrêts sautés ne comptent pas (le flux garde parfois les courses de l'après-midi) */
     const st0=tripStartMs(u.trip),tms=stu.map(x=>(+(x&&x.arrival&&x.arrival.time)||+(x&&x.departure&&x.departure.time)||0)*1000).filter(Boolean),last=tms.length?Math.max(...tms):null,nowT=Date.now();
     const live=last!=null?last>nowT-5*60000&&Math.min(...tms)<nowT+90*60000:st0!=null&&st0>nowT-90*60000&&st0<nowT+60*60000;
-    for(const x of stu){if(x&&x.scheduleRelationship==='SKIPPED'){if(allSk||!live)continue;const i=D.sid[key(x.stopId)];if(i!=null){const m=skc.get(rk)||skc.set(rk,new Map()).get(rk),c=m.get(i)||m.set(i,[0,0]).get(i);c[0]++}continue}if(!x||x.scheduleRelationship==='NO_DATA')continue;
+    for(const x of stu){if(x&&x.scheduleRelationship==='SKIPPED'){if(allSk||!live)continue;const i=D.sid[key(x.stopId)];if(i!=null){skl.push(i);const m=skc.get(rk)||skc.set(rk,new Map()).get(rk),c=m.get(i)||m.set(i,[0,0]).get(i);c[0]++}continue}if(!x||x.scheduleRelationship==='NO_DATA')continue;
       const i=D.sid[key(x.stopId)];if(i==null)continue;
       const a=(+(x.arrival&&x.arrival.time)||+(x.departure&&x.departure.time)||0)*1000,dp=(+(x.departure&&x.departure.time)||+(x.arrival&&x.arrival.time)||0)*1000;if(!a)continue;
       const dl=x.arrival&&x.arrival.delay!=null?+x.arrival.delay:x.departure&&x.departure.delay!=null?+x.departure.delay:null;
       s.push({i,a,d:Math.max(a,dp),dl});if(a>Date.now()-60000){const m=skc.get(rk)||skc.set(rk,new Map()).get(rk),c=m.get(i)||m.set(i,[0,0]).get(i);c[1]++}}
     if(!s.length)continue;
     const dir=u.trip.directionId==null?null:+u.trip.directionId;
-    const nT=Date.now(),fu=s.find(x=>x.a>nT-60000)||s[s.length-1];T.set(tk,{tk,rk,s,dl0:fu.dl,head:ti?D.hd[ti[1]]:(dir===0||dir===1?R[rk].h[dir]:'')});
+    const nT=Date.now(),fu=s.find(x=>x.a>nT-60000)||s[s.length-1];T.set(tk,{tk,rk,s,sk:skl,dl0:fu.dl,head:ti?D.hd[ti[1]]:(dir===0||dir===1?R[rk].h[dir]:'')});
     s.forEach((x,n)=>{if(n===s.length-1)return;const l=A.get(x.i),it={tk,n};l?l.push(it):A.set(x.i,[it])});
   }
   /* arrêt « non desservi » : au moins 2 courses en cours ou à venir le sautent, et AUCUNE ne le dessert.
@@ -837,12 +840,33 @@ function drawLine(){try{drawDetours()}catch(e){}
   const seenN=new Map();r.st.filter(i=>!brSh||brSh.some(g=>{const p=proj(g,S[i][1],S[i][2],0);return p&&p.off<80})).forEach(i=>{const n=S[i][0],o=seenN.get(n);if(o&&dist(o[1],o[2],S[i][1],S[i][2])<200)return;seenN.set(n,S[i]);
     L.marker([S[i][1],S[i][2]],{pane:'stops',keyboard:false,title:n,icon:L.divIcon({className:'vi hit',iconSize:[16,16],iconAnchor:[8,8],html:`<div class="sp l" style="--c:${c}"><i></i><span>${esc(n)}</span></div>`})}).on('click',()=>openStop(i)).addTo(stopLayer)});updStops();
 }
+/* morceau d'un tracé entre deux distances (m) */
+function sliceG(G,a,b){const out=[pointAt(G,a)];G.pts.forEach((p,k)=>{if(G.cum[k]>a&&G.cum[k]<b)out.push(p)});out.push(pointAt(G,b));return out}
+/* portion du tracé habituel que la course ne fait pas (arrêts sautés annoncés par l'exploitant) : [début, fin] en mètres */
+function skippedSpan(o){const v=o.v,tu=TU.get(v.tk);if(!tu||!tu.sk||!tu.sk.length||v.shape<0)return null;const G=geo(v.shape);
+  const ds=tu.sk.map(i=>proj(G,S[i][1],S[i][2],0)).filter(q=>q&&q.off<200).map(q=>q.d);if(!ds.length)return null;
+  const lo0=Math.min(...ds),hi0=Math.max(...ds),sv=stopDists(v.tk,tu,v.shape).filter(d=>d!=null);
+  const a=sv.filter(d=>d<lo0).pop(),b=sv.find(d=>d>hi0);return [a!=null?a:Math.max(0,lo0-60),b!=null?b:hi0+60]}
 function drawVeh(){
   if(vehLayer){map.removeLayer(vehLayer);vehLayer=null}
-  const o=selVeh&&V.get(selVeh);if(!o||o.v.shape<0)return;const g=L.layerGroup(),pts=fillet(geo(o.v.shape).pts),c=hex(R[o.v.rk].c);
-  L.polyline(pts,{pane:'veh',color:'#fff',weight:13,interactive:false}).addTo(g);L.polyline(pts,{pane:'veh',color:c,weight:7,interactive:false}).addTo(g);
-  vehLayer=g.addTo(map);
+  const o=selVeh&&V.get(selVeh);if(!o||o.v.shape<0){try{drawVehTrail()}catch(e){}return}const g=L.layerGroup(),G=geo(o.v.shape),c=hex(R[o.v.rk].c),sp=skippedSpan(o),end=G.cum[G.cum.length-1];
+  const bold=sp?[[0,sp[0]],[sp[1],end]].filter(([a,b])=>b-a>5):[[0,end]];
+  bold.forEach(([a,b])=>{const pts=fillet(sliceG(G,a,b));L.polyline(pts,{pane:'veh',color:'#fff',weight:13,interactive:false}).addTo(g);L.polyline(pts,{pane:'veh',color:c,weight:7,interactive:false}).addTo(g)});
+  /* tracé habituel non emprunté : fin, gris, pointillé */
+  if(sp)L.polyline(fillet(sliceG(G,sp[0],sp[1])),{pane:'veh',color:dark?'#8a8f98':'#6b7078',weight:4,dashArray:'2 8',opacity:.9,interactive:false,lineCap:'round'}).addTo(g);
+  vehLayer=g.addTo(map);try{drawVehTrail()}catch(e){}
 }
+/* chemin réellement parcouru par le bus sélectionné (30 dernières min), recalé sur les rues : couleur de la ligne bordée d'orange, comme les déviations */
+const vtLayer=L.layerGroup().addTo(map);
+function vehTrail(){const o=selVeh&&V.get(selVeh);if(!o||!o.hist||o.hist.length<2||!o.hist.some(p=>p.off))return null;
+  /* on part du dernier point sur le tracé avant la sortie, pour raccorder le détour au tracé habituel */
+  const h=o.hist,f=h.findIndex(p=>p.off),from=Math.max(0,f-1);return h.slice(from).map(p=>[p.lat,p.lon])}
+function drawVehTrail(){vtLayer.clearLayers();const o=selVeh&&V.get(selVeh),tr=vehTrail();if(!o||!tr)return;
+  const pts=geomOf(tr).concat([o.disp]),c=hex(R[o.v.rk].c);
+  L.polyline(pts,{pane:'vtr',color:dark?'#0f1115':'#fff',weight:14,opacity:.9,interactive:false,lineCap:'round',lineJoin:'round'}).addTo(vtLayer);
+  L.polyline(pts,{pane:'vtr',color:'#ff8a00',weight:10,interactive:false,lineCap:'round',lineJoin:'round'}).addTo(vtLayer);
+  L.polyline(pts,{pane:'vtr',color:c,weight:6,interactive:false,lineCap:'round',lineJoin:'round'}).addTo(vtLayer);
+  const m=MM.get(tk0(tr));if(!m||(tr.length>m.n&&Date.now()-m.t>60000))matchAll()}
 function drawStop(){if(stopMark){map.removeLayer(stopMark);stopMark=null}if(selStop==null)return;const gr=stopGroup(selStop),la=gr.reduce((s,i)=>s+S[i][1],0)/gr.length,lo=gr.reduce((s,i)=>s+S[i][2],0)/gr.length;
   stopMark=L.marker([la,lo],{icon:L.divIcon({className:'vi',html:'<div class="stp"></div>',iconSize:[22,22],iconAnchor:[11,11]}),zIndexOffset:2500,keyboard:false}).bindTooltip(esc(S[selStop][0]),{permanent:true,direction:'top',offset:[0,-12]}).addTo(map);try{updStops()}catch(e){}}
 function refresh(){try{updStops()}catch(e){}drawLine();drawVeh();drawStop();paintAll();save();render()}
@@ -961,7 +985,7 @@ function vehCard(){
   if(mine&&tu){const fi=tu.s.findIndex(x=>x.a>now-30000);const st=fi<0?tu.s.length:fi;next=tu.s.slice(Math.max(0,st-2)).map((x,k,arr)=>Object.assign({},x,{past:x.a<=now-30000}))}
   const st=[b?['Branche',BR[b].n]:null,v.occ?['Affluence',v.occ]:null,['Accessible',v.acc?'Oui':'Non indiqué'],v.start?['Départ course',v.start]:null].filter(Boolean);
   return `<div class="vc" style="${cv(r)}"><div class="top"><span class="bdg">${esc(r?r.n:'?')}</span><div><p class="h1">Véhicule ${esc(v.num)}</p><p class="note">${v.head?'Vers '+esc(v.head):esc(v.plate)}</p></div></div>
-  <div class="stats">${st.map(([k,x])=>`<div class="stat"><span>${k}</span><b>${esc(x)}</b></div>`).join('')}<div class="stat"><span>Dernier GPS</span><b data-ts="${v.ts}">${ago(v.ts)}</b></div></div>${v.ts&&Date.now()-v.ts>GPS_HOLD?`<p class="vnote">Pas de signal GPS récent : le véhicule est montré là où il a été vu pour la dernière fois (souvent à l'arrêt ou bloqué).</p>`:v.rk&&disrupted(v.rk)?`<p class="vnote">Ligne perturbée : position GPS réelle, sans estimation d'après les horaires.</p>`:''}
+  <div class="stats">${st.map(([k,x])=>`<div class="stat"><span>${k}</span><b>${esc(x)}</b></div>`).join('')}<div class="stat"><span>Dernier GPS</span><b data-ts="${v.ts}">${ago(v.ts)}</b></div></div>${v.ts&&Date.now()-v.ts>GPS_HOLD?`<p class="vnote">Pas de signal GPS récent : le véhicule est montré là où il a été vu pour la dernière fois (souvent à l'arrêt ou bloqué).</p>`:v.rk&&disrupted(v.rk)?`<p class="vnote">Ligne perturbée : position GPS réelle, sans estimation d'après les horaires.${(()=>{try{const o=V.get(v.id);return (o&&skippedSpan(o)?' Tracé habituel non emprunté en gris pointillé.':'')+(vehTrail()?' Chemin réellement suivi : couleur de la ligne bordée d\'orange.':'')}catch(e){return ''}})()}</p>`:''}
   ${v.stale?'<p class="gone">Position ancienne : le véhicule ne transmet plus.</p>':''}
   <div class="acts"><button class="btn${follow?' on':''}" type="button" data-a="fol">${follow?'Suivi actif':'Suivre'}</button><a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${o.disp[0].toFixed(5)},${o.disp[1].toFixed(5)}">Google Maps</a><button class="btn" type="button" data-a="clv">Fermer</button></div>
   ${next.length?`<div><h2>${mine?'Mon trajet':'Prochains arrêts'}</h2><div class="tl">${next.map((x,k)=>`${mine&&!x.past&&(k===0||next[k-1].past)?'<div class="eta here"><span class="ttl">Tu es ici</span><span class="t"></span></div>':''}<button type="button" class="eta${x.past?' past':''}${mine&&aiN===S[x.i][0]&&!x.past?' off':''}" data-s="${x.i}"><span class="ell">${esc(S[x.i][0])}${mine&&aiN===S[x.i][0]&&!x.past?' <em class="offb">Descendre</em>':''}</span><span class="t">${hm(x.a)}${x.past?'':`<small data-in="${x.a}">${inMin(x.a)}</small>`}</span></button>`).join('')}</div></div>`:`<p class="note">${tuOk?'Pas d\'horaires temps réel pour cette course.':'Horaires temps réel en chargement…'}</p>`}</div>`;
@@ -1544,14 +1568,16 @@ const tk0=tr=>tr[0][0].toFixed(4)+','+tr[0][1].toFixed(4);
 const plen=a=>a.reduce((s,p,i)=>i?s+dist(a[i-1][0],a[i-1][1],p[0],p[1]):0,0);
 let mmBusy=false;
 async function matchAll(){if(mmBusy)return;const now=Date.now(),todo=[];
-  detours.forEach(d=>d.trails.forEach(tr=>{const m=MM.get(tk0(tr));if(!m||(tr.length>m.n&&now-m.t>60000))todo.push(tr)}));if(!todo.length)return;mmBusy=true;
+  detours.forEach(d=>d.trails.forEach(tr=>{const m=MM.get(tk0(tr));if(!m||(tr.length>m.n&&now-m.t>60000))todo.push(tr)}));
+  {const tr=vehTrail();if(tr&&tr.length>1){const m=MM.get(tk0(tr));if(!m||(tr.length>m.n&&now-m.t>60000))todo.unshift(tr)}}
+  if(!todo.length)return;mmBusy=true;
   try{for(const tr of todo.slice(0,4)){const k=tk0(tr),prev=MM.get(k);MM.set(k,{...(prev||{}),n:prev?prev.n:0,t:Date.now()});
     let pts=tr;if(pts.length>60){const s=(tr.length-1)/59;pts=Array.from({length:60},(_,i)=>tr[Math.round(i*s)])}
     try{const r=await fetch('https://valhalla1.openstreetmap.de/trace_route',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({shape:pts.map(p=>({lat:+p[0].toFixed(5),lon:+p[1].toFixed(5)})),costing:'bus',shape_match:'map_snap'})});
       if(r.ok){const j=await r.json(),g=(j&&j.trip&&Array.isArray(j.trip.legs)?j.trip.legs:[]).flatMap(l=>pl6(String(l.shape||'')));
         if(g.length>1&&plen(g)<plen(tr)*2.5+300)MM.set(k,{g,n:tr.length,t:Date.now()})}}catch(e){}
     await new Promise(r=>setTimeout(r,1200))}}finally{mmBusy=false}
-  if(MM.size>200)MM.clear();drawDetours()}
+  if(MM.size>200)MM.clear();drawDetours();try{drawVehTrail()}catch(e){}}
 const geomOf=tr=>{const m=MM.get(tk0(tr));return m&&m.g?m.g.concat(tr.slice(Math.max(0,m.n-1))):tr};
 function drawDetours(){dvLayer.clearLayers();const one=!!selLine,W=one?[8,4.5]:[6,3];
   const list=[...detours.entries()].filter(([rk])=>!one||rk===selLine);
