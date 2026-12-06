@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-9/TpPsf0zbyYuriiFzdrqRqDqsv6bm40PtCisrrqs4g='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-XIK7RLXsvJm8ndX2KvLUzaH/sziMhRe7cW+dl+YNKe0='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script>if(window.top!==window.self){document.documentElement.style.display='none';try{window.top.location.replace(window.location.href)}catch(e){}}
 try{var c=JSON.parse(localStorage.getItem('rouen-cfg')||'{}');if(c.theme==='dark'||c.theme==='light')document.documentElement.dataset.theme=c.theme}catch(e){}</script>
@@ -90,7 +90,7 @@ aside{position:fixed;z-index:1001;isolation:isolate;left:16px;top:calc(76px + en
 @media(max-width:760px){
  aside{left:0;right:0;top:auto;bottom:0;width:auto;height:var(--sh-h,46dvh);border-radius:24px 24px 0 0;border-bottom:0;transition:height .3s cubic-bezier(.2,.8,.2,1)}
  aside.drag{transition:none}
- .handle{display:grid;place-items:center;height:26px;flex:none;cursor:grab;touch-action:none;border:0;background:none;width:100%}
+ .handle{display:grid;place-items:center;height:34px;position:relative;flex:none;cursor:grab;touch-action:none;border:0;background:none;width:100%}
  .handle::before{content:"";width:40px;height:5px;border-radius:3px;background:var(--mut);opacity:.45}
  #panel{padding:4px 14px calc(16px + env(safe-area-inset-bottom))}
 }
@@ -314,7 +314,7 @@ input.sw:focus-visible{outline:2px solid #2f6bff;outline-offset:2px}
 .fd b{background:var(--c);color:var(--t);font:800 12px/1 'Inter Tight',Inter,sans-serif;min-width:30px;height:22px;padding:0 6px;border-radius:6px;display:grid;place-items:center}
 .fd em{font:700 15px/1 'Inter Tight',Inter,sans-serif;color:var(--ink);font-style:normal;font-variant-numeric:tabular-nums}.fd em i{font:600 11px/1 Inter,sans-serif;font-style:normal;color:var(--mut);margin-left:2px}
 /* marqueurs */
-.vi{background:none;border:0}
+.vi{background:none;border:0}.handle::after{content:"";position:absolute;left:0;right:0;top:-5px;bottom:-5px}.vi.hit::after{content:"";position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%}
 .bus{position:relative;width:var(--w);height:var(--h);filter:drop-shadow(0 2px 3px rgba(0,0,0,.35));transition:opacity .3s}
 .bus svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;z-index:1}
 .bus.l svg{transform:scaleX(-1)}
@@ -814,7 +814,7 @@ function drawLine(){try{drawDetours()}catch(e){}
   (selLine==='90'?r.s:(r.ds||r.s)).filter(i=>!(selBr&&selLine==='90')||brOfShape(i)===selBr).forEach(i=>{const pts=fillet(geo(i).pts);L.polyline(pts,{pane:'line',color:'#fff',weight:10,opacity:focus?.4:.9,interactive:false}).addTo(lineLayer);L.polyline(pts,{pane:'line',color:c,weight:5,opacity:focus?.35:1,interactive:false}).addTo(lineLayer)});
   const brSh=selBr&&selLine==='90'?r.s.filter(i=>brOfShape(i)===selBr).map(geo):null;
   const seenN=new Map();r.st.filter(i=>!brSh||brSh.some(g=>{const p=proj(g,S[i][1],S[i][2],0);return p&&p.off<80})).forEach(i=>{const n=S[i][0],o=seenN.get(n);if(o&&dist(o[1],o[2],S[i][1],S[i][2])<200)return;seenN.set(n,S[i]);
-    L.marker([S[i][1],S[i][2]],{pane:'stops',keyboard:false,title:n,icon:L.divIcon({className:'vi',iconSize:[16,16],iconAnchor:[8,8],html:`<div class="sp l" style="--c:${c}"><i></i><span>${esc(n)}</span></div>`})}).on('click',()=>openStop(i)).addTo(stopLayer)});updStops();
+    L.marker([S[i][1],S[i][2]],{pane:'stops',keyboard:false,title:n,icon:L.divIcon({className:'vi hit',iconSize:[16,16],iconAnchor:[8,8],html:`<div class="sp l" style="--c:${c}"><i></i><span>${esc(n)}</span></div>`})}).on('click',()=>openStop(i)).addTo(stopLayer)});updStops();
 }
 function drawVeh(){
   if(vehLayer){map.removeLayer(vehLayer);vehLayer=null}
@@ -823,7 +823,7 @@ function drawVeh(){
   vehLayer=g.addTo(map);
 }
 function drawStop(){if(stopMark){map.removeLayer(stopMark);stopMark=null}if(selStop==null)return;const gr=stopGroup(selStop),la=gr.reduce((s,i)=>s+S[i][1],0)/gr.length,lo=gr.reduce((s,i)=>s+S[i][2],0)/gr.length;
-  stopMark=L.marker([la,lo],{icon:L.divIcon({className:'vi',html:'<div class="stp"></div>',iconSize:[22,22],iconAnchor:[11,11]}),zIndexOffset:2500,keyboard:false}).bindTooltip(esc(S[selStop][0]),{permanent:true,direction:'top',offset:[0,-12]}).addTo(map);try{updStops()}catch(e){}}
+  stopMark=L.marker([la,lo],{icon:L.divIcon({className:'vi hit',html:'<div class="stp"></div>',iconSize:[22,22],iconAnchor:[11,11]}),zIndexOffset:2500,keyboard:false}).bindTooltip(esc(S[selStop][0]),{permanent:true,direction:'top',offset:[0,-12]}).addTo(map);try{updStops()}catch(e){}}
 function refresh(){try{updStops()}catch(e){}drawLine();drawVeh();drawStop();paintAll();save();render()}
 function selectLine(k,fit=true){if(!R[k])return;try{if(k!==selLine&&detours.has(k))setTimeout(()=>toast(`<b>${esc(R[k].n)} : déviation probable</b><br>Chemin réel en pointillés orange.`,'warn',4500),300)}catch(e){}mode='';jLayer.clearLayers();if(k!==selLine)selBr='';selLine=k;selStop=null;if(selVeh&&(!V.get(selVeh)||V.get(selVeh).v.rk!==k)){selVeh=null;follow=false}refresh();if(fit){const b=bounds(R[k]);if(b.isValid())fitTo(b)}}
 function selectVehicle(id){if(picking||pickFor)return;mode='';jLayer.clearLayers();const o=V.get(id);if(!o)return;selVeh=id;follow=true;selStop=null;if(o.v.rk)selLine=o.v.rk;peek();refresh();centerOn(o.disp,Math.max(map.getZoom(),15));panel.scrollTop=0}
@@ -1443,7 +1443,7 @@ function updStops(){const z=map.getZoom(),el=map.getContainer();el.classList.tog
   if(!show){if(sgMk.size){sgLayer.clearLayers();sgMk.clear()}return}
   const b=map.getBounds().pad(.25),keep=new Set();
   for(const g of SG){if(!b.contains([g.la,g.lo]))continue;keep.add(g);if(!sgMk.has(g)){const m=L.marker([g.la,g.lo],{pane:'stopsP',keyboard:false,title:g.name,
-      icon:L.divIcon({className:'vi',iconSize:[22,22],iconAnchor:[11,11],html:`<div class="sp ${g.k}"><i>${g.k==='m'?'M':g.k==='t'?'T':BUSG}</i><span>${esc(g.name)}</span></div>`})}).on('click',()=>openStop(g.i));sgMk.set(g,m);sgLayer.addLayer(m)}}
+      icon:L.divIcon({className:'vi hit',iconSize:[22,22],iconAnchor:[11,11],html:`<div class="sp ${g.k}"><i>${g.k==='m'?'M':g.k==='t'?'T':BUSG}</i><span>${esc(g.name)}</span></div>`})}).on('click',()=>openStop(g.i));sgMk.set(g,m);sgLayer.addLayer(m)}}
   sgMk.forEach((m,g)=>{if(!keep.has(g)){sgLayer.removeLayer(m);sgMk.delete(g)}})
   const sn=selStop!=null?S[selStop][0]:null;sgMk.forEach((m,g)=>{const e=m.getElement(),x=e&&e.querySelector('.sp');if(x)x.classList.toggle('hn',g.name===sn)})}
 map.on('moveend zoomend',updStops);
@@ -1665,7 +1665,7 @@ function renderTickets(){if(mode!=='tickets')return;const fr=tkLang==='fr';
 paneK.addEventListener('click',e=>{const b=e.target.closest('[data-lang]');if(b){tkLang=b.dataset.lang;renderTickets()}});
 
 if(selLine){drawLine();const bb=bounds(R[selLine]);if(bb.isValid())fitTo(bb)}
-try{if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})})}).catch(()=>{})/* pas de rechargement : la page est déjà chargée depuis le réseau (le cache ne sert que hors connexion) */}}catch(e){}
+try{if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})})}).catch(()=>{})/* pas de rechargement : la page est déjà chargée depuis le réseau (le cache ne sert que hors connexion) */}}catch(e){}
 netStyle();updStops();render();pollPos();try{const go=new URLSearchParams(location.search).get('go');if(go){history.replaceState(null,'',location.pathname);localStorage.setItem('rouen-tour','1');secReady.then(()=>{
   if(go==='home'){const h=homePlace();if(h){RA={me:true};RB={place:h.id};openMode('route')}else{openMode('settings');toast('Définis d\'abord ton domicile','warn',3000)}}
   else if(go==='route')openMode('route');
