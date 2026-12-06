@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-ANcUKtuRQzgQ6/eLWKLnvJ6F595fyvz6tHCnHVYWbfo='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-/6WyOHc1wEE3bQfuqPpBpTXvqFpZGrCi12VpSt1YpWI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script>if(window.top!==window.self){document.documentElement.style.display='none';try{window.top.location.replace(window.location.href)}catch(e){}}
 try{var c=JSON.parse(localStorage.getItem('rouen-cfg')||'{}');if(c.theme==='dark'||c.theme==='light')document.documentElement.dataset.theme=c.theme}catch(e){}</script>
@@ -49,7 +49,7 @@ button{cursor:pointer}
 .live{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--mut)}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--mut);flex:none}
 .live.ok .dot{background:var(--live);box-shadow:0 0 0 0 rgba(0,184,100,.6);animation:ping 2s infinite}
-.live.err .dot{background:var(--err)}.live.err{color:var(--err);white-space:normal}
+.live.err .dot{background:var(--err)}.live.warn .dot{background:var(--warn)}.live.warn{color:var(--warn)}.live.err{color:var(--err);white-space:normal}
 @keyframes ping{70%{box-shadow:0 0 0 8px rgba(0,184,100,0)}100%{box-shadow:0 0 0 0 rgba(0,184,100,0)}}
 .srch{flex:0 1 380px;position:relative;height:52px;border-radius:26px;display:flex;align-items:center}
 .srch svg{position:absolute;left:18px;width:18px;height:18px;color:var(--mut);pointer-events:none}
@@ -259,7 +259,7 @@ a.row{text-decoration:none}.tkr .num{box-shadow:inset 0 0 0 2px var(--ink)}
 .qgo .qt{font-size:13px}.qgo .qt em{font-style:normal;font-weight:800;font-size:15px}
 .tkt.acc{color:#2f6bff}.btn .bi{width:15px;height:15px;margin-right:5px;vertical-align:-2px}
 .vp{display:flex;align-items:center;justify-content:center;width:100%;height:18px;border-radius:9px;background:var(--c);color:var(--t);font:800 11px/1 'Inter Tight',Inter,sans-serif;letter-spacing:-.01em;box-shadow:0 0 0 1.5px #fff,0 1px 3px rgba(0,0,0,.35);cursor:pointer}
-.vp.dim{opacity:.3;box-shadow:none}.vp.stale{opacity:.55}
+.vp.dim{opacity:.4;box-shadow:none;font-size:0;transform:scale(.55)}.vp.stale{opacity:.55}
 .bus .dir{position:absolute;top:calc(var(--h)*-.32);right:calc(var(--h)*-.3);width:calc(var(--h)*.62);height:calc(var(--h)*.62);min-width:15px;min-height:15px;border-radius:50%;background:var(--c);color:var(--t);border:2px solid #fff;display:grid;place-items:center;box-shadow:0 1px 3px rgba(0,0,0,.35);z-index:2;pointer-events:none}
 .bus.l .dir{right:auto;left:calc(var(--h)*-.3)}
 .bus .dir svg,.bus.l .dir svg{position:static;inset:auto;width:68%;height:68%;transform:rotate(var(--hd,0deg));transition:transform .6s ease;filter:none}
@@ -291,7 +291,7 @@ input.sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:
 input.sw:checked{background:#00a35a}input.sw:checked::after{transform:translateX(20px)}input.sw:disabled{opacity:.4;cursor:not-allowed}
 input.sw:focus-visible{outline:2px solid #2f6bff;outline-offset:2px}
 @media(prefers-reduced-motion:reduce){input.sw,input.sw::after{transition:none}}
-.vp.ov{opacity:.28;box-shadow:none;transform:scale(.85);pointer-events:none}
+.vp.ov{opacity:.35;box-shadow:none;transform:scale(.7);pointer-events:none;font-size:0}
 .nearw{margin-bottom:10px}.nearh{display:flex;align-items:baseline;justify-content:space-between;margin:0 4px 6px}
 .nearh span{font:700 12px/1 Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
 .nlink{border:0;background:none;color:#2f6bff;font:600 13px/1 Inter,sans-serif;cursor:pointer;padding:6px 0}
@@ -479,9 +479,18 @@ const hex=s=>/^[0-9a-f]{6}$/i.test(s||'')?'#'+s:'#777777';
 function txt(r){if(/^[0-9a-f]{6}$/i.test(r.tc||''))return '#'+r.tc;const n=parseInt(hex(r.c).slice(1),16);return (.299*(n>>16)+.587*(n>>8&255)+.114*(n&255))>165?'#111':'#fff'}
 function shortName(r){if(!r)return '?';if(r.t===1)return 'M';const n=r.n;if(/^Filo/.test(n))return n.split(' ').pop();return n.length>4?n[0]:n}
 function group(r){if(r.t===1)return 'Métro';if(/^T\d$/.test(r.n))return 'TEOR';if(/^F\d$/.test(r.n))return 'Lignes Fast';const x=+r.n;if(x>=200)return 'Scolaires';if(x>0)return 'Bus';return 'Autres'}
-const cv=r=>`--c:${r?hex(r.c):'#777'};--t:${r?txt(r):'#fff'}`;
+/* fond des badges et pastilles : couleur de la ligne, foncée juste ce qu'il faut pour un contraste ≥ 4,5 (WCAG AA) avec son texte */
+const lum=h=>{const c=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.03928?v/12.92:((v+.055)/1.055)**2.4);return .2126*c[0]+.7152*c[1]+.0722*c[2]};
+const ctr=(a,b)=>{const x=lum(a),y=lum(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
+const ACC=new Map();function accBg(bg,fg){const k=bg+fg;if(ACC.has(k))return ACC.get(k);let c=bg,i=0;const dk=fg.toLowerCase()==='#ffffff'||fg.toLowerCase()==='#fff';
+  while(ctr(c,fg)<4.5&&i++<20){const v=[1,3,5].map(j=>parseInt(c.slice(j,j+2),16));c='#'+v.map(x=>Math.max(0,Math.min(255,Math.round(dk?x*.95:x+(255-x)*.12))).toString(16).padStart(2,'0')).join('')}
+  ACC.set(k,c);return c}
+const cv=r=>{if(!r)return '--c:#777;--t:#fff';const f=txt(r),fg=f==='#fff'?'#ffffff':f==='#111'?'#111111':f;return `--c:${accBg(hex(r.c),fg)};--t:${f}`};
 const hm=t=>new Date(t).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
 const inMin=t=>{const m=Math.round((t-Date.now())/60000);return m<=0?(t-Date.now()>-60000?'maintenant':'passé'):`dans ${m} min`};
+/* texte replié pour la recherche : « Théâtre » = « theatre », « St-Sever » = « saint sever » */
+const fold=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[-'’.,/()]/g,' ').replace(/\bste?\b/g,m=>m==='st'?'saint':'sainte').replace(/\s+/g,' ').trim();
+const fhas=(s,q)=>fold(s).includes(q);
 function ago(ts){if(!ts)return '';const s=Math.max(0,Math.round((Date.now()-ts)/1000));return s<60?`il y a ${s} s`:`il y a ${Math.floor(s/60)} min`}
 function delayTxt(d){if(d==null)return '';const m=Math.round(d/60);return m>=1?`<span class="late">+${m} min</span>`:m<=-1?`<span class="early">${-m} min d'avance</span>`:'à l\'heure'}
 const KX=111320*Math.cos(49.43*Math.PI/180),KY=111320;
@@ -779,7 +788,13 @@ async function pollTu(){clearTimeout(tTu);let d=2000;if(!document.hidden){try{co
   tTu=setTimeout(pollTu,d)}
 async function pollAl(){try{ingestAlerts(await get('service-alerts.json'));render()}catch(e){}setTimeout(pollAl,120000)}
 function setErr(e){pill.className='live err';stat.textContent=posOk?'Reconnexion…':'Hors ligne';if(!posOk)render()}
-function status(){if(posOk&&!fails){pill.className='live ok';const a=Math.max(0,Math.round((Date.now()-(posTs||posOk))/1000));stat.innerHTML=`<span class="lv">En direct · </span>${a} s`;pill.title=`${V.size} véhicules · données d'il y a ${a} s`}}
+function status(){if(!navigator.onLine){pill.className='live err';stat.textContent='Hors ligne';pill.title='Pas de connexion : positions figées';return}
+  if(posOk&&!fails){const a=Math.max(0,Math.round((Date.now()-(posTs||posOk))/1000));
+    /* au-delà de 90 s, le réseau ne publie plus : on le dit au lieu d'afficher « en direct » */
+    if(a>90){pill.className='live warn';stat.textContent=`Données d'il y a ${a<3600?Math.round(a/60)+' min':Math.round(a/3600)+' h'}`;pill.title='Le réseau ne publie plus de positions récentes'}
+    else{pill.className='live ok';stat.innerHTML=`<span class="lv">En direct · </span>${a} s`;pill.title=`${V.size} véhicules · données d'il y a ${a} s`}}}
+addEventListener('offline',()=>{status();toast('Connexion perdue : positions figées','warn',3000)});
+addEventListener('online',()=>{fails=0;tuFails=0;clearTimeout(tPos);clearTimeout(tTu);pollPos();pollTu();toast('Connexion rétablie','',1600)});
 function tick(){status();document.querySelectorAll('[data-ts]').forEach(n=>{n.textContent=ago(+n.dataset.ts)});document.querySelectorAll('[data-in]').forEach(n=>{n.textContent=inMin(+n.dataset.in)});document.querySelectorAll('[data-mn]').forEach(n=>{n.textContent=mins(+n.dataset.mn)})}
 setInterval(tick,1000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){pollPos();pollTu()}});
@@ -817,7 +832,7 @@ const TAP={x:0,y:0,t:0,moved:false,timer:0,ptr:new Set()};const mapEl=map.getCon
 mapEl.addEventListener('pointerdown',e=>{TAP.ptr.add(e.pointerId);if(TAP.ptr.size>1){TAP.moved=true;return}TAP.x=e.clientX;TAP.y=e.clientY;TAP.t=Date.now();TAP.moved=false},{passive:true});
 addEventListener('pointermove',e=>{if(TAP.ptr.has(e.pointerId)&&Math.hypot(e.clientX-TAP.x,e.clientY-TAP.y)>8)TAP.moved=true},{passive:true,capture:true});
 addEventListener('pointerup',e=>{TAP.ptr.delete(e.pointerId)},{passive:true,capture:true});addEventListener('pointercancel',e=>{TAP.ptr.delete(e.pointerId);TAP.moved=true},{passive:true,capture:true});
-const tapCancel=()=>{clearTimeout(TAP.timer);TAP.timer=0};map.on('movestart zoomstart dblclick',tapCancel);
+const tapCancel=()=>{clearTimeout(TAP.timer);TAP.timer=0};map.on('dragstart zoomstart dblclick',tapCancel); /* pas movestart : le suivi d'un bus recentre la carte en continu */
 map.on('click',e=>{if(picking||pickFor||mode)return;const tg=e.originalEvent&&e.originalEvent.target;if(tg&&tg.closest&&tg.closest('.leaflet-interactive,.leaflet-marker-icon'))return;
   if(TAP.moved||Date.now()-TAP.t>450)return;
   if(TAP.timer){tapCancel();return} /* 2e toucher rapide = double-tap zoom */
@@ -983,7 +998,7 @@ function render(){document.body.classList.toggle('fsS',mode==='settings');setTim
   try{updFree()}catch(e){}
   paneR.hidden=mode!=='route';paneT.hidden=mode!=='trips';paneK.hidden=mode!=='tickets';paneS.hidden=mode!=='settings';
   if(mode){top.innerHTML='';lastTop='';list.innerHTML='';lastList='';plan.hidden=true;if(mode==='route')renderRoute();else if(mode==='trips')renderTrips();else if(mode==='settings')renderSettings();else renderTickets();return}
-  const c=counts(),term=q.value.trim().toLowerCase();let t='',h='';
+  const c=counts(),term=fold(q.value);let t='',h='';
   plan.hidden=selStop==null;
   if(selStop!=null){const b=stopBoard();t=b.top;h=b.list;gmapLink()}
   else if(selLine){
@@ -999,9 +1014,9 @@ function render(){document.body.classList.toggle('fsS',mode==='settings');setTim
   }else{
     if(!posOk&&fails)h+=`<div class="empty">Connexion au flux en direct impossible pour l'instant. Vérifie ta connexion : nouvel essai automatique toutes les quelques secondes.</div>`;
     if(/^\d{2,5}$/.test(term)){const hit=[...V.values()].filter(o=>o.v.num.includes(term)).slice(0,8);h+=`<div><h2>Véhicules n° ${esc(term)}</h2>${hit.length?`<div class="list">${hit.map(o=>vrow(o.v)).join('')}</div>`:'<div class="empty">Aucun véhicule avec ce numéro en ce moment.</div>'}</div>`}
-    if(term.length>=3){const ns=[...byName.keys()].filter(n=>n.toLowerCase().includes(term)).slice(0,6);if(ns.length)h+=`<div><h2>Arrêts</h2><div class="list">${ns.map(n=>`<button type="button" class="row" data-s="${byName.get(n)[0]}" style="grid-template-columns:minmax(0,1fr) auto"><span class="ttl ell">${esc(n)}</span><span class="age">Horaires ›</span></button>`).join('')}</div></div>`}
+    if(term.length>=3){const ns=[...byName.keys()].filter(n=>fhas(n,term)).sort((a,b)=>fold(a).indexOf(term)-fold(b).indexOf(term)).slice(0,6);if(ns.length)h+=`<div><h2>Arrêts</h2><div class="list">${ns.map(n=>`<button type="button" class="row" data-s="${byName.get(n)[0]}" style="grid-template-columns:minmax(0,1fr) auto"><span class="ttl ell">${esc(n)}</span><span class="age">Horaires ›</span></button>`).join('')}</div></div>`}
     const alr=new Set();ALR.filter(active).forEach(a=>a.r.forEach(k=>alr.add(k)));
-    const by={};for(const [k,r] of Object.entries(R)){if(term&&!r.n.toLowerCase().includes(term)&&!(term.length>=3&&r.l.toLowerCase().includes(term)))continue;(by[group(r)]=by[group(r)]||[]).push([k,r])}
+    const by={};for(const [k,r] of Object.entries(R)){if(term&&!fhas(r.n,term)&&!(term.length>=3&&fhas(r.l,term)))continue;(by[group(r)]=by[group(r)]||[]).push([k,r])}
     if(!term)t=quickGo()+nearHtml()+`<div class="cta"><button type="button" class="ctab" data-a="route"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7"/></svg><b>Itinéraire</b><small>A → B en direct</small></button><button type="button" class="ctab" data-a="trips"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M5 3 2 6M19 3l3 3"/></svg><b>Mes trajets</b><small>${trips.length?trips.length+' programmé'+(trips.length>1?'s':''):'Alerte de départ'}</small></button><button type="button" class="ctab" data-a="tickets"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z"/><path d="M14 6v12" stroke-dasharray="2 2"/></svg><b>Ticket</b><small>SMS, CB, appli</small></button></div>${favsHtml()}<div class="seg">${[['main','Principales'],['bus','Bus'],['other','Autres']].map(([k,n])=>`<button type="button" class="${homeTab===k?'on':''}" data-tab="${k}">${n}</button>`).join('')}</div>`;
     (term?GROUPS:TABS[homeTab]).forEach(g=>{const l=by[g];if(!l)return;l.sort((a,b)=>a[1].n.localeCompare(b[1].n,'fr',{numeric:true}));
       const chips=l.map(([k,r])=>`<button type="button" class="chip${c[k]?'':' off'}${lineShown(k)?'':' hid'}" data-l="${esc(k)}" style="${cv(r)}" title="${esc(r.l)}${alr.has(k)?' · info trafic en cours':''}${lineShown(k)?'':' · masquée sur la carte'}">${esc(r.n)}${c[k]?`<small>${c[k]}</small>`:''}${alr.has(k)?'<i class="x" aria-label="info trafic"></i>':''}</button>`).join('');
@@ -1041,9 +1056,10 @@ panel.addEventListener('click',e=>{
   else if(b.dataset.a==='fol'){follow=!follow;const o=V.get(selVeh);if(follow&&o)centerOn(o.disp);render()}
 });
 q.addEventListener('input',()=>{if((selLine||selStop!=null)&&q.value.trim()){selLine=null;selVeh=null;selStop=null;follow=false;drawLine();drawVeh();drawStop();paintAll()}render()});
-q.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const t=q.value.trim().toLowerCase();if(!t)return;const k=Object.keys(R).find(k=>R[k].n.toLowerCase()===t);if(k){q.value='';selectLine(k);return}
-  const o=[...V.values()].find(o=>o.v.num===t);if(o){q.value='';selectVehicle(o.v.id);return}
-  const n=[...byName.keys()].find(n=>n.toLowerCase()===t)||[...byName.keys()].find(n=>n.toLowerCase().includes(t));if(n&&t.length>=3)openStop(byName.get(n)[0])});
+q.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const raw=q.value.trim(),t=fold(raw);if(!t)return;const k=Object.keys(R).find(k=>fold(R[k].n)===t);if(k){q.value='';selectLine(k);return}
+  const o=[...V.values()].find(o=>o.v.num===raw);if(o){q.value='';selectVehicle(o.v.id);return}
+  /* arrêt : nom exact, sinon celui qui commence par la saisie, sinon qui la contient */
+  const ks=[...byName.keys()],n=ks.find(n=>fold(n)===t)||ks.find(n=>fold(n).startsWith(t))||ks.find(n=>fhas(n,t));if(n&&t.length>=3)openStop(byName.get(n)[0])});
 
 /* =====================================================================
    ITINÉRAIRES (RAPTOR sur horaires théoriques + retards en direct),
@@ -1195,10 +1211,10 @@ function ptLabel(pt){if(!pt)return '';if(pt.me){const r=resolvePt(pt);return r?r
 /* --- suggestions (lieux, ma position, arrêts, adresses IGN) --- */
 let geoT=null,geoAC=null;
 function suggest(inp,box,cb,opts={}){
-  const q0=inp.value.trim(),ql=q0.toLowerCase(),items=[];
+  const q0=inp.value.trim(),ql=fold(q0),items=[];
   if(!opts.noMe)items.push({me:true,label:'Ma position',sub:me?'Position GPS en direct':'Autorise la localisation'});
-  places.forEach(p=>{if(!ql||p.name.toLowerCase().includes(ql))items.push({place:p.id,label:p.name,ico:plIco(p),sub:`${isHome(p)?'Chez toi':'Lieu enregistré'} · ${p.exit} min pour sortir`})});
-  if(ql.length>=2)[...byName.keys()].filter(n=>n.toLowerCase().includes(ql)).slice(0,5).forEach(n=>{const i=byName.get(n)[0];items.push({lat:S[i][1],lon:S[i][2],label:n,sub:'Arrêt'})});
+  places.forEach(p=>{if(!ql||fhas(p.name,ql))items.push({place:p.id,label:p.name,ico:plIco(p),sub:`${isHome(p)?'Chez toi':'Lieu enregistré'} · ${p.exit} min pour sortir`})});
+  if(ql.length>=2)[...byName.keys()].filter(n=>fhas(n,ql)).sort((a,b)=>fold(a).indexOf(ql)-fold(b).indexOf(ql)).slice(0,5).forEach(n=>{const i=byName.get(n)[0];items.push({lat:S[i][1],lon:S[i][2],label:n,sub:'Arrêt'})});
   const draw=(extra=[])=>{const all=items.concat(extra);box.hidden=!all.length;box.innerHTML=all.map((it,k)=>`<button type="button" class="row" data-k="${k}" style="grid-template-columns:${it.ico?'auto ':''}minmax(0,1fr)">${it.ico||''}<span><span class="ttl ell">${esc(it.label)}</span><span class="sub2">${esc(it.sub||'')}</span></span></button>`).join('');
     box.onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;const it=all[+b.dataset.k];box.hidden=true;cb(it)}};
   draw();
