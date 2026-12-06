@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-y41s0+k3q2xMfbWGMqJA7/0gCewm2lmvx2yiRo+keTc='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-CBWm2Oaf8GPXY/mlL8tderF4zjNB9aCiSe1jPyMxg7E='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script>if(window.top!==window.self){document.documentElement.style.display='none';try{window.top.location.replace(window.location.href)}catch(e){}}
 try{var c=JSON.parse(localStorage.getItem('rouen-cfg')||'{}');if(c.theme==='dark'||c.theme==='light')document.documentElement.dataset.theme=c.theme}catch(e){}</script>
@@ -296,6 +296,7 @@ input.sw:focus-visible{outline:2px solid #2f6bff;outline-offset:2px}
 .nearh span{font:700 12px/1 Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
 .nlink{border:0;background:none;color:#2f6bff;font:600 13px/1 Inter,sans-serif;cursor:pointer;padding:6px 0}
 .row.near{background:var(--sub);border-radius:16px}.row.near .ttl small{font-weight:500;color:var(--mut)}
+.consd{margin-top:8px}.consd summary{cursor:pointer;color:#2f6bff;font-size:13px;font-weight:600;list-style:none}.consd summary::-webkit-details-marker{display:none}.consd p{margin:6px 0 0}
 .sp.hn span{display:none}
 .chip.hid{opacity:.35;background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--c)}
 .chip.sm{min-height:36px;min-width:44px;font-size:14px;border-radius:9px;padding:0 9px}
@@ -897,9 +898,10 @@ function locate(center){
   /* demande déclenchée par un geste de l'utilisateur : le navigateur affiche sa propre autorisation */
   navigator.geolocation.getCurrentPosition(p=>{onPos(p,center);watchMe()},err=>geoFail(err&&err.code||2),{enableHighAccuracy:geoMode==='precise',timeout:15000,maximumAge:geoMode==='precise'?10000:300000})}
 function consentCard(){if(!(geoMode===null||consentAsk))return '';
-  return `<div class="cons"><b>Utiliser ta position ?</b><p>Elle sert à te montrer sur la carte, trouver les arrêts proches, calculer la marche et savoir quand tu es dans le bus. Elle reste sur ton téléphone : rien n’est enregistré ni envoyé, sauf ton point de départ arrondi (≈ 10 m) au service de calcul piéton OpenStreetMap quand tu demandes un itinéraire.</p>
-  <div class="acts"><button class="btn sm on" type="button" data-geo="precise">Position précise</button><button class="btn sm" type="button" data-geo="approx">Approximative (≈ 500 m)</button><button class="btn sm" type="button" data-geo="off">Refuser</button></div>
-  <p class="note">Tu peux changer d’avis à tout moment (bouton cible, ou en bas du panneau). Le navigateur te demandera aussi son autorisation.</p></div>`}
+  /* court d'abord : la question et les choix ; le détail RGPD reste accessible d'un toucher */
+  return `<div class="cons"><b>Utiliser ta position ?</b><p>Pour les arrêts autour de toi, le temps de marche et savoir quand tu es à bord. Elle reste sur ton téléphone.</p>
+  <div class="acts"><button class="btn sm on" type="button" data-geo="precise">Oui</button><button class="btn sm" type="button" data-geo="approx">Approximative</button><button class="btn sm" type="button" data-geo="off">Non</button></div>
+  <details class="consd"><summary>En savoir plus</summary><p class="note">Rien n’est enregistré ni envoyé, sauf ton point de départ arrondi (≈ 10 m) au service de calcul piéton OpenStreetMap quand tu demandes un itinéraire. « Approximative » arrondit ta position à ≈ 500 m. Tu peux changer d’avis à tout moment (bouton cible, ou dans les réglages). Le navigateur te demandera aussi son autorisation.</p></details></div>`}
 function privacyLine(){const lab={precise:'précise',approx:'approximative',off:'désactivée'}[geoMode]||'non choisie';
   return `<p class="note">Localisation : ${lab} · <a href="#" data-geoedit="1">modifier</a> · <a href="#" data-wipe="1">effacer mes données</a>. Tes lieux, trajets et réglages sont enregistrés uniquement dans ce navigateur. Services contactés : bus-tracker.fr (positions et horaires), OpenFreeMap (fond de carte), OpenStreetMap (marche, vélo, tracés : points arrondis à ≈ 10 m), IGN Géoplateforme (recherche d'adresse : le texte tapé), Atmo France (pollution), Lovélo (stations, si activé). Aucun cookie, aucune mesure d'audience.</p>`}
 function wipe(){if(!confirmWipe){confirmWipe=true;toast('Touche à nouveau « effacer mes données » pour confirmer','warn',4000);setTimeout(()=>{confirmWipe=false},4000);return}
@@ -1220,7 +1222,7 @@ function ptLabel(pt){if(!pt)return '';if(pt.me){const r=resolvePt(pt);return r?r
 let geoT=null,geoAC=null;
 function suggest(inp,box,cb,opts={}){
   const q0=inp.value.trim(),ql=fold(q0),items=[];
-  if(!opts.noMe)items.push({me:true,label:'Ma position',sub:me?'Position GPS en direct':'Autorise la localisation'});
+  if(!opts.noMe&&(!ql||'ma position'.startsWith(ql)||ql.startsWith('ma pos')))items.push({me:true,label:'Ma position',sub:me?'Position GPS en direct':'Autorise la localisation'});
   places.forEach(p=>{if(!ql||fhas(p.name,ql))items.push({place:p.id,label:p.name,ico:plIco(p),sub:`${isHome(p)?'Chez toi':'Lieu enregistré'} · ${p.exit} min pour sortir`})});
   if(ql.length>=2)[...byName.keys()].filter(n=>fhas(n,ql)).sort((a,b)=>fold(a).indexOf(ql)-fold(b).indexOf(ql)).slice(0,5).forEach(n=>{const i=byName.get(n)[0];items.push({lat:S[i][1],lon:S[i][2],label:n,sub:'Arrêt'})});
   const draw=(extra=[])=>{const all=items.concat(extra);box.hidden=!all.length;box.innerHTML=all.map((it,k)=>`<button type="button" class="row" data-k="${k}" style="grid-template-columns:${it.ico?'auto ':''}minmax(0,1fr)">${it.ico||''}<span><span class="ttl ell">${esc(it.label)}</span><span class="sub2">${esc(it.sub||'')}</span></span></button>`).join('');
