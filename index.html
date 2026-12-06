@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-XIK7RLXsvJm8ndX2KvLUzaH/sziMhRe7cW+dl+YNKe0='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-kUBJDF91mKWHqFdFsSXDNHHgoKR7LiXJS9XSu0T0Uf8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script>if(window.top!==window.self){document.documentElement.style.display='none';try{window.top.location.replace(window.location.href)}catch(e){}}
 try{var c=JSON.parse(localStorage.getItem('rouen-cfg')||'{}');if(c.theme==='dark'||c.theme==='light')document.documentElement.dataset.theme=c.theme}catch(e){}</script>
@@ -823,7 +823,7 @@ function drawVeh(){
   vehLayer=g.addTo(map);
 }
 function drawStop(){if(stopMark){map.removeLayer(stopMark);stopMark=null}if(selStop==null)return;const gr=stopGroup(selStop),la=gr.reduce((s,i)=>s+S[i][1],0)/gr.length,lo=gr.reduce((s,i)=>s+S[i][2],0)/gr.length;
-  stopMark=L.marker([la,lo],{icon:L.divIcon({className:'vi hit',html:'<div class="stp"></div>',iconSize:[22,22],iconAnchor:[11,11]}),zIndexOffset:2500,keyboard:false}).bindTooltip(esc(S[selStop][0]),{permanent:true,direction:'top',offset:[0,-12]}).addTo(map);try{updStops()}catch(e){}}
+  stopMark=L.marker([la,lo],{icon:L.divIcon({className:'vi',html:'<div class="stp"></div>',iconSize:[22,22],iconAnchor:[11,11]}),zIndexOffset:2500,keyboard:false}).bindTooltip(esc(S[selStop][0]),{permanent:true,direction:'top',offset:[0,-12]}).addTo(map);try{updStops()}catch(e){}}
 function refresh(){try{updStops()}catch(e){}drawLine();drawVeh();drawStop();paintAll();save();render()}
 function selectLine(k,fit=true){if(!R[k])return;try{if(k!==selLine&&detours.has(k))setTimeout(()=>toast(`<b>${esc(R[k].n)} : déviation probable</b><br>Chemin réel en pointillés orange.`,'warn',4500),300)}catch(e){}mode='';jLayer.clearLayers();if(k!==selLine)selBr='';selLine=k;selStop=null;if(selVeh&&(!V.get(selVeh)||V.get(selVeh).v.rk!==k)){selVeh=null;follow=false}refresh();if(fit){const b=bounds(R[k]);if(b.isValid())fitTo(b)}}
 function selectVehicle(id){if(picking||pickFor)return;mode='';jLayer.clearLayers();const o=V.get(id);if(!o)return;selVeh=id;follow=true;selStop=null;if(o.v.rk)selLine=o.v.rk;peek();refresh();centerOn(o.disp,Math.max(map.getZoom(),15));panel.scrollTop=0}
