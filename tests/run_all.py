@@ -219,6 +219,13 @@ async def main():
             ok('Démarrage sans réseau depuis le cache',okk and 'Hors ligne' in stt,stt)
             await ctx.close()
 
+        # 19. gratuité d'un dimanche de décembre annoncée par la Métropole
+        ctx=await b.new_context(viewport={'width':390,'height':844},timezone_id='Europe/Paris');await ctx.add_init_script(BASE);pg=await ctx.new_page()
+        await pg.clock.set_fixed_time('2026-12-06T16:30:00');await pg.goto(URL);await pg.wait_for_timeout(6000)
+        vis=await pg.evaluate("!document.getElementById('fchip').hidden");ti=await pg.get_attribute('#fchip','title') or ''
+        ok('Gratuité affichée un dimanche de décembre (6/12/2026)',vis and 'Dimanche' in ti,ti)
+        await ctx.close()
+
         # 17. stabilité : 3 minutes de fonctionnement
         ctx,pg=await page(b)
         m0=await pg.evaluate("performance.memory?performance.memory.usedJSHeapSize:0");n0=await pg.evaluate("document.getElementsByTagName('*').length")
