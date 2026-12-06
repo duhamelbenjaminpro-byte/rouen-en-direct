@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-pBAiTP6EaRow6h4UncnAeN5WrnQQ3AJ0avjN794LNZk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-5GU68U+UlIB97rq6S02dIyHvPMQ6FXRA3smKJXaaOB8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script>if(window.top!==window.self){document.documentElement.style.display='none';try{window.top.location.replace(window.location.href)}catch(e){}}
 try{var c=JSON.parse(localStorage.getItem('rouen-cfg')||'{}');if(c.theme==='dark'||c.theme==='light')document.documentElement.dataset.theme=c.theme}catch(e){}</script>
@@ -233,7 +233,10 @@ a.row{text-decoration:none}.tkr .num{box-shadow:inset 0 0 0 2px var(--ink)}
 .nsv i{font-style:normal;width:22px;height:22px;border-radius:50%;background:#d93025;color:#fff;display:grid;place-items:center;font:800 12px/1 Inter,sans-serif;box-shadow:0 0 0 2px #fff,0 1px 4px rgba(0,0,0,.35)}
 .nsv b{font:700 12px/1 Inter,sans-serif;background:var(--solid);color:#d93025;padding:4px 7px;border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,.25)}
 .dvx{font-weight:700;font-size:11px;margin-left:-2px}
-.dvm .bdg.s{min-width:28px;height:20px;font-size:11px;border-radius:5px}
+.dvm{padding:4px 8px 4px 4px;gap:4px;border:2px solid #ff8a00;background:#fff4e5}.dvm>span:not(.bdg):not(.dvx){padding-left:2px}
+.dvh{margin:0 0 12px;padding:10px 12px;border-radius:14px;background:var(--sub);border:1px solid #ff8a00}.dvh .nearh{margin:0 0 8px}.dvh .nearh span{color:#ff8a00}
+.dvh .grp{display:flex;flex-wrap:wrap;gap:6px}.dvc{box-shadow:0 0 0 2px #ff8a00}.dvlg{margin:8px 0 0;font-size:12px;line-height:1.4;color:var(--mut)}
+.dvm .bdg.s{min-width:32px;height:22px;font-size:12px;border-radius:6px;cursor:pointer}
 .al.dvn .k{color:#ff8a00}
 
 .tour{position:fixed;inset:0;z-index:5000}
@@ -825,7 +828,7 @@ function drawVeh(){
 function drawStop(){if(stopMark){map.removeLayer(stopMark);stopMark=null}if(selStop==null)return;const gr=stopGroup(selStop),la=gr.reduce((s,i)=>s+S[i][1],0)/gr.length,lo=gr.reduce((s,i)=>s+S[i][2],0)/gr.length;
   stopMark=L.marker([la,lo],{icon:L.divIcon({className:'vi',html:'<div class="stp"></div>',iconSize:[22,22],iconAnchor:[11,11]}),zIndexOffset:2500,keyboard:false}).bindTooltip(esc(S[selStop][0]),{permanent:true,direction:'top',offset:[0,-12]}).addTo(map);try{updStops()}catch(e){}}
 function refresh(){try{updStops()}catch(e){}drawLine();drawVeh();drawStop();paintAll();save();render()}
-function selectLine(k,fit=true){if(!R[k])return;try{if(k!==selLine&&detours.has(k))setTimeout(()=>toast(`<b>${esc(R[k].n)} : déviation probable</b><br>Chemin réel en pointillés orange.`,'warn',4500),300)}catch(e){}mode='';jLayer.clearLayers();if(k!==selLine)selBr='';selLine=k;selStop=null;if(selVeh&&(!V.get(selVeh)||V.get(selVeh).v.rk!==k)){selVeh=null;follow=false}refresh();if(fit){const b=bounds(R[k]);if(b.isValid())fitTo(b)}}
+function selectLine(k,fit=true){if(!R[k])return;try{if(k!==selLine&&detours.has(k))setTimeout(()=>toast(`<b>${esc(R[k].n)} : déviation probable</b><br>Seule sa déviation est affichée : pointillés de la couleur de la ligne, bordés d'orange.`,'warn',4500),300)}catch(e){}mode='';jLayer.clearLayers();if(k!==selLine)selBr='';selLine=k;selStop=null;if(selVeh&&(!V.get(selVeh)||V.get(selVeh).v.rk!==k)){selVeh=null;follow=false}refresh();if(fit){const b=bounds(R[k]);if(b.isValid())fitTo(b)}}
 function selectVehicle(id){if(picking||pickFor)return;mode='';jLayer.clearLayers();const o=V.get(id);if(!o)return;selVeh=id;follow=true;selStop=null;if(o.v.rk)selLine=o.v.rk;peek();refresh();centerOn(o.disp,Math.max(map.getZoom(),15));panel.scrollTop=0}
 function openStop(i){if(picking||pickFor)return;mode='';jLayer.clearLayers();selStop=i;selVeh=null;selLine=null;follow=false;q.value='';peek();refresh();centerOn([S[i][1],S[i][2]],Math.max(map.getZoom(),16));panel.scrollTop=0}
 function home(){mode='';jLayer.clearLayers();selBr='';selLine=null;selVeh=null;selStop=null;follow=false;if(mq.matches&&snapI>0){snapI=0;applySheet()}refresh()}
@@ -1041,7 +1044,7 @@ function render(){document.body.classList.toggle('fsS',mode==='settings');setTim
     if(term.length>=3){const ns=[...byName.keys()].filter(n=>fhas(n,term)).sort((a,b)=>fold(a).indexOf(term)-fold(b).indexOf(term)).slice(0,6);if(ns.length)h+=`<div><h2>Arrêts</h2><div class="list">${ns.map(n=>`<button type="button" class="row" data-s="${byName.get(n)[0]}" style="grid-template-columns:minmax(0,1fr) auto"><span class="ttl ell">${esc(n)}</span><span class="age">Horaires ›</span></button>`).join('')}</div></div>`}
     const alr=new Set();ALR.filter(active).forEach(a=>a.r.forEach(k=>alr.add(k)));
     const by={};for(const [k,r] of Object.entries(R)){if(term&&!fhas(r.n,term)&&!(term.length>=3&&fhas(r.l,term)))continue;(by[group(r)]=by[group(r)]||[]).push([k,r])}
-    if(!term)t=quickGo()+nearHtml()+`<div class="cta"><button type="button" class="ctab" data-a="route"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7"/></svg><b>Itinéraire</b><small>A → B en direct</small></button><button type="button" class="ctab" data-a="trips"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M5 3 2 6M19 3l3 3"/></svg><b>Mes trajets</b><small>${trips.length?trips.length+' programmé'+(trips.length>1?'s':''):'Alerte de départ'}</small></button><button type="button" class="ctab" data-a="tickets"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z"/><path d="M14 6v12" stroke-dasharray="2 2"/></svg><b>Ticket</b><small>SMS, CB, appli</small></button></div>${favsHtml()}<div class="seg">${[['main','Principales'],['bus','Bus'],['other','Autres']].map(([k,n])=>`<button type="button" class="${homeTab===k?'on':''}" data-tab="${k}">${n}</button>`).join('')}</div>`;
+    if(!term)t=quickGo()+nearHtml()+dvHomeHtml()+`<div class="cta"><button type="button" class="ctab" data-a="route"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7"/></svg><b>Itinéraire</b><small>A → B en direct</small></button><button type="button" class="ctab" data-a="trips"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M5 3 2 6M19 3l3 3"/></svg><b>Mes trajets</b><small>${trips.length?trips.length+' programmé'+(trips.length>1?'s':''):'Alerte de départ'}</small></button><button type="button" class="ctab" data-a="tickets"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z"/><path d="M14 6v12" stroke-dasharray="2 2"/></svg><b>Ticket</b><small>SMS, CB, appli</small></button></div>${favsHtml()}<div class="seg">${[['main','Principales'],['bus','Bus'],['other','Autres']].map(([k,n])=>`<button type="button" class="${homeTab===k?'on':''}" data-tab="${k}">${n}</button>`).join('')}</div>`;
     (term?GROUPS:TABS[homeTab]).forEach(g=>{const l=by[g];if(!l)return;l.sort((a,b)=>a[1].n.localeCompare(b[1].n,'fr',{numeric:true}));
       const chips=l.map(([k,r])=>`<button type="button" class="chip${c[k]?'':' off'}${lineShown(k)?'':' hid'}" data-l="${esc(k)}" style="${cv(r)}" title="${esc(r.l)}${alr.has(k)?' · info trafic en cours':''}${lineShown(k)?'':' · masquée sur la carte'}">${esc(r.n)}${c[k]?`<small>${c[k]}</small>`:''}${alr.has(k)?'<i class="x" aria-label="info trafic"></i>':''}</button>`).join('');
       h+=`<div><h2>${g}</h2><div class="grp">${chips}</div></div>`});
@@ -1538,27 +1541,38 @@ function drawDetours(){dvLayer.clearLayers();const one=!!selLine,W=one?[8,4.5]:[
   const segD=(p,A,B)=>{const ax=A[1]*KX,ay=A[0]*KY,bx=B[1]*KX,by=B[0]*KY,x=p[1]*KX,y=p[0]*KY,dx=bx-ax,dy=by-ay,l=dx*dx+dy*dy,u=l?Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/l)):0;return Math.hypot(x-ax-u*dx,y-ay-u*dy)};
   const near=(p,tr)=>{for(let k=0;k<tr.length-1;k++)if(segD(p,tr[k],tr[k+1])<70)return true;return false};
   const uniq=[];list.flatMap(([rk,d])=>d.trails.map(tr=>({tr:geomOf(tr),rk}))).sort((a,b)=>b.tr.length-a.tr.length).forEach(({tr,rk})=>{const u=uniq.find(u=>tr.filter(p=>near(p,u.tr)).length>=tr.length*.8);if(u){if(!u.rks.includes(rk))u.rks.push(rk)}else uniq.push({tr,rks:[rk]})});
-  uniq.forEach(({tr,rks})=>{const n=rks.length,S=n>1?Math.max(W[1]+2,n*2.2):W[1];
-    L.polyline(tr,{pane:'dv',color:dark?'#0f1115':'#fff',weight:S+W[0]-W[1]+3,opacity:.9,interactive:false,lineCap:'round',lineJoin:'round'}).addTo(dvLayer);
-    L.polyline(tr,{pane:'dv',color:'#ff8a00',weight:S+3,dashArray:one?'8 7':'6 6',opacity:1,interactive:false,lineCap:'round',lineJoin:'round'}).addTo(dvLayer);
-    if(n>1){const w=S/n;rks.forEach((rk,i)=>L.polyline(tr,{pane:'dv',color:hex(R[rk].c),weight:w,offset:-S/2+w*(i+.5),opacity:1,interactive:false,lineCap:'round',lineJoin:'round'}).addTo(dvLayer))}
-    else L.polyline(tr,{pane:'dv',color:'#ff8a00',weight:S,dashArray:one?'8 7':'6 6',opacity:1,interactive:false,lineCap:'round',lineJoin:'round'}).addTo(dvLayer)});
+  /* chaque déviation dans la couleur de SA ligne (trait pointillé), bordée d'orange = « hors tracé » ; plusieurs lignes sur la même rue = bandes côte à côte */
+  uniq.forEach(({tr,rks})=>{const n=rks.length,S=Math.max(W[1]+1.5,n*2.8),w=S/n;
+    L.polyline(tr,{pane:'dv',color:dark?'#0f1115':'#fff',weight:S+W[0]-W[1]+5,opacity:.9,interactive:false,lineCap:'round',lineJoin:'round'}).addTo(dvLayer);
+    L.polyline(tr,{pane:'dv',color:'#ff8a00',weight:S+4,opacity:1,interactive:false,lineCap:'round',lineJoin:'round'}).addTo(dvLayer);
+    rks.forEach((rk,i)=>L.polyline(tr,{pane:'dv',color:hex(R[rk].c),weight:w,offset:n>1?-S/2+w*(i+.5):0,dashArray:one?'10 6':'8 5',opacity:1,interactive:false,lineCap:'butt',lineJoin:'round'}).addTo(dvLayer));
+    /* zone tactile large et invisible : toucher le tracé ouvre la ligne (ou zoome si plusieurs lignes s'y superposent) */
+    if(!one)L.polyline(tr,{pane:'dv',color:'#000',weight:26,opacity:0,interactive:true,bubblingMouseEvents:false}).on('click',e=>{L.DomEvent.stop(e);if(n===1)selectLine(rks[0]);else fitTo(L.latLngBounds(tr))}).addTo(dvLayer)});
   /* arrêts non desservis : ligne ouverte, ou carte assez zoomée */
   if(one||map.getZoom()>=15){const seen=new Set(),okN=rk=>SRV.get(rk)||new Set(),ids=one?[...new Set([...(detours.get(selLine)||{skip:[]}).skip,...(SKP.get(selLine)||[])])].filter(i=>!okN(selLine).has(S[i][0])):list.flatMap(([rk,d])=>d.skip.filter(i=>!okN(rk).has(S[i][0])));
     ids.forEach(i=>{const k=S[i][0];if(seen.has(k))return;seen.add(k);
       L.marker([S[i][1],S[i][2]],{pane:'dvl',interactive:false,icon:L.divIcon({className:'vi',iconSize:[0,0],iconAnchor:[0,0],html:`<div class="nsv"><i>✕</i>${one&&map.getZoom()>=16?`<b>${esc(S[i][0])} · non desservi</b>`:''}</div>`})}).addTo(dvLayer)})}
-  /* un seul badge par zone : les lignes déviées au même endroit sont regroupées */
-  const pts=list.map(([rk,d])=>{const tr=d.trails.slice().sort((a,b)=>b.length-a.length)[0];return tr&&{rk,p:tr[Math.floor(tr.length/2)]}}).filter(Boolean),cl=[];
-  pts.forEach(x=>{const c=cl.find(c=>dist(c.p[0],c.p[1],x.p[0],x.p[1])<800);if(c)c.rks.push(x.rk);else cl.push({p:x.p,rks:[x.rk]})});
-  cl.forEach(c=>{const rks=c.rks.sort((a,b)=>R[a].n.localeCompare(R[b].n,'fr',{numeric:true})),sh=rks.slice(0,3),more=rks.length-sh.length;
-    const html=`<div class="dvm">${sh.map(rk=>`<span class="bdg s" style="${cv(R[rk])}">${esc(R[rk].n)}</span>`).join('')}${more?`<span class="dvx">+${more}</span>`:''}${one?'Déviation probable':rks.length>1?'Déviations':'Déviation'}</div>`;
-    L.marker(c.p,{pane:'dvl',interactive:!one,icon:L.divIcon({className:'vi',iconSize:[0,0],iconAnchor:[0,0],html})}).on('click',()=>{if(rks.length===1)selectLine(rks[0]);else fitTo(L.latLngBounds(rks.flatMap(rk=>detours.get(rk).trails.flat())))}).addTo(dvLayer)})}
+  /* une étiquette par tracé, posée le long du chemin là où elle ne chevauche aucune autre : on sait quelle déviation est à quelle ligne */
+  const placed=[],few=uniq.length<=2,rkSort=a=>a.slice().sort((x,y)=>R[x].n.localeCompare(R[y].n,'fr',{numeric:true}));
+  uniq.slice().sort((a,b)=>b.tr.length-a.tr.length).forEach(({tr,rks})=>{const ks=rkSort(rks),sh=ks.slice(0,3),more=ks.length-sh.length,key=ks.join();
+    const txt=one?'Déviation probable':few?'Déviation':'',wPx=10+sh.length*36+(more?24:0)+(txt?(one?118:66):0),hPx=30;
+    let at=null;for(const f of [.5,.35,.65,.2,.8,.1,.9]){const p=tr[Math.round((tr.length-1)*f)],c=map.latLngToContainerPoint(p),r={x:c.x-wPx/2,y:c.y-hPx*1.3,w:wPx,h:hPx};
+      if(placed.some(q=>q.key===key&&Math.hypot(q.c.x-c.x,q.c.y-c.y)<260)){at=null;break}
+      if(placed.every(q=>r.x+r.w<q.r.x-4||q.r.x+q.r.w<r.x-4||r.y+r.h<q.r.y-4||q.r.y+q.r.h<r.y-4)){at={p,c,r};break}}
+    if(!at)return;placed.push({key,c:at.c,r:at.r});
+    const html=`<div class="dvm">${sh.map(rk=>`<span class="bdg s" data-rk="${esc(rk)}" style="${cv(R[rk])}">${esc(R[rk].n)}</span>`).join('')}${more?`<span class="dvx">+${more}</span>`:''}${txt?`<span>${txt}</span>`:''}</div>`;
+    L.marker(at.p,{pane:'dvl',interactive:!one,keyboard:false,title:ks.map(rk=>R[rk].n).join(', ')+' : déviation',icon:L.divIcon({className:'vi',iconSize:[0,0],iconAnchor:[0,0],html})})
+      .on('click',e=>{const t=e.originalEvent&&e.originalEvent.target&&e.originalEvent.target.closest&&e.originalEvent.target.closest('[data-rk]');
+        if(t&&R[t.dataset.rk])selectLine(t.dataset.rk);else if(ks.length===1)selectLine(ks[0]);else fitTo(L.latLngBounds(tr))}).addTo(dvLayer)})}
 map.on('zoomend',()=>{if(detours.size||SKP.size)drawDetours()});
+/* accueil : les lignes déviées en ce moment, une puce par ligne → ouvre la ligne et n'affiche que SA déviation */
+function dvHomeHtml(){if(!detours.size||mode||selLine||selStop!=null||onBoard)return '';const ks=[...detours.keys()].filter(k=>R[k]).sort((a,b)=>R[a].n.localeCompare(R[b].n,'fr',{numeric:true}));if(!ks.length)return '';
+  return `<div class="dvh"><div class="nearh"><span>Déviations en cours · ${ks.length} ligne${ks.length>1?'s':''}</span></div><div class="grp">${ks.map(k=>`<button type="button" class="chip dvc" data-l="${esc(k)}" style="${cv(R[k])}" title="${esc(R[k].l)} · voir sa déviation">${esc(R[k].n)}</button>`).join('')}</div><p class="dvlg">Sur la carte : trait pointillé de la couleur de la ligne, bordé d'orange. Touche une ligne pour ne voir que sa déviation.</p></div>`}
 const stopNames=ids=>[...new Set(ids.map(i=>S[i][0]))];
 function unservedFor(rk){const ok=SRV.get(rk)||new Set();return stopNames([...((detours.get(rk)||{}).skip||[]),...(SKP.get(rk)||[])]).filter(n=>!ok.has(n))}
 function detourNote(rk){const d=detours.get(rk),ns=unservedFor(rk);if(!d&&!ns.length)return '';
   const lst=ns.length?`<span class="note"><b>Arrêts probablement non desservis :</b> ${ns.slice(0,8).map(esc).join(', ')}${ns.length>8?` et ${ns.length-8} autres`:''}</span>`:'';
-  return d?`<div class="al dvn"><span class="k">Déviation probable</span><b>${d.n} bus en service passent hors du tracé habituel depuis ${hm(d.since)}</b>${lst}<span class="note">Chemin réellement emprunté en pointillés orange, arrêts sautés marqués ✕. Détection automatique à partir des positions GPS.</span></div>`
+  return d?`<div class="al dvn"><span class="k">Déviation probable</span><b>${d.n} bus en service passent hors du tracé habituel depuis ${hm(d.since)}</b>${lst}<span class="note">Chemin réellement emprunté : pointillés de la couleur de la ligne bordés d'orange, arrêts sautés marqués ✕. Détection automatique à partir des positions GPS.</span></div>`
     :`<div class="al dvn"><span class="k">Arrêts non desservis</span><b>Signalés par l'exploitant</b>${lst}</div>`}
 /* ---------- réglages ---------- */
 const paneS=$('paneS');
