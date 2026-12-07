@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-+NEJgOd20q6PdacLmQPHTsFOPXQW799fLGqO0ItJdlI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-fQVfamyt7Tj2kXdrRGdJ9XoPCkg3DuMLEXagvFlGR8s='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script>if(window.top!==window.self){document.documentElement.style.display='none';try{window.top.location.replace(window.location.href)}catch(e){}}
 try{var c=JSON.parse(localStorage.getItem('rouen-cfg')||'{}');if(c.theme==='dark'||c.theme==='light')document.documentElement.dataset.theme=c.theme}catch(e){}</script>
@@ -309,7 +309,7 @@ input.sw:focus-visible{outline:2px solid #2f6bff;outline-offset:2px}
 .star.eye svg{width:20px;height:20px}.star.eye.off{color:var(--warn);border-color:var(--warn)}
 .plico{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--sub);color:var(--mut);flex:none}.plico svg{width:18px;height:18px}
 .plico.home{background:#2f6bff;color:#fff}
-.pibs{display:flex;flex-wrap:wrap;gap:8px}.pib{width:44px;height:44px;border-radius:12px;border:2px solid transparent;background:var(--sub);color:var(--pc);display:grid;place-items:center;cursor:pointer}.pib svg{width:20px;height:20px}.pib.on{background:var(--pc);color:#fff;border-color:var(--ink)}
+.pibs{display:flex;flex-wrap:wrap;gap:8px}.pib{width:44px;height:44px;border-radius:12px;border:2px solid transparent;background:var(--sub);color:var(--pc);display:grid;place-items:center;cursor:pointer}.pib svg{width:20px;height:20px}.pib.on{background:var(--pc);color:#fff;border-color:var(--ink)}.pib.lock{opacity:.3;cursor:not-allowed}
 .plico.on{color:#fff}.lbl{display:block;font-size:12px;font-weight:600;color:var(--mut);margin-bottom:6px}
 .hmk{width:30px;height:30px;border-radius:50%;background:#2f6bff;color:#fff;display:grid;place-items:center;border:2.5px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.35);cursor:pointer}.hmk svg{width:16px;height:16px}
 .star{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--ln);background:var(--solid);color:var(--mut);font-size:22px;line-height:1;display:grid;place-items:center;cursor:pointer}.star.on{color:#f5a400;border-color:#f5a400;background:rgba(245,164,0,.1)}
@@ -393,7 +393,7 @@ input.sw:focus-visible{outline:2px solid #2f6bff;outline-offset:2px}
       <details id="plform" class="plan"><summary>Ajouter un lieu (domicile, travail…)</summary><div style="display:grid;gap:14px">
         <div><label for="plname">Nom</label><div class="fld"><input id="plname" type="text" placeholder="Domicile" maxlength="40" autocomplete="off"></div></div>
         <div><label for="plloc">Emplacement</label><div class="fld"><input id="plloc" type="text" placeholder="Ma position, adresse ou arrêt" autocomplete="off"><button type="button" class="ib" data-pick="pl" aria-label="Choisir sur la carte"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg></button></div><div class="list sug" id="spl" hidden></div></div>
-        <div><span class="lbl" id="plicol">Icône sur la carte</span><div class="pibs" id="plico" role="group" aria-labelledby="plicol"></div></div>
+        <div><span class="lbl" id="plicol">Icône sur la carte</span><div class="pibs" id="plico" role="group" aria-labelledby="plicol"></div><p class="note" id="plicon" style="margin-top:6px"></p></div>
         <div><label for="plexit">Temps pour sortir (min)</label><div class="fld"><input id="plexit" type="number" min="0" max="30" step="1" value="2" inputmode="numeric"></div><p class="note" style="margin-top:6px">Le temps entre « je suis prêt·e à la porte » et « je suis dans la rue » : escaliers, ascenseur, local vélo… Il n'est ajouté que quand tu pars de ce lieu, ou quand ta position montre que tu y es.</p></div>
         <div class="acts"><button class="btn on" type="button" id="plsave">Enregistrer le lieu</button></div>
       </div></details>
@@ -1400,12 +1400,17 @@ let plPt=null,plEdit=null,plIcoSel=null;
 async function revAddr(lat,lon){try{const r=await fetch(`https://data.geopf.fr/geocodage/reverse?lat=${(+lat).toFixed(6)}&lon=${(+lon).toFixed(6)}&limit=1`);if(!r.ok)return '';const j=await r.json(),f=j.features&&j.features[0];
   return f&&f.properties&&typeof f.properties.label==='string'?f.properties.label.slice(0,120):''}catch(e){return ''}}
 function plSetPt(pt,needAddr){plPt=pt;$('plloc').value=pt.addr||pt.label;if(needAddr){const k=plPt;revAddr(pt.lat,pt.lon).then(a=>{if(a&&plPt===k){k.addr=a;$('plloc').value=a}})}}
-function plIcoBar(){const cur=plIcoSel||icoOf({name:$('plname').value});$('plico').innerHTML=Object.entries(PICO).map(([k,v])=>`<button type="button" class="pib${k===cur?' on':''}" data-pico="${k}" aria-pressed="${k===cur}" aria-label="${v[0]}" title="${v[0]}" style="--pc:${v[1]}">${v[2]}</button>`).join('')}
+/* garde-fou : une seule maison = le domicile ; l'icône maison est bloquée tant qu'un autre lieu l'a */
+const otherHome=()=>places.find(p=>isHome(p)&&p.id!==plEdit)||null;
+const plGuess=n=>{const k=icoOf({name:n});return k==='home'&&otherHome()?'pin':k};
+function plIcoBar(){const oh=otherHome();let cur=plIcoSel||plGuess($('plname').value);if(cur==='home'&&oh)cur='pin';
+  $('plico').innerHTML=Object.entries(PICO).map(([k,v])=>{const lock=k==='home'&&oh;return `<button type="button" class="pib${k===cur?' on':''}${lock?' lock':''}" data-pico="${k}" aria-pressed="${k===cur}"${lock?' aria-disabled="true"':''} aria-label="${v[0]}${lock?' (déjà utilisé)':''}" title="${lock?'Domicile déjà défini : '+esc(oh.name):v[0]}" style="--pc:${v[1]}">${v[2]}</button>`}).join('');
+  $('plicon').innerHTML=oh?`La maison est réservée à ton domicile (« ${esc(oh.name)} »). Pour un proche, choisis l'icône personne ; pour changer de domicile, modifie d'abord « ${esc(oh.name)} ».`:`L'icône maison désigne ton domicile : l'appli l'utilise pour « rentrer » et le temps pour sortir.`}
 function renderPlaces(){plist.innerHTML=places.length?`<div class="list">${places.map(p=>`<div class="row" style="grid-template-columns:auto minmax(0,1fr) auto">${plIco(p)}<span><span class="ttl">${esc(p.name)}</span><span class="sub2">${p.addr?esc(p.addr)+' · ':''}${p.exit} min pour sortir</span></span><span class="acts"><button class="btn sm" type="button" data-pe="${esc(p.id)}">Modifier</button><button class="btn sm" type="button" data-pd="${esc(p.id)}">Supprimer</button></span></div>`).join('')}</div>`:'<div class="empty">Aucun lieu. Ajoute ton domicile : l\'appli comptera ton temps pour sortir dès que tu y es.</div>'}
 wireField($('plloc'),$('spl'),it=>{if(it.me){if(me){plSetPt({lat:me[0],lon:me[1],label:'Ma position actuelle'},true)}else{locate(false);toast('Localisation en cours, réessaie dans un instant','')}}else{const r=resolvePt(it);plSetPt({lat:r.lat,lon:r.lon,label:r.label,addr:r.label},false)}},{});
 $('plname').addEventListener('input',()=>{if(!plIcoSel)plIcoBar()});
 $('plsave').addEventListener('click',()=>{const n=$('plname').value.trim().slice(0,40),ex=Math.max(0,Math.min(30,+$('plexit').value||0));if(!n||!plPt){toast('Indique un nom et un emplacement','warn');return}
-  const ico=plIcoSel||icoOf({name:n}),addr=plPt.addr||'';if(plEdit){const p=places.find(x=>x.id===plEdit);Object.assign(p,{name:n,exit:ex,lat:plPt.lat,lon:plPt.lon,ico,addr})}else places.push({id:'p'+Date.now(),name:n,exit:ex,lat:plPt.lat,lon:plPt.lon,ico,addr});
+  let ico=plIcoSel||plGuess(n);if(ico==='home'&&otherHome())ico='pin';const addr=plPt.addr||'';if(plEdit){const p=places.find(x=>x.id===plEdit);Object.assign(p,{name:n,exit:ex,lat:plPt.lat,lon:plPt.lon,ico,addr})}else places.push({id:'p'+Date.now(),name:n,exit:ex,lat:plPt.lat,lon:plPt.lon,ico,addr});
   savePlaces();plEdit=null;plPt=null;plIcoSel=null;$('plname').value='';$('plloc').value='';$('plexit').value='2';plIcoBar();$('plform').open=false;renderPlaces();renderTrips();compute();toast('Lieu enregistré','ok')});
 /* ---------- trajets programmés ---------- */
 let trips=[];
@@ -1454,7 +1459,7 @@ paneT.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)retu
   else if(b.dataset.tv){const t=trips.find(x=>x.id===b.dataset.tv),p=tripPlan(t,true);if(p&&p.j){rRes=[p.j];rSel=0;RA=t.a;RB=t.b;rWhen='arr';mode='route';refresh();$('ra').value=ptLabel(RA);$('rb').value=ptLabel(RB);paneR.querySelectorAll('[data-w]').forEach(x=>x.classList.toggle('on',x.dataset.w==='arr'));$('rtime').hidden=false;const d=new Date(p.occ);$('rdt').value=new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,16);compute()}}
   else if(b.dataset.ti)ics(trips.find(x=>x.id===b.dataset.ti));
   else if(b.dataset.pe){const p=places.find(x=>x.id===b.dataset.pe);plEdit=p.id;plIcoSel=icoOf(p);$('plname').value=p.name;plSetPt({lat:p.lat,lon:p.lon,label:'Emplacement enregistré',addr:p.addr},!p.addr);$('plexit').value=String(p.exit);plIcoBar();$('plform').open=true}
-  else if(b.dataset.pico){plIcoSel=b.dataset.pico;plIcoBar()}
+  else if(b.dataset.pico){if(b.dataset.pico==='home'&&otherHome()){toast('Tu as déjà un domicile : '+otherHome().name,'warn',2600);return}plIcoSel=b.dataset.pico;plIcoBar()}
   else if(b.dataset.pd){places=places.filter(x=>x.id!==b.dataset.pd);savePlaces();renderPlaces();renderTrips()}
   else if(b.id==='nbtn')askNotif(true);
   else if(b.dataset.pick){pickFor=b.dataset.pick;b.classList.add('on');toast('Touche la carte pour placer le point','')}});
