@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-bT7/k55gIwibEzB685Qivld4RbKx/XGK9WlwuF3OcHM='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-cyfb2VavRWJee9BWNdlKLh8QRVlgzSMJaNtLnlOsU2E='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script>if(window.top!==window.self){document.documentElement.style.display='none';try{window.top.location.replace(window.location.href)}catch(e){}}
 try{var c=JSON.parse(localStorage.getItem('rouen-cfg')||'{}');if(c.theme==='dark'||c.theme==='light')document.documentElement.dataset.theme=c.theme}catch(e){}</script>
@@ -1252,7 +1252,7 @@ function resolvePt(pt){if(!pt)return null;if(pt.me){if(!me)return null;const pl=
   if(pt.place){const pl=places.find(x=>x.id===pt.place);if(!pl)return null;return {lat:pl.lat,lon:pl.lon,label:pl.name,exit:pl.exit}}
   return {lat:pt.lat,lon:pt.lon,label:pt.label,exit:0}}
 /* ---------- marche réelle : réseau piéton OpenStreetMap (OSRM foot) ---------- */
-const FOOT='https://routing.openstreetmap.de/routed-foot/',BIKE='https://routing.openstreetmap.de/routed-bike/';
+const FOOT='https://routing.openstreetmap.de/routed-foot/',BIKE='https://routing.openstreetmap.de/routed-bike/',CAR='https://routing.openstreetmap.de/routed-car/';
 const wMs=dm=>dm/(spd/3.6)*1000;               /* dm = mètres réellement marchés */
 const accCache=new Map(),accPend=new Set(),routeCache=new Map(),routePend=new Set();let footDown=0;
 const kq=(lat,lon)=>`${(Math.round(lat/0.0005)*0.0005).toFixed(4)},${(Math.round(lon/0.0005)*0.0005).toFixed(4)}`;
@@ -1275,10 +1275,11 @@ function accessFor(lat,lon,dir){
 /* trottinette/vélo : on compare les variantes « vélo » et « piéton » et on garde la plus courte en km */
 function footRoute(a,b,prof){const bk=prof==='bike',key=(bk?'b:':'')+kq(a[0],a[1])+'>'+kq(b[0],b[1]),c=routeCache.get(key);if(c)return c;
   if(!routePend.has(key)&&Date.now()>footDown){routePend.add(key);
-    const q=(base,alt)=>fetch(`${base}route/v1/driving/${a[1].toFixed(4)},${a[0].toFixed(4)};${b[1].toFixed(4)},${b[0].toFixed(4)}?overview=full&geometries=geojson${alt?'&alternatives=3':''}`).then(r=>r.json()).then(j=>j&&j.code==='Ok'&&Array.isArray(j.routes)?j.routes:[]).catch(()=>[]);
-    Promise.all(bk?[q(BIKE,true),q(FOOT,true)]:[q(FOOT,false)]).then(ls=>{
+    const q=(base,alt,ex)=>fetch(`${base}route/v1/driving/${a[1].toFixed(4)},${a[0].toFixed(4)};${b[1].toFixed(4)},${b[0].toFixed(4)}?overview=full&geometries=geojson${alt?'&alternatives=3':''}${ex?'&exclude='+ex:''}`).then(r=>r.json()).then(j=>j&&j.code==='Ok'&&Array.isArray(j.routes)?j.routes:[]).catch(()=>[]);
+    /* véhicule : logique « GPS » = itinéraire routier sans autoroute ni voie rapide (grands axes, comme Google) ; à défaut profil vélo, puis piéton */
+    Promise.all(bk?[q(CAR,false,'motorway'),q(BIKE,false),q(FOOT,false)]:[q(FOOT,false)]).then(ls=>{
       const best=a=>a.filter(x=>x&&x.distance>0).sort((x,y)=>x.distance-y.distance)[0],cv2=r=>r&&{m:r.distance,pts:(r.geometry&&Array.isArray(r.geometry.coordinates)?r.geometry.coordinates:[]).map(c=>[+c[1],+c[0]]),exact:true};
-      const r=best(ls.flat());if(!r)throw 0;const o=cv2(r);if(bk)o.alt={bike:cv2(best(ls[0])),foot:cv2(best(ls[1]))};
+      const r=bk?best(ls[0])||best(ls[1])||best(ls[2]):best(ls[0]);if(!r)throw 0;const o=cv2(r);
       routeCache.set(key,o);routePend.delete(key);
       if(routeCache.size>300)routeCache.delete(routeCache.keys().next().value);onFoot();drawJourney()})
      .catch(()=>{routePend.delete(key);footDown=Date.now()+3*60000})}
@@ -1303,12 +1304,8 @@ function planTrip(A,B,t,o={}){
   const dstL=o.alight?grp(o.alight).map(s=>[s,!egV&&da.map.has(s)?da.map.get(s):d13(B,s)]):egV?candidates(B.lat,B.lon,5000,250).map(([i,m])=>[i,m*1.3]):fa(da.list);
   const src=srcL.map(([s,dm])=>[s,t+accT(dm),dm]),dstM=new Map(dstL),dst=new Map(dstL.map(([s,dm])=>[s,egT(dm)]));
   const straight=dist(A.lat,A.lon,B.lat,B.lon),res=[];
-  if(veh&&straight<15000&&!o.board&&!o.alight){const fr=footRoute([A.lat,A.lon],[B.lat,B.lon],'bike'),pk=veh==='velo'?60000:0;
-    const add=(m,via,f)=>{const ms=vMs(m,veh)*f+pk;res.push({walkOnly:true,legs:[{type:'walkDirect',m,ms,veh,via,exact:!!fr.exact}],arr:t+ms,rides:0,dep:t})};
-    const bkR=fr.alt&&fr.alt.bike,ftR=fr.alt&&fr.alt.foot;
-    if(bkR)add(bkR.m,'bike',1);else add(fr.m,null,1);
-    /* raccourcis à pied : trottinette à la main par endroits → on compte 15 % de temps en plus */
-    if(bkR&&ftR&&ftR.m<bkR.m*.93)add(ftR.m,'foot',1.15)}
+  if(veh&&straight<15000&&!o.board&&!o.alight){const fr=footRoute([A.lat,A.lon],[B.lat,B.lon],'bike'),ms=vMs(fr.m,veh)+(veh==='velo'?60000:0);
+    res.push({walkOnly:true,legs:[{type:'walkDirect',m:fr.m,ms,veh,exact:!!fr.exact}],arr:t+ms,rides:0,dep:t})}
   else if(!veh&&!o.board&&straight<2200){const fr=footRoute([A.lat,A.lon],[B.lat,B.lon]);res.push({walkOnly:true,legs:[{type:'walkDirect',m:fr.m,exact:fr.exact}],arr:t+wMs(fr.m),rides:0,dep:t})}
   if(!src.length||!dst.size)return res;
   let tt=t;const seen=new Set();
@@ -1392,12 +1389,12 @@ function compute(){clearTimeout(cT);cT=setTimeout(()=>{
     rRes.forEach(j=>{j.exit=A.exit;j.ready=j.leave-ex;j.A=A;j.B=B});rememberDest(A,RA,RB);bikePlan(A,B)}
   rStamp=Date.now();drawJourney();renderRoute()},120)}
 function legHtml(j){return j.legs.map(l=>{if(l.type==='ride'){const P=PAT[l.pi],r=R[P.rk];return `<span class="bdg s" style="${cv(r)}">${esc(r?r.n:'?')}</span>`}
-  if(l.type==='walkDirect')return `<span class="wk">${l.veh?VEH[l.veh].n:'À pied'} ${fmtDur(l.ms!=null?l.ms:wMs(l.m))}${l.via==='bike'?' · pistes':l.via==='foot'?' · raccourcis':''}</span>`;if((l.type==='walkStart'||l.type==='walkEnd')&&l.veh)return `<span class="wk">${VEH[l.veh].n} ${fmtDur(l.ms)}</span>`;return ''}).filter(Boolean).join('<span class="sep">›</span>')}
+  if(l.type==='walkDirect')return `<span class="wk">${l.veh?VEH[l.veh].n:'À pied'} ${fmtM(l.m)} · ${fmtDur(l.ms!=null?l.ms:wMs(l.m))}</span>`;if((l.type==='walkStart'||l.type==='walkEnd')&&l.veh)return `<span class="wk">${VEH[l.veh].n} ${fmtM(l.m)} · ${fmtDur(l.ms)}</span>`;return ''}).filter(Boolean).join('<span class="sep">›</span>')}
 function stepsHtml(j){const out=[],A=j.A;
   if(j.exit)out.push(['Sortir de chez toi',`${j.exit} min pour sortir`,j.ready]);
   const est=x=>x?'':' · estimation';
   const vt=v=>v==='velo'?'Vélo':'Trottinette';
-  if(j.walkOnly){const l=j.legs[0];out.push([l.veh?vt(l.veh)+' jusqu\'à destination':'Marcher jusqu\'à destination',`${fmtM(l.m)} · ${fmtDur(l.ms!=null?l.ms:wMs(l.m))}${l.veh?` à ${vKmh[l.veh]} km/h de moyenne`:''}${est(l.exact)}${l.via==='foot'?'<br>Au plus court : passages piétons et escaliers possibles, véhicule à la main par endroits (15 % de temps compté en plus)':l.via==='bike'?'<br>Par les rues et pistes cyclables':''}`,j.leave]);out.push([`Arrivée${j.B?' à '+esc(j.B.label):''}`,'',j.arr]);return out}
+  if(j.walkOnly){const l=j.legs[0];out.push([l.veh?vt(l.veh)+' jusqu\'à destination':'Marcher jusqu\'à destination',`${fmtM(l.m)} · ${fmtDur(l.ms!=null?l.ms:wMs(l.m))}${l.veh?` à ${vKmh[l.veh]} km/h de moyenne`:''}${est(l.exact)}${l.veh?'<br>Par la route, sans autoroute ni voie rapide':''}`,j.leave]);out.push([`Arrivée${j.B?' à '+esc(j.B.label):''}`,'',j.arr]);return out}
   j.legs.forEach((l,i)=>{
     if(l.type==='walkStart'){out.push([`${l.veh?vt(l.veh):'Marcher'} jusqu'à ${esc(S[l.to][0])}`,`${fmtM(l.m)} · ${fmtDur(l.ms!=null?l.ms:wMs(l.m))}${l.veh?` à ${vKmh[l.veh]} km/h${l.veh==='velo'?', dont 2 min pour attacher le vélo':', pliage compris'}`:''}${est(j.exactA)}`,j.leave])}
     else if(l.type==='walk'){out.push([`Correspondance à pied jusqu'à ${esc(S[l.to][0])}`,`${fmtM(l.m*1.3)} · ${fmtDur(walkMs(l.m))}`,null])}
@@ -1435,14 +1432,14 @@ let jTk=new Set();
 function drawJourney(){jLayer.clearLayers();const j0=mode==='nav'&&NAV?NAV.j:mode==='route'&&rRes[rSel];jTk=new Set(j0?j0.legs.filter(l=>l.type==='ride').map(l=>l.tr.tk):[]);paintAll();netStyle();if(!j0)return;const j=j0;
   const pin=(ll,t)=>L.marker(ll,{icon:L.divIcon({className:'vi',html:`<div class="pin">${t}</div>`,iconSize:[28,28],iconAnchor:[14,14]}),zIndexOffset:5000,interactive:false}).addTo(jLayer);
   const A=j.A,B=j.B,b=L.latLngBounds([[A.lat,A.lon],[B.lat,B.lon]]);
-  const walkLine=(p,q,vh,via)=>{let r=footRoute(p,q,vh?'bike':'foot');if(via&&r.alt&&r.alt[via])r=r.alt[via];const pts=r.pts&&r.pts.length>1?[p].concat(r.pts,[q]):[p,q];
+  const walkLine=(p,q,vh)=>{const r=footRoute(p,q,vh?'bike':'foot'),pts=r.pts&&r.pts.length>1?[p].concat(r.pts,[q]):[p,q];
     L.polyline(pts,{color:'#fff',weight:7,opacity:.9,lineCap:'round',lineJoin:'round',interactive:false}).addTo(jLayer);
     L.polyline(pts,{color:vh?'#00a35a':'#2f6bff',weight:vh?5:4,dashArray:vh?'10 6':r.exact?'1 7':'4 8',lineCap:'round',lineJoin:'round',interactive:false}).addTo(jLayer);pts.forEach(x=>b.extend(x))};
   let last=[A.lat,A.lon],first=true;
   j.legs.forEach(l=>{if(l.type==='ride'){const P=PAT[l.pi],r=R[P.rk],pts=fillet(slice(P,l.bj,l.j)),s0=[S[P.st[l.bj]][1],S[P.st[l.bj]][2]],s1=[S[P.st[l.j]][1],S[P.st[l.j]][2]];
       walkLine(last,s0,first?j.legs[0].veh:null);first=false;L.polyline(pts,{color:'#fff',weight:10,lineCap:'round',lineJoin:'round',interactive:false}).addTo(jLayer);L.polyline(pts,{color:hex(r.c),weight:6,lineCap:'round',lineJoin:'round',interactive:false}).addTo(jLayer);
       pts.forEach(p=>b.extend(p));[s0,s1].forEach(p=>L.circleMarker(p,{radius:6,color:hex(r.c),weight:3,fillColor:'#fff',fillOpacity:1,interactive:false}).addTo(jLayer));last=s1}});
-  {const le=j.legs[j.legs.length-1];walkLine(last,[B.lat,B.lon],le.veh||null,le.via||null)}pin([A.lat,A.lon],'A');pin([B.lat,B.lon],'B');const fk=`${A.lat.toFixed(4)},${A.lon.toFixed(4)}|${B.lat.toFixed(4)},${B.lon.toFixed(4)}|${rSel}|${rWhen}`;if(drawJourney.k!==fk){drawJourney.k=fk;fitTo(b)}}
+  {const le=j.legs[j.legs.length-1];walkLine(last,[B.lat,B.lon],le.veh||null)}pin([A.lat,A.lon],'A');pin([B.lat,B.lon],'B');const fk=`${A.lat.toFixed(4)},${A.lon.toFixed(4)}|${B.lat.toFixed(4)},${B.lon.toFixed(4)}|${rSel}|${rWhen}`;if(drawJourney.k!==fk){drawJourney.k=fk;fitTo(b)}}
 /* --- modes --- */
 /* ---------- navigation pas à pas ---------- */
 let NAV=null,navWL=null,navT=0;
