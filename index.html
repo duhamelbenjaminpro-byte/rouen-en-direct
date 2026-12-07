@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-cyfb2VavRWJee9BWNdlKLh8QRVlgzSMJaNtLnlOsU2E='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-UvX83egU/pFZNhHjIPtBdZRnijsOr4pRnlBdEdrrUwQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com https://api.open-meteo.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script>if(window.top!==window.self){document.documentElement.style.display='none';try{window.top.location.replace(window.location.href)}catch(e){}}
 try{var c=JSON.parse(localStorage.getItem('rouen-cfg')||'{}');if(c.theme==='dark'||c.theme==='light')document.documentElement.dataset.theme=c.theme}catch(e){}</script>
@@ -73,6 +73,10 @@ body.navOn .bar{display:none}.nvh{display:flex;align-items:center;justify-conten
 .ctl{position:fixed;z-index:1000;right:16px;bottom:calc(24px + var(--sheet));display:flex;flex-direction:column;gap:10px;transition:bottom .3s,opacity .2s}body.tall .ctl{opacity:0;pointer-events:none}
 .ctl button{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--ln)}
 .ctl svg{width:20px;height:20px}
+#layP{position:fixed;z-index:1001;right:76px;bottom:calc(24px + var(--sheet));width:min(320px,calc(100vw - 96px));max-height:calc(100vh - var(--sheet) - 140px);overflow:auto;border-radius:20px;padding:14px;display:grid;gap:4px;border:1px solid var(--ln)}
+.tags{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:3px}.tag{font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--sub);color:var(--mut)}.tag.ok{background:#0b7d4a;color:#fff}.tag.warn{background:#9a5b00;color:#fff}
+#layP[hidden]{display:none}#layP .lyh{font-size:15px;margin:0 0 4px}.ctl #layP button{width:auto;height:auto;min-height:40px;border-radius:12px;padding:0 14px;display:inline-flex;align-items:center;justify-self:start}#layP .srow{padding:8px 2px;min-height:44px}#layP .btn{margin-top:6px}
+.lyNet .leaflet-all-pane,.lyNet .leaflet-stopsP-pane,.lyVeh .vi.vh,.lyVeh .leaflet-veh-pane,.lyVeh .leaflet-vtr-pane,.lyDv .leaflet-dv-pane,.lyDv .leaflet-dvl-pane,.lyPl .leaflet-homeP-pane{display:none}
 .ctl .grp2{display:flex;flex-direction:column;border-radius:24px;overflow:hidden}
 .ctl .grp2 button{border-radius:0;box-shadow:none;border:0;background:none}
 .ctl .grp2 button+button{border-top:1px solid var(--ln)}
@@ -81,7 +85,17 @@ body.navOn .bar{display:none}.nvh{display:flex;align-items:center;justify-conten
 .leaflet-bottom{bottom:var(--sheet);transition:bottom .3s}
 </style>
 <div class="ctl">
-  <button type="button" class="glass" id="bikeb" aria-pressed="false" aria-label="Vélos Lovélo en libre-service"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="17" r="3.5"/><circle cx="18.5" cy="17" r="3.5"/><path d="M5.5 17 9 9h6l3.5 8M9 9 7.5 6H5.5M15 9l-3 8h-6.5"/></svg></button>
+  <button type="button" class="glass" id="layb" aria-expanded="false" aria-controls="layP" aria-label="Calques de la carte"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 8l10 5 10-5z"/><path d="M2 13l10 5 10-5"/><path d="M2 18l10 5 10-5" opacity=".5"/></svg></button>
+  <div id="layP" class="glass" hidden role="dialog" aria-label="Calques">
+    <b class="lyh">Sur la carte</b>
+    <label class="srow"><div class="st"><b>Lignes et arrêts</b><small>Décoche pour une carte normale</small></div><input type="checkbox" class="sw" data-ly="net"></label>
+    <label class="srow"><div class="st"><b>Bus et trams en direct</b></div><input type="checkbox" class="sw" data-ly="veh"></label>
+    <label class="srow"><div class="st"><b>Perturbations</b><small>Déviations, arrêts non desservis</small></div><input type="checkbox" class="sw" data-ly="dv"></label>
+    <label class="srow"><div class="st"><b>Mes lieux</b></div><input type="checkbox" class="sw" data-ly="pl"></label>
+    <label class="srow"><div class="st"><b>Vélos Lovélo</b><small>Vélos disponibles par station</small></div><input type="checkbox" class="sw" id="bikeb"></label>
+    <button type="button" class="btn sm" id="layLines">Choisir les lignes affichées…</button>
+    <p class="note" style="margin:6px 0 0">En itinéraire et en navigation, la carte garde ce dont tu as besoin.</p>
+  </div>
   <button type="button" class="glass" id="gear" aria-label="Réglages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   <div class="grp2 glass zbtn"><button type="button" id="zin" aria-label="Zoomer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button><button type="button" id="zout" aria-label="Dézoomer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14"/></svg></button></div>
   <button type="button" class="glass" id="loc" aria-label="Me localiser"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></svg></button>
@@ -462,7 +476,7 @@ input.sw:focus-visible{outline:2px solid #2f6bff;outline-offset:2px}
 <script src="vendor/leaflet.polylineoffset.js"></script>
 <script>
 {
-let cfg={theme:'auto',hideHS:true,lead:10};try{{const raw=JSON.parse(localStorage.getItem('rouen-cfg')||'{}')||{},T={theme:v=>['auto','light','dark'].includes(v),hideHS:v=>typeof v==='boolean',lead:v=>Number.isFinite(v)&&v>=0&&v<=120,hide:v=>Array.isArray(v)&&v.every(x=>typeof x==='string'),onlyFav:v=>typeof v==='boolean',acc:v=>typeof v==='boolean',bikes:v=>typeof v==='boolean'};for(const k of Object.keys(T))if(Object.prototype.hasOwnProperty.call(raw,k)&&T[k](raw[k]))cfg[k]=raw[k]}}catch(e){}
+let cfg={theme:'auto',hideHS:true,lead:10};try{{const raw=JSON.parse(localStorage.getItem('rouen-cfg')||'{}')||{},T={theme:v=>['auto','light','dark'].includes(v),hideHS:v=>typeof v==='boolean',lead:v=>Number.isFinite(v)&&v>=0&&v<=120,hide:v=>Array.isArray(v)&&v.every(x=>typeof x==='string'),onlyFav:v=>typeof v==='boolean',acc:v=>typeof v==='boolean',bikes:v=>typeof v==='boolean',ly:v=>!!v&&typeof v==='object'&&!Array.isArray(v)};for(const k of Object.keys(T))if(Object.prototype.hasOwnProperty.call(raw,k)&&T[k](raw[k]))cfg[k]=raw[k]}}catch(e){}
 const saveCfg=()=>{try{localStorage.setItem('rouen-cfg',JSON.stringify(cfg))}catch(e){}};
 if(!Array.isArray(cfg.hide))cfg.hide=[];
 /* lignes affichées sur la carte : la ligne ouverte reste toujours visible */
@@ -664,13 +678,13 @@ function paint(o){
     pe=hs||st==='dim'; /* bus estompés ou masqués : le toucher passe à la carte */
   const z=map.getZoom(),full=st==='sel'||st==='line'||onBoard===v.id,tier=full?'f':z<13.5?'p':z<15.5?'i':'f';
   if(tier==='p'){const r=R[v.rk],lb=shortName(r),pw=Math.max(22,10+lb.length*7),ik='p|'+[st,v.stale,v.rk,lb].join('|');
-    if(ik!==o.ik){o.m.setIcon(L.divIcon({className:'vi',iconSize:[pw,18],iconAnchor:[pw/2,9],html:`<div class="vp ${st}${v.stale?' stale':''}" style="${cv(r)}">${esc(lb)}</div>`}));o.ik=ik}
+    if(ik!==o.ik){o.m.setIcon(L.divIcon({className:'vi vh',iconSize:[pw,18],iconAnchor:[pw/2,9],html:`<div class="vp ${st}${v.stale?' stale':''}" style="${cv(r)}">${esc(lb)}</div>`}));o.ik=ik}
     {const el=o.m.getElement();if(el){const v2=pe?'none':'';if(el.style.pointerEvents!==v2)el.style.pointerEvents=v2}}
     o.m.setZIndexOffset(st==='dim'?0:1000);return}
   const b=baseW(),w0=st==='sel'?Math.max(58,b+16):st==='line'?Math.max(40,b+8):st==='dim'?Math.max(18,Math.round(b*.65)):b;
   const r=R[v.rk],K=KIND[kindOf(r)],h=Math.round(w0*.625),w=Math.round(h*K.r),br=brOf(v),ob=onBoard===v.id,ik=[tier,st,w,!!o.left,v.stale,v.rk,br,ob,o.hd!=null].join('|');
   if(ik!==o.ik){const [tx,tw,ty,th]=K.t,lbl=st!=='dim';
-    o.m.setIcon(L.divIcon({className:'vi',iconSize:[w,h],iconAnchor:[w/2,h/2],html:`<div class="bus ${st}${ob?' ob':''}${o.left?' l':''}${v.stale?' stale':''}" style="${cv(r)};--w:${w}px;--h:${h}px;--tx:${tx}%;--txl:${100-tx-tw}%;--tw:${tw}%;--ty:${ty}%;--th:${th}%">${K.svg}${lbl?`<b>${esc(br?BR[br].s:shortName(r))}</b>`:''}${lbl&&tier==='f'&&o.hd!=null?`<i class="dir" style="--hd:${Math.round(o.hd)}deg"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3 20 20 12 16 4 20z"/></svg></i>`:''}${ob?`<span class="tag tme">Toi · n° ${esc(v.num)}</span>`:st==='sel'?`<span class="tag">n° ${esc(v.num)}</span>`:''}</div>`}));o.ik=ik}
+    o.m.setIcon(L.divIcon({className:'vi vh',iconSize:[w,h],iconAnchor:[w/2,h/2],html:`<div class="bus ${st}${ob?' ob':''}${o.left?' l':''}${v.stale?' stale':''}" style="${cv(r)};--w:${w}px;--h:${h}px;--tx:${tx}%;--txl:${100-tx-tw}%;--tw:${tw}%;--ty:${ty}%;--th:${th}%">${K.svg}${lbl?`<b>${esc(br?BR[br].s:shortName(r))}</b>`:''}${lbl&&tier==='f'&&o.hd!=null?`<i class="dir" style="--hd:${Math.round(o.hd)}deg"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3 20 20 12 16 4 20z"/></svg></i>`:''}${ob?`<span class="tag tme">Toi · n° ${esc(v.num)}</span>`:st==='sel'?`<span class="tag">n° ${esc(v.num)}</span>`:''}</div>`}));o.ik=ik}
   {const el=o.m.getElement();if(el){const v2=pe?'none':'';if(el.style.pointerEvents!==v2)el.style.pointerEvents=v2}}
   o.m.setZIndexOffset(ob?3500:st==='sel'?3000:st==='line'?2000:st==='dim'?0:1000);
 }
@@ -1093,7 +1107,7 @@ function nearHtml(){if(!me||mode||selLine||selStop!=null||onBoard)return '';cons
     <button type="button" class="row fav near" data-s="${b.i}"><span><span class="ttl ell">${esc(S[b.i][0])} <small>· ${walk} min à pied</small></span><span class="fdl">${b.dp.map(({tu,x})=>`<span class="fd" style="${cv(R[tu.rk])}"><b>${esc(R[tu.rk].n)}</b><span class="ell">${esc(tu.head||'')}</span><em>${esc(mins(x.d))}<i>min</i></em></span>`).join('')}</span></span></button></div>`}
 let lastTop='',lastList=null;
 function render(){document.body.classList.toggle('fsS',mode==='settings');setTimeout(()=>{try{syncHist();if(mq.matches&&snapI===0){const h=sheetH(),c=parseFloat(sheet.style.getPropertyValue('--sh-h'))||0;if(Math.abs(h-c)>2)applySheet()}}catch(e){}},0);
-  try{updFree()}catch(e){}
+  try{updFree()}catch(e){}try{applyLayers()}catch(e){}
   paneR.hidden=mode!=='route';$('paneN').hidden=mode!=='nav';paneT.hidden=mode!=='trips';paneK.hidden=mode!=='tickets';paneS.hidden=mode!=='settings';
   if(mode){top.innerHTML='';lastTop='';list.innerHTML='';lastList='';plan.hidden=true;if(mode==='nav')renderNav();else if(mode==='route')renderRoute();else if(mode==='trips')renderTrips();else if(mode==='settings')renderSettings();else renderTickets();return}
   const c=counts(),term=fold(q.value);let t='',h='';
@@ -1205,6 +1219,7 @@ function firstTrip(p,tl,j,ready){
   return best}
 /* RAPTOR : src=[[stop, heure ms, mètres à pied]], dst=Map(stop→ms à pied jusqu'à destination) */
 function raptor(src,dst,t0,K=4,fl=null){
+  const UN=new Map(),uns=rk=>{let u=UN.get(rk);if(u===undefined){u=detours.has(rk)||SKP.has(rk)?new Set(unservedFor(rk)):null;UN.set(rk,u)}return u};
   const N=S.length,INF=Infinity,best=new Float64Array(N).fill(INF),lab=[],par=[];let marked=new Set(),bestT=INF;
   const L0=new Float64Array(N).fill(INF),P0=new Array(N);
   for(const [s,t,m] of src)if(t<L0[s]){L0[s]=t;best[s]=t;P0[s]={src:1,m};marked.add(s)}
@@ -1215,10 +1230,11 @@ function raptor(src,dst,t0,K=4,fl=null){
     const Lp=lab[k-1],Lk=Float64Array.from(Lp),Pk=new Array(N),Q=new Map(),nm=new Set();
     marked.forEach(s=>SPJ[s].forEach(([pi,j])=>{const c=Q.get(pi);if(c===undefined||j<c)Q.set(pi,j)}));
     Q.forEach((j0,pi)=>{const p=PAT[pi];if(fl&&k===1&&!fl.has(p.rk))return;const tl=tripsOn(pi,t0);if(!tl.length)return;let ti=-1,bj=-1;
-      for(let j=j0;j<p.st.length;j++){const s=p.st[j];
-        if(ti>=0){const a=tAt(p,tl[ti],j,false);if(a<best[s]&&a<bestT){Lk[s]=a;best[s]=a;Pk[s]={pi,tr:tl[ti],bj,j};nm.add(s)}}
+      const un=uns(p.rk);
+      for(let j=j0;j<p.st.length;j++){const s=p.st[j],skip=!!un&&un.has(S[s][0]);
+        if(ti>=0&&!skip){const a=tAt(p,tl[ti],j,false);if(a<best[s]&&a<bestT){Lk[s]=a;best[s]=a;Pk[s]={pi,tr:tl[ti],bj,j};nm.add(s)}}
         const ready=Lp[s]+(k>1?60000:0);
-        if(ready<INF&&(ti<0||ready<=tAt(p,tl[ti],j,true))){const n=firstTrip(p,tl,j,ready);if(n>=0&&(ti<0||tAt(p,tl[n],j,true)<tAt(p,tl[ti],j,true))){ti=n;bj=j}}}});
+        if(!skip&&ready<INF&&(ti<0||ready<=tAt(p,tl[ti],j,true))){const n=firstTrip(p,tl,j,ready);if(n>=0&&(ti<0||tAt(p,tl[n],j,true)<tAt(p,tl[ti],j,true))){ti=n;bj=j}}}});
     const nw=new Set();
     nm.forEach(s=>TRF[s].forEach(([s2,m])=>{const t=Lk[s]+walkMs(m);if(t<best[s2]&&t<bestT){Lk[s2]=t;best[s2]=t;Pk[s2]={walk:s,m};nw.add(s2)}}));
     marked=new Set([...nm,...nw]);lab.push(Lk);par.push(Pk);
@@ -1288,7 +1304,7 @@ function footRoute(a,b,prof){const bk=prof==='bike',key=(bk?'b:':'')+kq(a[0],a[1
 const VEH={trott:{n:'Trottinette',park:30000,def:18},velo:{n:'Vélo',park:120000,def:16}};
 const vKmh={trott:+(store.vk&&store.vk.trott)||VEH.trott.def,velo:+(store.vk&&store.vk.velo)||VEH.velo.def};
 let rVs=['start','end','both'].includes(store.rvs)?store.rvs:'start',rVeh=VEH[store.rveh]?store.rveh:'foot',rBoard=null,rAlight=null,rLine='';
-const vMs=(m,v)=>m/(Math.max(5,Math.min(45,vKmh[v]))/3.6)*1000;
+const vMs=(m,v)=>m/(Math.max(5,Math.min(45,vKmh[v]))/3.6)*1000/(typeof wxSlow==='function'?wxSlow(Date.now()):1);
 /* calcule jusqu'à 4 itinéraires au départ de t (porte franchie à t) ; o = {veh, board, alight, line} */
 function planTrip(A,B,t,o={}){
   if(!TT||!A||!B)return [];
@@ -1317,7 +1333,8 @@ function planTrip(A,B,t,o={}){
   res.forEach(j=>{j.exactA=sa.exact&&!vA&&!o.board;j.exactB=da.exact&&!egV&&!o.alight;j.veh=veh;
     const w0=j.legs[0],r=j.legs.find(l=>l.type==='ride');if(r){const l=r.dep-(w0.ms!=null?w0.ms:wMs(w0.m||0))-90000;j.tight=l<j.dep;j.leave=Math.max(j.dep,l)}else j.leave=j.dep});
   const pr=res.filter(j=>!res.some(x=>x!==j&&!(x.walkOnly&&x.legs[0].veh)&&x.arr<=j.arr&&x.rides<=j.rides&&x.leave>=j.leave&&(x.arr<j.arr||x.rides<j.rides||x.leave>j.leave)));
-  pr.sort((a,b)=>a.arr-b.arr||b.leave-a.leave);return pr.slice(0,4)}
+  const rain=(()=>{try{const w=wxAt(t);return !!w&&w.p>=0.3}catch(e){return false}})(),wk=j=>j.legs.reduce((a,l)=>a+((l.type==='walk'||(l.type==='walkStart'||l.type==='walkEnd'||l.type==='walkDirect')&&!l.veh)?(l.m||0):0),0);
+  pr.sort((a,b)=>rain&&Math.abs(a.arr-b.arr)<=180000?wk(a)-wk(b)||a.arr-b.arr:a.arr-b.arr||b.leave-a.leave);return pr.slice(0,4)}
 /* arriver avant : dernier départ possible */
 function planBy(A,B,deadline,o={}){
   let t=deadline-120*60000,best=null;
@@ -1381,7 +1398,7 @@ map.on('click',e=>{if(!pickFor)return;const pt={lat:e.latlng.lat,lon:e.latlng.ln
 /* --- calcul --- */
 let cT=null;
 const rOpt=()=>({veh:rVeh,vs:rVs,board:rBoard,alight:rAlight,line:rLine});
-function compute(){clearTimeout(cT);cT=setTimeout(()=>{
+function compute(){clearTimeout(cT);try{wxLoad()}catch(e){}cT=setTimeout(()=>{
   const A=resolvePt(RA),B=resolvePt(RB);rRes=[];rSel=0;
   if(A&&B){const ex=A.exit*60000;
     if(rWhen==='arr'){const dl=new Date($('rdt').value).getTime();if(dl)rRes=planBy(A,B,dl-arrMargin*60000,rOpt()).map(j=>Object.assign(j,{deadline:dl}))}
@@ -1397,12 +1414,34 @@ function stepsHtml(j){const out=[],A=j.A;
   if(j.walkOnly){const l=j.legs[0];out.push([l.veh?vt(l.veh)+' jusqu\'à destination':'Marcher jusqu\'à destination',`${fmtM(l.m)} · ${fmtDur(l.ms!=null?l.ms:wMs(l.m))}${l.veh?` à ${vKmh[l.veh]} km/h de moyenne`:''}${est(l.exact)}${l.veh?'<br>Par la route, sans autoroute ni voie rapide':''}`,j.leave]);out.push([`Arrivée${j.B?' à '+esc(j.B.label):''}`,'',j.arr]);return out}
   j.legs.forEach((l,i)=>{
     if(l.type==='walkStart'){out.push([`${l.veh?vt(l.veh):'Marcher'} jusqu'à ${esc(S[l.to][0])}`,`${fmtM(l.m)} · ${fmtDur(l.ms!=null?l.ms:wMs(l.m))}${l.veh?` à ${vKmh[l.veh]} km/h${l.veh==='velo'?', dont 2 min pour attacher le vélo':', pliage compris'}`:''}${est(j.exactA)}`,j.leave])}
-    else if(l.type==='walk'){out.push([`Correspondance à pied jusqu'à ${esc(S[l.to][0])}`,`${fmtM(l.m*1.3)} · ${fmtDur(walkMs(l.m))}`,null])}
+    else if(l.type==='walk'){const nx=j.legs[i+1];out.push([nx&&nx.type==='walkEnd'?`Marcher jusqu'à ${esc(j.B&&j.B.label||S[l.to][0])}`:`Correspondance à pied jusqu'à ${esc(S[l.to][0])}`,`${fmtM(l.m*1.3)} · ${fmtDur(walkMs(l.m))}`,null])}
     else if(l.type==='ride'){const P=PAT[l.pi],r=R[P.rk],vid=tripVeh.get(l.tr.tk),live=vid&&V.get(vid),tu=l.tr.today&&TU.get(l.tr.tk);
       const br=P.rk==='90'?brOfShape(P.sh):'',hd=P.h>=0?D.hd[P.h]:r.l;
       out.push([`<span class="bdg s" style="${cv(r)}">${esc(r.n)}</span> vers ${esc(hd)}${br?' · '+BR[br].s:''}`,`Monter à ${esc(S[P.st[l.bj]][0])} · ${l.j-l.bj} arrêt${l.j-l.bj>1?'s':''} · descendre à ${esc(S[P.st[l.j]][0])} à ${hm(l.arr)}${live?` · n° ${esc(live.v.num)} suivi en direct`:tu?' · horaire temps réel':' · horaire prévu'}${tu&&tu.dl0!=null?' · '+delayTxt(tu.dl0):''}`,l.dep,true])}
     else if(l.type==='walkEnd'){if(l.m>15)out.push([`${l.veh?vt(l.veh):'Marcher'} jusqu'à destination`,`${fmtM(l.m||0)} · ${fmtDur(l.ms)}${est(j.exactB)}`,null])}});
   out.push([`Arrivée${j.B?' à '+esc(j.B.label):''}`,'',j.arr]);return out}
+/* intelligence : marge réelle de chaque correspondance (avec retards en direct), plan B si elle saute, étiquettes */
+function jInfo(j){if(j._inf&&Date.now()-j._inf.at<20000)return j._inf;const L=j.legs,rd=L.filter(l=>l.type==='ride');let slack=Infinity,weak=null;
+  for(let i=1;i<L.length;i++){const l=L[i];if(l.type!=='ride')continue;let k=i-1,w=0;while(k>=0&&L[k].type!=='ride'){if(L[k].type==='walk')w+=walkMs(L[k].m);k--}
+    if(k<0)continue;const pr=L[k],a=tAt(PAT[pr.pi],pr.tr,pr.j,false),d=tAt(PAT[l.pi],l.tr,l.bj,true),sl=d-a-w;if(sl<slack){slack=sl;weak={l,i}}}
+  let planB=null;if(weak&&slack<180000){const P=PAT[weak.l.pi],tl=tripsOn(weak.l.pi,Date.now()),d0=tAt(P,weak.l.tr,weak.l.bj,true),n=firstTrip(P,tl,weak.l.bj,d0+30000);
+    if(n>=0)planB={rk:P.rk,st:S[P.st[weak.l.bj]][0],t:tAt(P,tl[n],weak.l.bj,true),late:tAt(P,tl[n],weak.l.j,false)-tAt(P,weak.l.tr,weak.l.j,false)}}
+  const walkM=L.reduce((a,l)=>a+((l.type==='walkStart'||l.type==='walkEnd'||l.type==='walkDirect')&&!l.veh||l.type==='walk'?(l.m||0):0),0);
+  return j._inf={at:Date.now(),slack:rd.length>1?slack:null,planB,walkM}}
+function jTags(list){const tg=list.map(()=>[]);if(list.length<2)return tg;const inf=list.map(jInfo),tr=list.filter(j=>!j.walkOnly);
+  const minA=Math.min(...list.map(j=>j.arr));list.forEach((j,k)=>{if(j.arr===minA)tg[k].push(['Le plus rapide','ok'])});
+  if(tr.length>1){const mw=Math.min(...tr.map(j=>jInfo(j).walkM)),mx=Math.max(...tr.map(j=>jInfo(j).walkM));if(mx-mw>250)list.forEach((j,k)=>{if(!j.walkOnly&&inf[k].walkM===mw)tg[k].push(['Moins de marche',''])});
+    const mr=Math.min(...tr.map(j=>j.rides));if(tr.some(j=>j.rides>mr))list.forEach((j,k)=>{if(!j.walkOnly&&j.rides===mr&&!tg[k].length)tg[k].push([mr===1?'Direct':'Moins de changements',''])})}
+  list.forEach((j,k)=>{const s=inf[k].slack;if(s!=null&&s<120000)tg[k].push([s<0?'Correspondance compromise':'Correspondance serrée','warn'])});return tg}
+let WX=null,wxT=0;
+function wxLoad(){if(Date.now()-wxT<30*60000)return;wxT=Date.now();fetch('https://api.open-meteo.com/v1/forecast?latitude=49.44&longitude=1.10&hourly=precipitation,temperature_2m,wind_speed_10m&forecast_days=2&timezone=UTC')
+  .then(r=>r.json()).then(j=>{const h=j&&j.hourly;if(!h||!Array.isArray(h.time))return;WX=h.time.map((t,i)=>({t:Date.parse(t+'Z'),p:+h.precipitation[i]||0,c:+h.temperature_2m[i],w:+h.wind_speed_10m[i]||0}));planCache.clear();if(mode==='route')compute()}).catch(()=>{})}
+function wxAt(t){if(!WX)return null;for(const x of WX)if(t>=x.t&&t<x.t+3600000)return x;return null}
+/* météo au départ (point fixe au centre de Rouen : ta position n'est jamais envoyée) */
+function wxSlow(t){const w=wxAt(t);if(!w)return 1;return (w.p>=0.3?0.85:1)*(w.w>=40?0.9:1)*(w.c<=1?0.9:1)}
+function wxNote(j){if(!j||!WX)return '';const w=wxAt(j.leave||Date.now());if(!w)return '';const veh=j.legs.some(l=>l.veh),out=[];
+  if(w.p>=0.3)out.push(`pluie prévue (${w.p.toFixed(1).replace('.',',')} mm/h)`);if(w.w>=40)out.push(`vent fort (${Math.round(w.w)} km/h)`);if(w.c<=1)out.push(`${Math.round(w.c)} °C, risque de verglas`);
+  if(!out.length)return '';return `<div class="al"><span class="k">Météo au départ</span><b>${out.join(' · ').replace(/^./,c=>c.toUpperCase())}</b><span class="note">${veh?'Vitesse en trottinette/vélo réduite dans le calcul. ':''}${w.p>=0.3?'À arrivée presque égale, les trajets avec moins de marche passent devant.':''}</span></div>`}
 function renderRoute(){
   if(mode!=='route')return;const now=Date.now(),A=resolvePt(RA),B=resolvePt(RB);let h='';
   if(!TT)h='<div class="empty">Horaires théoriques indisponibles.</div>';
@@ -1412,13 +1451,16 @@ function renderRoute(){
   else{
     h+=freeBanner();
     if(A&&A.exit)h+=`<p class="note">Départ depuis <b>${esc(A.label)}</b> : ${A.exit} min pour sortir sont comptées.</p>`;
+    const TG=jTags(rRes);h+=wxNote(rRes[rSel]);
     h+=`<div class="list">${rRes.map((j,k)=>{const late=j.ready<now-30000,soon=(j.ready-now)/60000;
       const top=rWhen==='arr'?`Pars à ${hm(j.ready)}`:(late&&!j.tight?'Départ passé':soon<1?(j.tight?'Pars maintenant, en pressant le pas':'Pars maintenant'):`Pars dans ${Math.floor(soon)} min · ${hm(j.ready)}`);
-      return `<button type="button" class="row opt${k===rSel?' sel':''}" data-opt="${k}"><span class="mn" style="text-align:left"><b>${fmtDur(j.arr-j.ready)}</b></span><span><span class="ttl ell">${top}</span><span class="sub2">Arrivée ${hm(j.arr)}${j.deadline?` · ${Math.round((j.deadline-j.arr)/60000)} min d'avance`:''}${j.rides>1?` · ${j.rides-1} correspondance${j.rides>2?'s':''}`:''}</span><span class="legs">${legHtml(j)}</span></span><span></span></button>`}).join('')}</div>`;
+      const tg=TG[k]||[];
+      return `<button type="button" class="row opt${k===rSel?' sel':''}" data-opt="${k}"><span class="mn" style="text-align:left"><b>${fmtDur(j.arr-j.ready)}</b></span><span>${tg.length?`<span class="tags">${tg.map(([t,c])=>`<span class="tag ${c}">${t}</span>`).join('')}</span>`:''}<span class="ttl ell">${top}</span><span class="sub2">Arrivée ${hm(j.arr)}${j.deadline?` · ${Math.round((j.deadline-j.arr)/60000)} min d'avance`:''}${j.rides>1?` · ${j.rides-1} correspondance${j.rides>2?'s':''}`:''}</span><span class="legs">${legHtml(j)}</span></span><span></span></button>`}).join('')}</div>`;
     h+=bikeCard();
     const j=rRes[rSel],rides=j?j.legs.filter(l=>l.type==='ride'):[],dv=[...new Set(rides.map(l=>PAT[l.pi].rk).filter(rk=>detours.has(rk)||(SKP.get(rk)||new Set()).size))];
     if(dv.length){const mine=rides.flatMap(l=>{const P=PAT[l.pi],u=unservedFor(P.rk);return [S[P.st[l.bj]][0],S[P.st[l.j]][0]].filter(n=>u.includes(n))});
       h+=`<div class="al dvn"><span class="k">${mine.length?'Ton arrêt risque de ne pas être desservi':'Déviation probable'}</span><b>${mine.length?[...new Set(mine)].map(esc).join(', ')+' : probablement pas desservi en ce moment':dv.map(rk=>esc(R[rk].n)).join(', ')+' : des bus passent hors du tracé habituel'}</b>${dv.map(rk=>{const u=unservedFor(rk);return u.length?`<span class="note"><b>${esc(R[rk].n)}</b>, arrêts sautés : ${u.slice(0,6).map(esc).join(', ')}${u.length>6?'…':''}</span>`:''}).join('')}<span class="note">${mine.length?'Choisis un autre trajet ou l\'arrêt suivant desservi.':'Vérifie la carte (pointillés orange) avant de partir.'}</span></div>`}
+    if(j){const inf=jInfo(j);if(inf.slack!=null&&inf.slack<180000)h+=`<div class="al${inf.slack<60000?' dvn':''}"><span class="k">${inf.slack<0?'Correspondance compromise':'Correspondance serrée'}</span><b>${inf.slack<0?'Avec les retards actuels, la correspondance ne passe pas':`${Math.max(0,Math.round(inf.slack/60000))} min de marge au changement`}</b>${inf.planB?`<span class="note">Plan B : <b>${esc(R[inf.planB.rk].n)}</b> suivant à ${esc(inf.planB.st)} à ${hm(inf.planB.t)}${inf.planB.late>0?` (arrivée ${Math.round(inf.planB.late/60000)} min plus tard)`:''}.</span>`:''}</div>`}
     if(j)h+=`<div><h2>Détail</h2><div class="steps">${stepsHtml(j).map(([a,b,t,ride])=>`<div class="step${ride?' ride':''}"><span class="st-t">${t?hm(t):''}</span><span><span class="ttl">${a}</span>${b?`<span class="sub2" style="white-space:normal">${b}</span>`:''}</span></div>`).join('')}</div>
       <div class="acts" style="margin-top:12px"><button class="btn on" type="button" data-nav0="go">Démarrer</button><button class="btn" type="button" data-a="prog">Programmer ce trajet</button>${A&&B?`<a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&origin=${A.lat.toFixed(5)},${A.lon.toFixed(5)}&destination=${B.lat.toFixed(5)},${B.lon.toFixed(5)}&travelmode=transit">Comparer sur Google Maps</a>`:''}</div></div>`;
     h+=`<p class="note">Calcul sur les horaires du réseau corrigés par les retards en direct (recalculé à chaque mise à jour). Prévoit ${arrMargin} min de marge à l'arrivée et 1 min 30 d'avance à l'arrêt.</p>`}
@@ -1872,9 +1914,19 @@ async function bkLoad(){const now=Date.now();try{
 function bkDraw(){bkLayer.clearLayers();if(map.getZoom()<13)return;BK.forEach(s=>{if(s.bikes==null)return;const e=!s.ok||!s.bikes;
   L.marker([s.lat,s.lon],{pane:'bikeP',keyboard:false,title:'Lovélo '+s.name,icon:L.divIcon({className:'vi',iconSize:[34,22],iconAnchor:[17,11],html:`<div class="bkm${e?' e':''}"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="17" r="3.5"/><circle cx="18.5" cy="17" r="3.5"/><path d="M5.5 17 9 9h6l3.5 8M9 9 7.5 6H5.5M15 9l-3 8h-6.5"/></svg></i><b>${s.ok?s.bikes:'×'}</b></div>`})})
    .bindPopup(()=>`<div class="bkp"><b>Lovélo · ${esc(s.name)}</b><span>${s.ok?`<em>${s.bikes}</em> vélo${s.bikes>1?'s':''} · <em>${s.docks}</em> place${s.docks>1?'s':''} libre${s.docks>1?'s':''}`:'Station hors service'}</span><span class="note">Mis à jour ${ago(bkStAt)} · 30 premières minutes incluses avec l'abonnement Lovélo</span><div class="acts">${s.uri?`<a class="btn sm on" href="${esc(s.uri)}">Ouvrir Lovélo</a>`:''}<button class="btn sm" type="button" data-bkgo="${esc(s.id)}">Y aller</button></div></div>`,{closeButton:false,className:'bkpop'}).addTo(bkLayer)})}
-function bkToggle(on){cfg.bikes=on;saveCfg();$('bikeb').classList.toggle('on',on);$('bikeb').setAttribute('aria-pressed',String(on));clearInterval(bkT);
+function bkToggle(on){cfg.bikes=on;saveCfg();$('bikeb').checked=on;clearInterval(bkT);
   if(on){bkLayer.addTo(map);bkLoad();bkT=setInterval(()=>{if(!document.hidden)bkLoad()},60000)}else{map.removeLayer(bkLayer)}compute&&mode==='route'&&compute()}
-$('bikeb').addEventListener('click',()=>{bkToggle(!cfg.bikes);toast(cfg.bikes?'Vélos Lovélo affichés · nombre de vélos disponibles':'Vélos Lovélo masqués','',2000)});
+$('bikeb').addEventListener('change',()=>bkToggle($('bikeb').checked));
+/* calques : réseau, véhicules, perturbations, lieux — appliqués à l'accueil ; itinéraire, navigation et sélections montrent toujours l'utile */
+const LY=Object.assign({net:true,veh:true,dv:true,pl:true},cfg.ly||{});
+function applyLayers(){const free=!selLine&&selStop==null&&!selVeh&&mode!=='route'&&mode!=='nav',c=map.getContainer().classList;
+  c.toggle('lyNet',free&&!LY.net);c.toggle('lyVeh',free&&!LY.veh);c.toggle('lyDv',free&&!LY.dv);c.toggle('lyPl',!LY.pl&&mode!=='route'&&mode!=='nav')}
+function layOpen(o){$('layP').hidden=!o;$('layb').setAttribute('aria-expanded',String(o));$('layb').classList.toggle('on',o);if(o)document.querySelectorAll('#layP [data-ly]').forEach(x=>{x.checked=!!LY[x.dataset.ly]})}
+$('layb').addEventListener('click',e=>{e.stopPropagation();layOpen($('layP').hidden)});
+$('layP').addEventListener('change',e=>{const x=e.target.closest('[data-ly]');if(!x)return;LY[x.dataset.ly]=x.checked;cfg.ly=Object.assign({},LY);saveCfg();applyLayers()});
+$('layLines').addEventListener('click',()=>{layOpen(false);openMode('settings');setTimeout(()=>{const d=$('sLinesD');if(d){d.open=true;d.scrollIntoView({block:'start'})}},80)});
+window.addEventListener('pointerdown',e=>{if(!$('layP').hidden&&e.target.closest&&!e.target.closest('#layP,#layb'))layOpen(false)},true);map.on('click',()=>{if(!$('layP').hidden)layOpen(false)});
+map.on('dragstart zoomstart',()=>{if(!$('layP').hidden)layOpen(false)});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-bkgo]');if(!b)return;const s=BK.get(b.dataset.bkgo);if(!s)return;map.closePopup();RB={lat:s.lat,lon:s.lon,label:'Lovélo '+s.name};openMode('route')});
 if(cfg.bikes)setTimeout(()=>bkToggle(true),1500);
 map.on('zoomend',()=>{if(cfg.bikes)bkDraw()});
