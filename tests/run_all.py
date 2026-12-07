@@ -30,7 +30,7 @@ async def page(b,init=BASE,mobile=False,geo=None,scheme='light',csp_off=False):
 
 async def free_spot(pg):
     """un point de carte sans marqueur ni tracé, au-dessus du panneau"""
-    return await pg.evaluate("""(()=>{const top=document.getElementById('sheet').getBoundingClientRect().top;for(let y=200;y<top-20;y+=23)for(let x=30;x<300;x+=23){const e=document.elementFromPoint(x,y);if(e&&e.closest('#map')&&!e.closest('.leaflet-marker-icon,.leaflet-interactive,.ctl,.bar'))return [x,y]}return null})()""")
+    return await pg.evaluate("""(()=>{const top=document.getElementById('sheet').getBoundingClientRect().top;for(let y=110;y<top-20;y+=17)for(let x=30;x<300;x+=23){const e=document.elementFromPoint(x,y);if(e&&e.closest('#map')&&!e.closest('.leaflet-marker-icon,.leaflet-interactive,.ctl,.bar'))return [x,y]}return null})()""")
 
 async def main():
     async with async_playwright() as p:
