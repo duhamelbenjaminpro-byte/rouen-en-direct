@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-H8GALO48bC3gCHR3LWgZCNMzDA+6528qNkhlte4evXs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-A7UEw34kaLE2NFuBEA7l+Tjq52emJe2l08dKjmaSLhk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script>if(window.top!==window.self){document.documentElement.style.display='none';try{window.top.location.replace(window.location.href)}catch(e){}}
 try{var c=JSON.parse(localStorage.getItem('rouen-cfg')||'{}');if(c.theme==='dark'||c.theme==='light')document.documentElement.dataset.theme=c.theme}catch(e){}</script>
@@ -1272,10 +1272,12 @@ function accessFor(lat,lon,dir){
      .catch(()=>{accPend.delete(key);footDown=Date.now()+3*60000})}
   const list=cand.filter(([,m])=>m<=1100).map(([i,m])=>[i,m*1.3]);return {list,map:new Map(list),exact:false,at:0}}
 /* trajet à pied point à point (distance + tracé réel) */
+/* trottinette/vélo : on compare les variantes « vélo » et « piéton » et on garde la plus courte en km */
 function footRoute(a,b,prof){const bk=prof==='bike',key=(bk?'b:':'')+kq(a[0],a[1])+'>'+kq(b[0],b[1]),c=routeCache.get(key);if(c)return c;
   if(!routePend.has(key)&&Date.now()>footDown){routePend.add(key);
-    fetch(`${bk?BIKE:FOOT}route/v1/driving/${a[1].toFixed(4)},${a[0].toFixed(4)};${b[1].toFixed(4)},${b[0].toFixed(4)}?overview=full&geometries=geojson`).then(r=>r.json()).then(j=>{
-      const r=j&&j.code==='Ok'&&j.routes&&j.routes[0];if(!r)throw 0;
+    const q=(base,alt)=>fetch(`${base}route/v1/driving/${a[1].toFixed(4)},${a[0].toFixed(4)};${b[1].toFixed(4)},${b[0].toFixed(4)}?overview=full&geometries=geojson${alt?'&alternatives=3':''}`).then(r=>r.json()).then(j=>j&&j.code==='Ok'&&Array.isArray(j.routes)?j.routes:[]).catch(()=>[]);
+    Promise.all(bk?[q(BIKE,true),q(FOOT,true)]:[q(FOOT,false)]).then(ls=>{
+      const r=ls.flat().filter(x=>x&&x.distance>0).sort((x,y)=>x.distance-y.distance)[0];if(!r)throw 0;
       routeCache.set(key,{m:r.distance,pts:(r.geometry&&Array.isArray(r.geometry.coordinates)?r.geometry.coordinates:[]).map(c=>[+c[1],+c[0]]),exact:true});routePend.delete(key);
       if(routeCache.size>300)routeCache.delete(routeCache.keys().next().value);onFoot();drawJourney()})
      .catch(()=>{routePend.delete(key);footDown=Date.now()+3*60000})}
