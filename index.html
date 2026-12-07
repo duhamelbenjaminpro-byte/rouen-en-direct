@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-E6QhUXZZq6W40kBksXdSVwVYJsILf0kcBvT9Cm0gfVU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-iruWDWfAxIKX3Fn6fAVfCakIF4fpJUzXyVibdVl5D9E='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script>if(window.top!==window.self){document.documentElement.style.display='none';try{window.top.location.replace(window.location.href)}catch(e){}}
 try{var c=JSON.parse(localStorage.getItem('rouen-cfg')||'{}');if(c.theme==='dark'||c.theme==='light')document.documentElement.dataset.theme=c.theme}catch(e){}</script>
@@ -101,7 +101,7 @@ h2{font:700 15px/1.25 'Inter Tight',Inter,sans-serif;margin:0 0 10px;letter-spac
 .btn{min-height:40px;border:1px solid var(--ln);border-radius:999px;padding:0 14px;background:var(--sub);font-weight:600;font-size:14px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:var(--ink)}
 .btn:hover{background:var(--ln)}
 .btn.on{background:var(--ink);color:var(--solid);border-color:var(--ink)}
-.btn.sm{min-height:34px;padding:0 12px;font-size:13px}
+.btn.sm{min-height:34px;padding:0 12px;font-size:13px}.dirs{display:flex;gap:6px;overflow-x:auto;margin:0 -2px 10px;padding:2px;scrollbar-width:none}.dirs::-webkit-scrollbar{display:none}.dirs .btn{flex:none;max-width:64%}.dirs .ell{overflow:hidden;text-overflow:ellipsis}
 .back{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:6px 0;font-weight:600;color:var(--mut);font-size:14px;min-height:36px}
 .grp{display:flex;flex-wrap:wrap;gap:8px}
 .seg{display:flex;padding:4px;border-radius:14px;background:var(--sub);gap:4px}
@@ -1009,13 +1009,19 @@ function dayTable(gr){if(!PAT.length)return '';const now=Date.now(),by=new Map()
       return `<div class="dtl"><div class="dth"><span class="bdg s" style="${cv(R[e.rk])}">${esc(R[e.rk].n)}</span><span class="ell">${esc(typeof e.h==='number'&&D.hd?D.hd[e.h]:'')}</span></div><div class="dtg">${[...hrs].map(([h,ms])=>`<b>${h} h</b><span>${ms.join(' ')}</span>`).join('')}</div></div>`}).join('')}<p class="note">Horaires théoriques : les retards en direct sont dans « Prochains passages ».</p></details>`}
 document.addEventListener('toggle',e=>{if(e.target.classList&&e.target.classList.contains('dtab'))dtOpen=e.target.open},true);
 const dayLbl=t=>{const d=midnight(t),n=midnight(Date.now());return d===n?'':d===n+86400000?'demain ':new Date(t).toLocaleDateString('fr-FR',{weekday:'long'})+' '};
+const dirSel=new Map(); /* sens choisi par arrêt (nom), le temps de la session */
 function stopBoard(){
   const gr=stopGroup(selStop),now=Date.now(),dn=$('dst').value.trim(),dg=byName.get(dn),dset=dg?new Set(dg):null;
   let arr=[];
   gr.forEach(i=>(AT.get(i)||[]).forEach(({tk,n})=>{const tu=TU.get(tk);if(!tu)return;const x=tu.s[n];if(x.d<now-30000)return;
     let dest=null;if(dset){for(let k=n+1;k<tu.s.length;k++)if(dset.has(tu.s[k].i)){dest=tu.s[k];break}if(!dest)return}
     arr.push({tu,x,i,dest})}));
-  arr.sort((a,b)=>dset?a.dest.a-b.dest.a:a.x.d-b.x.d);arr=arr.slice(0,14);
+  arr.sort((a,b)=>dset?a.dest.a-b.dest.a:a.x.d-b.x.d);
+  /* choix du sens : une puce par destination (dans l'ordre des prochains départs), mémorisée pour cet arrêt */
+  const hd=a=>a.tu.head||R[a.tu.rk].l,dirs=new Map();if(!dset)arr.forEach(a=>{const h=hd(a);if(!dirs.has(h))dirs.set(h,new Set());dirs.get(h).add(R[a.tu.rk].n)});
+  const sn=S[selStop][0];let dsel=dirSel.get(sn);if(dsel&&!dirs.has(dsel))dsel=null;
+  const dirBar=dirs.size>=2?`<div class="dirs" role="group" aria-label="Sens">${[['','Tous les sens']].concat([...dirs].map(([h,ls])=>[h,(new Set([...dirs.values()].flatMap(x=>[...x])).size>1?[...ls].join(' · ')+' ':'')+'→ '+h])).map(([h,t])=>`<button type="button" class="btn sm${(dsel||'')===h?' on':''}" data-dir="${esc(h)}" aria-pressed="${(dsel||'')===h}"><span class="ell">${esc(t)}</span></button>`).join('')}</div>`:'';
+  if(dsel)arr=arr.filter(a=>hd(a)===dsel);arr=arr.slice(0,14);
   const here=gr.some(i=>{const w=walk(i);return w&&w.m<80}); /* déjà à l'arrêt : aucun conseil de marche */
   const rows=arr.map(({tu,x,i,dest})=>{const r=R[tu.rk],vid=tripVeh.get(tu.tk),w=here?null:walk(i);let go='';
     if(w){const lim=x.d-unc(x.d,!!vid)-w.ms-mrg*60000,left=(lim-now)/60000;
@@ -1023,7 +1029,7 @@ function stopBoard(){
     const ti=D.t[tu.tk],tb=tu.rk==='90'&&ti?brOfShape(ti[0]):'',vv=vid&&V.get(vid),tag=(tb?`Branche ${BR[tb].s} · `:'')+(vv?`n° ${esc(vv.v.num)} en direct${vv.v.acc?' · ♿':''}`:'horaire prévu');
     return `<div class="row" style="${cv(r)}"><span class="bdg s">${esc(r.n)}</span><span><span class="ttl ell">${esc(tu.head||r.l)}</span><span class="sub2">${tag}${x.dl!=null?' · '+delayTxt(x.dl):''}${dest?` · arrivée ${hm(dest.a)}`:''}</span></span>${mnHtml(x.d)}${go}</div>`}).join('');
   return {top:`${BACK}<div><p class="h1">${esc(S[selStop][0])}</p><div class="grp" style="margin-top:12px;gap:6px">${routesAt(gr).map(k=>`<button type="button" class="chip" data-l="${esc(k)}" style="${cv(R[k])};min-height:34px;min-width:44px;font-size:14px;border-radius:9px">${esc(R[k].n)}</button>`).join('')}</div>${accStop(gr)?'<span class="tkt acc">♿ Arrêt accessible en fauteuil</span><br>':''}${routesAt(gr).some(k=>k==='90'||/^T\d$/.test(R[k].n))?'<span class="tkt">Station métro / TEOR : distributeur de tickets en principe présent</span>':''}<div class="acts" style="margin-top:10px"><button type="button" class="btn sm" data-a="tickets">Acheter un ticket</button><button type="button" class="btn sm" data-a="routehere">Y aller</button>${(()=>{const on=favs.includes(S[selStop][0]);return `<button type="button" class="btn sm${on?' on':''}" data-fav="1" aria-pressed="${on}">${on?'★ Favori':'☆ Ajouter aux favoris'}</button>`})()}</div></div>`,
-   list:`<div><h2>${dset?'Lignes directes vers '+esc(dn):'Prochains passages'}</h2>${here&&rows?'<p class="note">Tu es à l\'arrêt.</p>':''}${rows?`<div class="list">${rows}</div>`:(()=>{const ns=!dset&&tuOk?nextSched(gr):[];return ns.length?`<p class="note">Pas de passage en temps réel pour l'instant. Prochains départs prévus :</p><div class="list">${ns.map(x=>`<div class="row" style="grid-template-columns:auto minmax(0,1fr) auto;cursor:default"><span class="bdg s" style="${cv(R[x.rk])}">${esc(R[x.rk].n)}</span><span class="ell">${esc(typeof x.h==='number'&&D.hd?D.hd[x.h]:x.h||'')}</span><b>${dayLbl(x.t)}${hm(x.t)}</b></div>`).join('')}</div>`
+   list:`<div><h2>${dset?'Lignes directes vers '+esc(dn):'Prochains passages'}</h2>${dirBar}${here&&rows?'<p class="note">Tu es à l\'arrêt.</p>':''}${rows?`<div class="list">${rows}</div>`:(()=>{const ns=!dset&&tuOk?nextSched(gr):[];return ns.length?`<p class="note">Pas de passage en temps réel pour l'instant. Prochains départs prévus :</p><div class="list">${ns.map(x=>`<div class="row" style="grid-template-columns:auto minmax(0,1fr) auto;cursor:default"><span class="bdg s" style="${cv(R[x.rk])}">${esc(R[x.rk].n)}</span><span class="ell">${esc(typeof x.h==='number'&&D.hd?D.hd[x.h]:x.h||'')}</span><b>${dayLbl(x.t)}${hm(x.t)}</b></div>`).join('')}</div>`
       :`<div class="empty">${tuOk?(dset?'Aucune ligne directe prochainement : ouvre l\'itinéraire Google Maps pour les correspondances.':'Aucun passage prévu prochainement.'):'Horaires temps réel en chargement…'}</div>`})()}</div>`+dayTable(gr)+alertHtml(alertsFor(routesAt(gr),gr))};
 }
 let favs=[];try{favs=JSON.parse(localStorage.getItem('rouen-favs')||'[]').filter(n=>byName.has(n)).slice(0,8)}catch(e){}
@@ -1108,6 +1114,7 @@ panel.addEventListener('click',e=>{
   else if(b.dataset.hidel){const k=selLine,h=cfg.hide.includes(k);cfg.hide=h?cfg.hide.filter(x=>x!==k):[...cfg.hide,k];saveCfg();netStyle();paintAll();render();toast(esc(R[k].n)+(h?' de nouveau affichée sur la carte':' masquée sur la carte (visible quand tu l\'ouvres)'),'',2200)}
   else if(b.dataset.favl){const k=selLine;favL=favL.includes(k)?favL.filter(x=>x!==k):[...favL,k].slice(-12);saveFavL();render();toast(esc(R[k].n)+(favL.includes(k)?' ajoutée à tes lignes':' retirée de tes lignes'),'',1600)}
   else if(b.dataset.fav){const n=S[selStop][0];favs=favs.includes(n)?favs.filter(x=>x!==n):[...favs,n].slice(-8);saveFavs();lastTop='';render();toast(favs.includes(n)?'Ajouté à tes arrêts':'Retiré de tes arrêts','',1600)}
+  else if(b.dataset.dir!==undefined&&selStop!=null){const n=S[selStop][0];if(b.dataset.dir)dirSel.set(n,b.dataset.dir);else dirSel.delete(n);render()}
   else if(b.dataset.tab){homeTab=b.dataset.tab;save();lastTop='';render()}
   else if(b.dataset.br!==undefined){selBr=b.dataset.br;drawLine();drawVeh();paintAll();render();const bb=L.latLngBounds([]);R['90'].s.filter(i=>!selBr||brOfShape(i)===selBr).forEach(i=>geo(i).pts.forEach(p=>bb.extend(p)));if(bb.isValid())fitTo(bb)}
   else if(b.dataset.a==='home'){home();centerOn([49.435,1.09],12)}
