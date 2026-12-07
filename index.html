@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-iruWDWfAxIKX3Fn6fAVfCakIF4fpJUzXyVibdVl5D9E='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-KzviAv3DCgc68VM6dcLKVvD7VjVaNHPnaLEpeUMgQd0='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script>if(window.top!==window.self){document.documentElement.style.display='none';try{window.top.location.replace(window.location.href)}catch(e){}}
 try{var c=JSON.parse(localStorage.getItem('rouen-cfg')||'{}');if(c.theme==='dark'||c.theme==='light')document.documentElement.dataset.theme=c.theme}catch(e){}</script>
@@ -101,7 +101,7 @@ h2{font:700 15px/1.25 'Inter Tight',Inter,sans-serif;margin:0 0 10px;letter-spac
 .btn{min-height:40px;border:1px solid var(--ln);border-radius:999px;padding:0 14px;background:var(--sub);font-weight:600;font-size:14px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:var(--ink)}
 .btn:hover{background:var(--ln)}
 .btn.on{background:var(--ink);color:var(--solid);border-color:var(--ink)}
-.btn.sm{min-height:34px;padding:0 12px;font-size:13px}.dirs{display:flex;gap:6px;overflow-x:auto;margin:0 -2px 10px;padding:2px;scrollbar-width:none}.dirs::-webkit-scrollbar{display:none}.dirs .btn{flex:none;max-width:64%}.dirs .ell{overflow:hidden;text-overflow:ellipsis}
+.btn.sm{min-height:34px;padding:0 12px;font-size:13px}.dirs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}.dirs .btn{max-width:100%}.dirs .ell{overflow:hidden;text-overflow:ellipsis}
 .back{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:6px 0;font-weight:600;color:var(--mut);font-size:14px;min-height:36px}
 .grp{display:flex;flex-wrap:wrap;gap:8px}
 .seg{display:flex;padding:4px;border-radius:14px;background:var(--sub);gap:4px}
@@ -1020,7 +1020,10 @@ function stopBoard(){
   /* choix du sens : une puce par destination (dans l'ordre des prochains départs), mémorisée pour cet arrêt */
   const hd=a=>a.tu.head||R[a.tu.rk].l,dirs=new Map();if(!dset)arr.forEach(a=>{const h=hd(a);if(!dirs.has(h))dirs.set(h,new Set());dirs.get(h).add(R[a.tu.rk].n)});
   const sn=S[selStop][0];let dsel=dirSel.get(sn);if(dsel&&!dirs.has(dsel))dsel=null;
-  const dirBar=dirs.size>=2?`<div class="dirs" role="group" aria-label="Sens">${[['','Tous les sens']].concat([...dirs].map(([h,ls])=>[h,(new Set([...dirs.values()].flatMap(x=>[...x])).size>1?[...ls].join(' · ')+' ':'')+'→ '+h])).map(([h,t])=>`<button type="button" class="btn sm${(dsel||'')===h?' on':''}" data-dir="${esc(h)}" aria-pressed="${(dsel||'')===h}"><span class="ell">${esc(t)}</span></button>`).join('')}</div>`:'';
+  /* libellé court : la commune en capitales (« OISSEL » → Oissel) si elle distingue les sens, sinon le nom complet */
+  const city=h=>{const m=/((?:\s+[A-ZÀ-Ý'’-]{2,}(?:-[A-ZÀ-Ý'’-]+)*)+)$/.exec(h);return m?m[1].trim().toLowerCase().replace(/(^|[\s'’-])(\p{L})/gu,(x,a,c)=>a+c.toUpperCase()).replace(/(?<=.)\b(Lès|Lez|Sur|Sous|De|Du|Des|La|Le|Les|En|Aux?)\b/g,w=>w.toLowerCase()):''},
+    cs=[...dirs.keys()].map(city),uniq=cs.every(c=>c&&cs.filter(x=>x===c).length===1),sh=h=>{if(uniq)return city(h);const m=/((?:\s+[A-ZÀ-Ý'’-]{2,}(?:-[A-ZÀ-Ý'’-]+)*)+)$/.exec(h),n=m?h.slice(0,m.index).trim():'';return n||h},multi=new Set([...dirs.values()].flatMap(x=>[...x])).size>1;
+  const dirBar=dirs.size>=2?`<div class="dirs" role="group" aria-label="Sens">${[['','Tous']].concat([...dirs].map(([h,ls])=>[h,(multi?[...ls].join(' · ')+' ':'')+'→ '+sh(h),h])).map(([h,t,f])=>`<button type="button" class="btn sm${(dsel||'')===h?' on':''}" data-dir="${esc(h)}" aria-pressed="${(dsel||'')===h}"${f?` title="${esc(f)}" aria-label="Vers ${esc(f)}"`:''}><span class="ell">${esc(t)}</span></button>`).join('')}</div>`:'';
   if(dsel)arr=arr.filter(a=>hd(a)===dsel);arr=arr.slice(0,14);
   const here=gr.some(i=>{const w=walk(i);return w&&w.m<80}); /* déjà à l'arrêt : aucun conseil de marche */
   const rows=arr.map(({tu,x,i,dest})=>{const r=R[tu.rk],vid=tripVeh.get(tu.tk),w=here?null:walk(i);let go='';
