@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-yDS5pylm9UhwNIIyshTzkwg0HghVacgmXWhQSzNQ8h0='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com https://api.open-meteo.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-f9CuF5FLfykqzL+g+r2JBE6IikaArvZTcYYhhlVtwtI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com https://api.open-meteo.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script>if(window.top!==window.self){document.documentElement.style.display='none';try{window.top.location.replace(window.location.href)}catch(e){}}
 try{var c=JSON.parse(localStorage.getItem('rouen-cfg')||'{}');if(c.theme==='dark'||c.theme==='light')document.documentElement.dataset.theme=c.theme}catch(e){}</script>
@@ -783,7 +783,7 @@ function frame(now){
     const wall=Date.now(),recalc=wall-tgtT>200;if(recalc)tgtT=wall;
     const k=rm.matches?1:1-Math.exp(-dt/450);
     const vb=map.getBounds().pad(.25); /* hors écran : la position avance, sans écrire dans la page */
-    V.forEach(o=>{if(recalc){const e=estimate(o,wall),gl=e?null:glide(o,wall);o.tgt=e||gl||[o.v.lat,o.v.lon];if(!e&&!o.glS&&o.v.bear!=null)o.hd=o.v.bear;headTo(o);const me_=o.m.getElement();if(me_)me_.classList.toggle('old',!!o.v.ts&&wall-o.v.ts>GPS_HOLD)}const t=o.tgt||[o.v.lat,o.v.lon];
+    V.forEach(o=>{if(recalc){const e=estimate(o,wall),gl=e?null:glide(o,wall);o.tgt=e||gl||[o.v.lat,o.v.lon];if(!e&&!o.glS&&o.v.bear!=null)o.hd=o.v.bear;headTo(o);const me_=o.m.getElement();if(me_){const age=o.v.ts?wall-o.v.ts:0,atStop=o.v.status==='STOPPED_AT'||stopDist(o.v.lat,o.v.lon)<45;me_.classList.toggle('old',age>(atStop?180000:GPS_HOLD))}}const t=o.tgt||[o.v.lat,o.v.lon];
       const nx=o.disp[0]+(t[0]-o.disp[0])*k,ny=o.disp[1]+(t[1]-o.disp[1])*k;
       const mv=Math.abs(nx-o.disp[0])+Math.abs(ny-o.disp[1])>1e-7;if(mv)o.disp=[nx,ny];const inV=vb.contains(o.disp);
       if(mv&&(inV||o.inV)||inV&&!o.inV)o.m.setLatLng(o.disp);o.inV=inV});
