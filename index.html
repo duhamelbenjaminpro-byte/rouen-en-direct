@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-6ds+wRxR2Q2bgJM1KI7jtidrXQPah5wXz5M8vZWx9Mw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com https://api.open-meteo.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-yDS5pylm9UhwNIIyshTzkwg0HghVacgmXWhQSzNQ8h0='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com https://api.open-meteo.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script>if(window.top!==window.self){document.documentElement.style.display='none';try{window.top.location.replace(window.location.href)}catch(e){}}
 try{var c=JSON.parse(localStorage.getItem('rouen-cfg')||'{}');if(c.theme==='dark'||c.theme==='light')document.documentElement.dataset.theme=c.theme}catch(e){}</script>
@@ -1436,13 +1436,15 @@ function compute(){clearTimeout(cT);try{wxLoad()}catch(e){}cT=setTimeout(()=>{
 function legHtml(j){return j.legs.map(l=>{if(l.type==='ride'){const P=PAT[l.pi],r=R[P.rk];return `<span class="bdg s" style="${cv(r)}">${esc(r?r.n:'?')}</span>`}
   if(l.type==='walkDirect')return `<span class="wk">${l.veh?VEH[l.veh].n:'À pied'} ${fmtM(l.m)} · ${fmtDur(l.ms!=null?l.ms:wMs(l.m))}</span>`;if((l.type==='walkStart'||l.type==='walkEnd')&&l.veh)return `<span class="wk">${VEH[l.veh].n} ${fmtM(l.m)} · ${fmtDur(l.ms)}</span>`;return ''}).filter(Boolean).join('<span class="sep">›</span>')}
 function stepsHtml(j){const out=[],A=j.A;
-  if(j.exit)out.push(['Sortir de chez toi',`${j.exit} min pour sortir`,j.ready]);
+  if(j.exit){const hp=places.find(p=>isHome(p)),atH=hp&&A&&dist(hp.lat,hp.lon,A.lat,A.lon)<120;out.push([atH?'Sortir de chez toi':`Sortir (${esc(A&&A.label||'départ')})`,`${j.exit} min pour sortir`,j.ready])}
   const est=x=>x?'':' · estimation';
   const vt=v=>v==='velo'?'Vélo':'Trottinette';
   if(j.walkOnly){const l=j.legs[0];out.push([l.veh?vt(l.veh)+' jusqu\'à destination':'Marcher jusqu\'à destination',`${fmtM(l.m)} · ${fmtDur(l.ms!=null?l.ms:wMs(l.m))}${l.veh?` à ${vKmh[l.veh]} km/h de moyenne`:''}${est(l.exact)}${l.veh?'<br>Par la route, sans autoroute ni voie rapide':''}`,j.leave]);out.push([`Arrivée${j.B?' à '+esc(j.B.label):''}`,'',j.arr]);return out}
   j.legs.forEach((l,i)=>{
     if(l.type==='walkStart'){out.push([`${l.veh?vt(l.veh):'Marcher'} jusqu'à ${esc(S[l.to][0])}`,`${fmtM(l.m)} · ${fmtDur(l.ms!=null?l.ms:wMs(l.m))}${l.veh?` à ${vKmh[l.veh]} km/h${l.veh==='velo'?', dont 2 min pour attacher le vélo':', pliage compris'}`:''}${est(j.exactA)}`,j.leave])}
-    else if(l.type==='walk'){const nx=j.legs[i+1];out.push([nx&&nx.type==='walkEnd'?`Marcher jusqu'à ${esc(j.B&&j.B.label||S[l.to][0])}`:`Correspondance à pied jusqu'à ${esc(S[l.to][0])}`,`${fmtM(l.m*1.3)} · ${fmtDur(walkMs(l.m))}`,null])}
+    else if(l.type==='walk'){const nx=j.legs[i+1],pv=j.legs[i-1],t0=pv&&pv.type==='ride'?pv.arr:null;
+      if(nx&&nx.type==='ride'){const P=PAT[nx.pi],mg=t0!=null?Math.round((nx.dep-t0-walkMs(l.m))/60000):null;out.push([S[l.from][0]===S[l.to][0]?`Changer de quai à ${esc(S[l.to][0])}`:`Correspondance à pied jusqu'à ${esc(S[l.to][0])}`,`${fmtM(l.m*1.3)} · ${fmtDur(walkMs(l.m))} · ${esc(R[P.rk].n)} part à ${hm(nx.dep)}${mg!=null?` (${mg<=0?'aucune':mg+' min de'} marge)`:''}`,t0])}
+      else out.push([`Marcher jusqu'à ${esc(j.B&&j.B.label||S[l.to][0])}`,`${fmtM(l.m*1.3)} · ${fmtDur(walkMs(l.m))}`,t0])}
     else if(l.type==='ride'){const P=PAT[l.pi],r=R[P.rk],vid=tripVeh.get(l.tr.tk),live=vid&&V.get(vid),tu=l.tr.today&&TU.get(l.tr.tk);
       const br=P.rk==='90'?brOfShape(P.sh):'',hd=P.h>=0?D.hd[P.h]:r.l;
       out.push([`<span class="bdg s" style="${cv(r)}">${esc(r.n)}</span> vers ${esc(hd)}${br?' · '+BR[br].s:''}`,`Monter à ${esc(S[P.st[l.bj]][0])} · ${l.j-l.bj} arrêt${l.j-l.bj>1?'s':''} · descendre à ${esc(S[P.st[l.j]][0])} à ${hm(l.arr)}${live?` · n° ${esc(live.v.num)} suivi en direct`:tu?' · horaire temps réel':' · horaire prévu'}${tu&&tu.dl0!=null?' · '+delayTxt(tu.dl0):''}`,l.dep,true])}
@@ -1451,11 +1453,11 @@ function stepsHtml(j){const out=[],A=j.A;
 /* intelligence : marge réelle de chaque correspondance (avec retards en direct), plan B si elle saute, étiquettes */
 function jInfo(j){if(j._inf&&Date.now()-j._inf.at<20000)return j._inf;const L=j.legs,rd=L.filter(l=>l.type==='ride');let slack=Infinity,weak=null;
   for(let i=1;i<L.length;i++){const l=L[i];if(l.type!=='ride')continue;let k=i-1,w=0;while(k>=0&&L[k].type!=='ride'){if(L[k].type==='walk')w+=walkMs(L[k].m);k--}
-    if(k<0)continue;const pr=L[k],a=tAt(PAT[pr.pi],pr.tr,pr.j,false),d=tAt(PAT[l.pi],l.tr,l.bj,true),sl=d-a-w;if(sl<slack){slack=sl;weak={l,i}}}
+    if(k<0)continue;const pr=L[k],a=tAt(PAT[pr.pi],pr.tr,pr.j,false),d=tAt(PAT[l.pi],l.tr,l.bj,true),sl=d-a-w;if(sl<slack){slack=sl;weak={l,i,a,d,w,from:S[PAT[pr.pi].st[pr.j]][0],to:S[PAT[l.pi].st[l.bj]][0],rk:PAT[l.pi].rk}}}
   let planB=null;if(weak&&slack<180000){const P=PAT[weak.l.pi],tl=tripsOn(weak.l.pi,Date.now()),d0=tAt(P,weak.l.tr,weak.l.bj,true),n=firstTrip(P,tl,weak.l.bj,d0+30000);
     if(n>=0)planB={rk:P.rk,st:S[P.st[weak.l.bj]][0],t:tAt(P,tl[n],weak.l.bj,true),late:tAt(P,tl[n],weak.l.j,false)-tAt(P,weak.l.tr,weak.l.j,false)}}
   const walkM=L.reduce((a,l)=>a+((l.type==='walkStart'||l.type==='walkEnd'||l.type==='walkDirect')&&!l.veh||l.type==='walk'?(l.m||0):0),0);
-  return j._inf={at:Date.now(),slack:rd.length>1?slack:null,planB,walkM}}
+  return j._inf={at:Date.now(),slack:rd.length>1?slack:null,planB,walkM,weak}}
 function jTags(list){const tg=list.map(()=>[]);if(list.length<2)return tg;const inf=list.map(jInfo),tr=list.filter(j=>!j.walkOnly);
   const minA=Math.min(...list.map(j=>j.arr));list.forEach((j,k)=>{if(j.arr===minA)tg[k].push(['Le plus rapide','ok'])});
   if(tr.length>1){const mw=Math.min(...tr.map(j=>jInfo(j).walkM)),mx=Math.max(...tr.map(j=>jInfo(j).walkM));if(mx-mw>250)list.forEach((j,k)=>{if(!j.walkOnly&&inf[k].walkM===mw)tg[k].push(['Moins de marche',''])});
@@ -1488,7 +1490,7 @@ function renderRoute(){
     let al='';
     if(dv.length){const mine=rides.flatMap(l=>{const P=PAT[l.pi],u=unservedFor(P.rk);return [S[P.st[l.bj]][0],S[P.st[l.j]][0]].filter(n=>u.includes(n))});
       al+=`<div class="al dvn"><span class="k">${mine.length?'Ton arrêt risque de ne pas être desservi':'Déviation probable'}</span><b>${mine.length?[...new Set(mine)].map(esc).join(', ')+' : probablement pas desservi en ce moment':dv.map(rk=>esc(R[rk].n)).join(', ')+' : des bus passent hors du tracé habituel'}</b><span class="note">${mine.length?'Choisis un autre trajet ci-dessous.':'Vérifie la carte (pointillés orange) avant de partir.'}</span></div>`}
-    {const inf=jInfo(j);if(inf.slack!=null&&inf.slack<180000)al+=`<div class="al${inf.slack<60000?' dvn':''}"><span class="k">${inf.slack<0?'Correspondance compromise':'Correspondance serrée'}</span><b>${inf.slack<0?'Avec les retards actuels, la correspondance ne passe pas':`${Math.max(0,Math.round(inf.slack/60000))} min de marge au changement`}</b>${inf.planB?`<span class="note">Plan B : <b>${esc(R[inf.planB.rk].n)}</b> suivant à ${esc(inf.planB.st)} à ${hm(inf.planB.t)}${inf.planB.late>0?` (arrivée ${Math.round(inf.planB.late/60000)} min plus tard)`:''}.</span>`:''}</div>`}
+    {const inf=jInfo(j);if(inf.slack!=null&&inf.slack<180000)al+=`<div class="al${inf.slack<60000?' dvn':''}"><span class="k">${inf.slack<0?'Correspondance compromise':'Correspondance serrée'}</span><b>${inf.slack<0?'Avec les retards actuels, la correspondance ne passe pas':`${Math.max(0,Math.round(inf.slack/60000))} min de marge au changement`}</b>${inf.weak?`<span class="note">Arrivée à ${esc(inf.weak.from)} à ${hm(inf.weak.a)}${inf.weak.w>30000?`, ${Math.max(1,Math.round(inf.weak.w/60000))} min à pied ${inf.weak.to===inf.weak.from?'pour changer de quai':'jusqu\'à '+esc(inf.weak.to)}`:''}, <b>${esc(R[inf.weak.rk].n)}</b> part à ${hm(inf.weak.d)}.</span>`:''}${inf.planB?`<span class="note">Plan B : <b>${esc(R[inf.planB.rk].n)}</b> suivant à ${esc(inf.planB.st)} à ${hm(inf.planB.t)}${inf.planB.late>0?` (arrivée ${Math.round(inf.planB.late/60000)} min plus tard)`:''}.</span>`:''}</div>`}
     h+=lrnNote();
     h+=`<div class="hero" data-fk="h${esc(fkOf(j))}">${tagsH(TG[rSel])}<div class="hd"><b>${fmtDur(j.arr-j.ready)}</b><span>Arrivée ${hm(j.arr)}${j.deadline?` · ${Math.round((j.deadline-j.arr)/60000)} min d'avance`:''}</span></div>
       <span class="go1">${topOf(j)}${j.rides>1?` · ${j.rides-1} correspondance${j.rides>2?'s':''}`:''}</span><span class="legs">${legHtml(j)}</span>${wxNote(j)}${al}
