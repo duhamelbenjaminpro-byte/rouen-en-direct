@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-94MyOjcCX9/a4xB4CTeMv1frZxblAfEsQTsX7DHqGjY='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com https://api.open-meteo.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-pQdijgoKLGxtYQt+kklMEq9aD055Ogu8K4LGLf9Lsg0='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com https://api.open-meteo.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script>if(window.top!==window.self){document.documentElement.style.display='none';try{window.top.location.replace(window.location.href)}catch(e){}}
 try{var c=JSON.parse(localStorage.getItem('rouen-cfg')||'{}');if(c.theme==='dark'||c.theme==='light')document.documentElement.dataset.theme=c.theme}catch(e){}</script>
@@ -389,6 +389,9 @@ input.sw:focus-visible{outline:2px solid #2f6bff;outline-offset:2px}
 .bus.sel::after{content:"";position:absolute;inset:-5px -5px 0;border-radius:10px;border:3px solid var(--c);animation:pulse 1.6s infinite}
 @keyframes pulse{from{transform:scale(1);opacity:.9}to{transform:scale(1.35);opacity:0}}
 .bus .tag{position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);background:#0b0d10;color:#fff;font:700 12px/1.2 Inter,sans-serif;padding:4px 9px;border-radius:999px;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.sps{width:34px;height:34px;position:relative}.sps i{position:absolute;inset:0;display:grid;place-items:center;border-radius:10px;background:#fff;border:3px solid #0b0d10;color:#0b0d10;font:800 16px/1 'Inter Tight',Inter,sans-serif;font-style:normal;box-shadow:0 0 0 4px #2f6bff,0 6px 16px rgba(0,0,0,.4)}
+.sps i svg{width:18px;height:18px}.sps.m i{background:#123e8b;border-color:#fff;color:#fff}.sps.t i{background:#0b0d10;border-color:#fff;color:#fff}
+.sps{animation:spsIn .45s cubic-bezier(.3,1.5,.5,1)}@keyframes spsIn{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
 .stp{width:24px;height:24px;border-radius:50%;background:#0b0d10;border:5px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.2),0 4px 12px rgba(0,0,0,.3)}
 .me{position:relative;width:18px;height:18px;border-radius:50%;background:#2f6bff;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
 .me i{display:none;position:absolute;left:50%;top:-13px;margin-left:-6px;border:6px solid transparent;border-bottom:9px solid #2f6bff;border-top:0;transform-origin:6px 22px}
@@ -939,8 +942,11 @@ function drawVehTrail(){vtLayer.clearLayers();const o=selVeh&&V.get(selVeh),tr=v
   L.polyline(pts,{pane:'vtr',color:'#ff8a00',weight:10,interactive:false,lineCap:'round',lineJoin:'round'}).addTo(vtLayer);
   L.polyline(pts,{pane:'vtr',color:c,weight:6,interactive:false,lineCap:'round',lineJoin:'round'}).addTo(vtLayer);
   const m=MM.get(tk0(tr));if(!m||(tr.length>m.n&&Date.now()-m.t>60000))matchAll()}
-function drawStop(){if(stopMark){map.removeLayer(stopMark);stopMark=null}if(selStop==null)return;const gr=stopGroup(selStop),la=gr.reduce((s,i)=>s+S[i][1],0)/gr.length,lo=gr.reduce((s,i)=>s+S[i][2],0)/gr.length;
-  stopMark=L.marker([la,lo],{icon:L.divIcon({className:'vi',html:'<div class="stp"></div>',iconSize:[22,22],iconAnchor:[11,11]}),zIndexOffset:2500,keyboard:false}).bindTooltip(esc(S[selStop][0]),{permanent:true,direction:'top',offset:[0,-12]}).addTo(map);try{updStops()}catch(e){}}
+function drawStop(){if(stopMark){map.removeLayer(stopMark);stopMark=null}if(selStop==null)return;const sn=S[selStop][0];let gs=SG.filter(g=>g.name===sn);
+  if(!gs.length){const gr=stopGroup(selStop);gs=[{la:gr.reduce((s,i)=>s+S[i][1],0)/gr.length,lo:gr.reduce((s,i)=>s+S[i][2],0)/gr.length,k:'b'}]}
+  stopMark=L.layerGroup().addTo(map);const own=gs.find(g=>stopGroup(selStop).includes(g.i))||gs[0];
+  gs.forEach(g=>{const m=L.marker([g.la,g.lo],{icon:L.divIcon({className:'vi',html:`<div class="sps ${g.k}"><i>${g.k==='m'?'M':g.k==='t'?'T':BUSG}</i></div>`,iconSize:[34,34],iconAnchor:[17,17]}),zIndexOffset:2500,keyboard:false,interactive:false}).addTo(stopMark);
+    if(g===own)m.bindTooltip(esc(sn),{permanent:true,direction:'top',offset:[0,-18],className:'spt'})});try{updStops()}catch(e){}}
 function refresh(){try{updStops()}catch(e){}drawLine();drawVeh();drawStop();paintAll();save();render()}
 function selectLine(k,fit=true){if(!R[k])return;try{if(k!==selLine&&detours.has(k))setTimeout(()=>toast(`<b>${esc(R[k].n)} : déviation probable</b><br>Seule sa déviation est affichée : pointillés de la couleur de la ligne, bordés d'orange.`,'warn',4500),300)}catch(e){}mode='';jLayer.clearLayers();if(k!==selLine)selBr='';selLine=k;selStop=null;if(selVeh&&(!V.get(selVeh)||V.get(selVeh).v.rk!==k)){selVeh=null;follow=false}refresh();if(fit){const b=bounds(R[k]);if(b.isValid())fitTo(b)}}
 function selectVehicle(id){if(picking||pickFor)return;mode='';jLayer.clearLayers();const o=V.get(id);if(!o)return;selVeh=id;follow=true;selStop=null;if(o.v.rk)selLine=o.v.rk;peek();refresh();centerOn(o.disp,Math.max(map.getZoom(),15));panel.scrollTop=0}
@@ -1841,7 +1847,7 @@ function updStops(){const z=map.getZoom(),el=map.getContainer();el.classList.tog
   for(const g of SG){if(!b.contains([g.la,g.lo]))continue;keep.add(g);if(!sgMk.has(g)){const m=L.marker([g.la,g.lo],{pane:'stopsP',keyboard:false,title:g.name,
       icon:L.divIcon({className:'vi hit',iconSize:[22,22],iconAnchor:[11,11],html:`<div class="sp ${g.k}"><i>${g.k==='m'?'M':g.k==='t'?'T':BUSG}</i><span>${esc(g.name)}</span></div>`})}).on('click',()=>openStop(g.i));sgMk.set(g,m);sgLayer.addLayer(m)}}
   sgMk.forEach((m,g)=>{if(!keep.has(g)){sgLayer.removeLayer(m);sgMk.delete(g)}})
-  const sn=selStop!=null?S[selStop][0]:null;sgMk.forEach((m,g)=>{const e=m.getElement(),x=e&&e.querySelector('.sp');if(x)x.classList.toggle('hn',g.name===sn)})}
+  const sn=selStop!=null?S[selStop][0]:null;sgMk.forEach((m,g)=>{const e=m.getElement();if(e)e.style.visibility=g.name===sn?'hidden':''})}
 map.on('moveend zoomend',updStops);
 
 /* ---------- à bord : position GPS confondue avec un véhicule ---------- */
