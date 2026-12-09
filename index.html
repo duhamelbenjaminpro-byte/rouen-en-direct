@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-UmvVjNb5WRYlX0g6DGt0V3+/HVKVcAFGXKATACFyJYo='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com https://api.open-meteo.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-cPsWQmH2fmpKGI8Q+M95a+cNbsQ0dHz6U2xCeGC8oWU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com https://api.open-meteo.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script>if(window.top!==window.self){document.documentElement.style.display='none';try{window.top.location.replace(window.location.href)}catch(e){}}
 try{var c=JSON.parse(localStorage.getItem('rouen-cfg')||'{}');if(c.theme==='dark'||c.theme==='light')document.documentElement.dataset.theme=c.theme}catch(e){}</script>
@@ -88,6 +88,18 @@ body.navOn .bar{display:none}.nvk{font-size:12px;font-weight:700;letter-spacing:
 .btn:active,.row:active,.chip:active,.ctl button:active,.pib:active,.ctab:active{transform:scale(.965)}
 .jpt{width:22px;height:22px;border-radius:50%;box-sizing:border-box;box-shadow:0 2px 6px #0006}.jpt.a{background:#fff;border:6px solid #0b0d10}.jpt.b{background:#2f6bff;border:4px solid #fff}
 .hero .note.wxl{margin:0;color:#d9962a}
+.tl{display:grid;margin-top:8px}
+.tn,.ts{display:grid;grid-template-columns:26px minmax(0,1fr) auto;column-gap:10px;position:relative}
+.tn{align-items:center;min-height:38px}.tn i{width:14px;height:14px;border-radius:50%;background:var(--solid);border:3px solid var(--ink);justify-self:center;z-index:1;box-sizing:border-box}
+.tn.start i{border-color:#2f6bff}.tn.end i{background:#e5484d;border-color:#e5484d;border-radius:50% 50% 50% 0;transform:rotate(-45deg)}
+.tnn{font-weight:700;font-size:15px;min-width:0}.tnn small{display:block;font-weight:500;color:var(--mut);font-size:12px}.tnt{font-variant-numeric:tabular-nums;color:var(--mut);font-weight:600}
+.ts{min-height:36px;padding:4px 0}.ts>i{justify-self:center;width:0;height:100%;position:absolute;left:13px;top:0;bottom:0}
+.ts.walk>i{border-left:4px dotted var(--mut);opacity:.7}.ts.ride>i{width:6px;left:10px;border-radius:3px;background:var(--lc)}
+.ts .tsc{grid-column:2/4;font-size:14px;color:var(--mut);padding:4px 0}.ts.ride .tsc{color:var(--ink)}
+.trh{display:flex;align-items:center;gap:8px;min-width:0}.trh .ell{flex:1;font-weight:600}.trt{font-size:18px;font-variant-numeric:tabular-nums}
+.tmid summary{cursor:pointer;color:var(--mut);font-size:13px;font-weight:600;padding:6px 0;min-height:32px}.tmid ul{list-style:none;margin:0;padding:0 0 4px;display:grid;gap:6px;font-size:13px;color:var(--mut)}.tmid li{display:flex;justify-content:space-between;gap:8px}
+.ts.cur .tsc,.tn.cur .tnn{color:#2fbf71}.ts.walk.cur>i{border-left-color:#2fbf71;opacity:1}
+.nvtl summary{cursor:pointer;color:var(--mut);font-weight:600;padding:8px 0;min-height:36px}
 .hero{border-radius:20px;background:var(--sub);border:1px solid var(--ln);padding:16px;display:grid;gap:10px;margin:4px 0 14px}
 .hero .hd{display:flex;align-items:baseline;justify-content:space-between;gap:10px}.hero .hd b{font-size:30px;font-weight:800;letter-spacing:-.5px}.hero .hd span{color:var(--mut);font-size:15px}
 .hero .go1{font-size:16px;font-weight:600}.hero .acts{margin:2px 0 0}.gob{flex:1;position:relative;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;border:0;border-radius:16px;color:#fff;font:700 17px/1 'Inter Tight',Inter,sans-serif;letter-spacing:.2px;cursor:pointer;
@@ -1479,7 +1491,31 @@ function wxSlow(t){const w=wxAt(t);if(!w)return 1;return (w.p>=0.3?0.85:1)*(w.w>
 function wxNote(j){if(!j||!WX)return '';const w=wxAt(j.leave||Date.now());if(!w)return '';const veh=j.legs.some(l=>l.veh),out=[];
   if(w.p>=0.3)out.push(`pluie prévue (${w.p.toFixed(1).replace('.',',')} mm/h)`);if(w.w>=40)out.push(`vent fort (${Math.round(w.w)} km/h)`);if(w.c<=1)out.push(`${Math.round(w.c)} °C, risque de verglas`);
   if(!out.length)return '';return `<span class="note wxl">${out.join(' · ').replace(/^./,c=>c.toUpperCase())}${w.p>=0.3?' : on privilégie les trajets avec moins de marche':''}</span>`}
-let stepsOpen=false;
+
+/* ---------- frise du trajet (façon GPS) : rail coloré par ligne, pointillés à pied, arrêts intermédiaires dépliables ---------- */
+function tlHtml(j,cur){const L=j.legs,A=j.A,B=j.B,now=Date.now();let h='',t=j.leave||j.ready;const C=x=>cur&&cur.has(x)?' cur':'';
+  const node=(k,name,tm,x,sub)=>`<div class="tn ${k}${x||''}"><i></i><span class="tnn">${name}${sub?`<small>${sub}</small>`:''}</span><span class="tnt">${tm!=null?hm(tm):''}</span></div>`;
+  const walk=(txt,x)=>`<div class="ts walk${x||''}"><i></i><span class="tsc">${txt}</span></div>`;
+  const hp=places.find(p=>isHome(p)),startLbl=A?(A.me||/ma position/i.test(A.label||'')?'Ta position':esc(A.label)):'Départ';
+  h+=node('start',startLbl,t,'');
+  if(j.exit)h+=walk(`${j.exit} min pour sortir`,'');
+  if(j.walkOnly){const l=L[0];h+=walk(`${fmtDur(l.ms!=null?l.ms:wMs(l.m))} à pied (${fmtM(l.m)})`,C(l));h+=node('end',esc(B&&B.label||'Arrivée'),j.arr,'');return `<div class="tl">${h}</div>`}
+  L.forEach((l,i)=>{const nx=L[i+1];
+    if(l.type==='walkStart'){if(l.m>15)h+=walk(`${fmtDur(l.ms!=null?l.ms:wMs(l.m))} à pied (${fmtM(l.m)})`,C(l))}
+    else if(l.type==='walk'){const pv=L[i-1],wt=walkMs(l.m),wait=nx&&nx.type==='ride'&&pv&&pv.type==='ride'?Math.round((nx.dep-pv.arr-wt)/60000):null;
+      h+=walk(`${S[l.from][0]===S[l.to][0]?'Change de quai':'Marche'} ${fmtDur(wt)} (${fmtM(l.m*1.3)})${wait!=null&&wait>0?`, puis attends ${wait} min`:wait!=null&&wait<=0?' · aucune marge':''}`,C(l))}
+    else if(l.type==='ride'){const P=PAT[l.pi],r=R[P.rk],hd=P.h>=0?D.hd[P.h]:r.l,n=l.j-l.bj,vid=tripVeh.get(l.tr.tk),tu=l.tr.today&&TU.get(l.tr.tk);
+      const pv=L[i-1];if(!(pv&&pv.type==='walk'&&S[pv.to][0]===S[P.st[l.bj]][0]&&false))h+=node('stop',esc(S[P.st[l.bj]][0]),null,C(l));
+      const mid=[];for(let x=l.bj+1;x<l.j;x++)mid.push(`<li><span>${esc(S[P.st[x]][0])}</span><span>${hm(tAt(P,l.tr,x,false))}</span></li>`);
+      const tl=tripsOn(l.pi,now),nxt=[];let q=firstTrip(P,tl,l.bj,l.dep+30000);while(q>=0&&q<tl.length&&nxt.length<2){nxt.push(tAt(P,tl[q],l.bj,true));q++}
+      h+=`<div class="ts ride${C(l)}" style="--lc:${hex(r.c)}"><i></i><div class="tsc"><div class="trh"><span class="bdg s" style="${cv(r)}">${esc(r.n)}</span><span class="ell">${esc(hd)}</span><b class="trt">${hm(l.dep)}</b></div>
+        <span class="sub2">${vid&&V.get(vid)?`n° ${esc(V.get(vid).v.num)} en direct`:tu?'temps réel':'prévu'}${tu&&tu.dl0!=null?' · '+delayTxt(tu.dl0):''}${nxt.length?` · aussi à ${nxt.map(hm).join(', ')}`:''}</span>
+        ${n>1?`<details class="tmid"><summary>${n} arrêts · ${fmtDur(l.arr-l.dep)}</summary><ul>${mid.join('')}</ul></details>`:`<span class="sub2">1 arrêt · ${fmtDur(l.arr-l.dep)}</span>`}</div></div>`;
+      h+=node('stop',esc(S[P.st[l.j]][0]),l.arr,'')}
+    else if(l.type==='walkEnd'){if((l.m||0)>15)h+=walk(`${fmtDur(l.ms)} à pied (${fmtM(l.m||0)})`,C(l))}});
+  h+=node('end',esc(B&&B.label||'Arrivée'),j.arr,'',B&&B.addr?esc(B.addr):'');
+  return `<div class="tl">${h}</div>`}
+let stepsOpen=true;
 function renderRoute(){
   if(mode!=='route')return;const now=Date.now(),A=resolvePt(RA),B=resolvePt(RB);let h='';
   if(!TT)h='<div class="empty">Horaires théoriques indisponibles.</div>';
@@ -1502,7 +1538,7 @@ function renderRoute(){
     h+=`<div class="hero" data-fk="h${esc(fkOf(j))}">${tagsH(TG[rSel])}<div class="hd"><b>${fmtDur(j.arr-j.ready)}</b><span>Arrivée ${hm(j.arr)}${j.deadline?` · ${Math.round((j.deadline-j.arr)/60000)} min d'avance`:''}</span></div>
       <span class="go1">${topOf(j)}${j.rides>1?` · ${j.rides-1} correspondance${j.rides>2?'s':''}`:''}</span><span class="legs">${legHtml(j)}</span>${wxNote(j)}${al}
       <div class="acts"><button class="gob" type="button" data-nav0="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4.5 20.3l.7.7L12 18l6.8 3 .7-.7z" fill="currentColor"/></svg><span>Démarrer</span></button><button class="btn" type="button" data-a="prog">Programmer</button></div>
-      <details id="rsteps"${stepsOpen?' open':''}><summary>Voir les étapes</summary><div class="steps">${stepsHtml(j).map(([a,b,t,ride])=>`<div class="step${ride?' ride':''}"><span class="st-t">${t?hm(t):''}</span><span><span class="ttl">${a}</span>${b?`<span class="sub2" style="white-space:normal">${b}</span>`:''}</span></div>`).join('')}</div>
+      <details id="rsteps"${stepsOpen?' open':''}><summary>Étapes du trajet</summary>${tlHtml(j)}
       ${A&&B?`<a class="btn sm" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&origin=${A.lat.toFixed(5)},${A.lon.toFixed(5)}&destination=${B.lat.toFixed(5)},${B.lon.toFixed(5)}&travelmode=transit" style="margin-top:10px">Comparer sur Google Maps</a>`:''}</details></div>`;
     const others=rRes.map((x,k)=>[x,k]).filter(([,k])=>k!==rSel);
     if(others.length)h+=`<h2>Autres trajets</h2><div class="list">${others.map(([x,k])=>`<button type="button" class="row opt" data-opt="${k}" data-fk="${esc(fkOf(x))}"><span class="mn" style="text-align:left"><b>${fmtDur(x.arr-x.ready)}</b></span><span>${tagsH(TG[k])}<span class="ttl ell">${topOf(x)}</span><span class="sub2">Arrivée ${hm(x.arr)}${x.rides>1?` · ${x.rides-1} correspondance${x.rides>2?'s':''}`:''}</span><span class="legs">${legHtml(x)}</span></span><span></span></button>`).join('')}</div>`;
@@ -1549,7 +1585,7 @@ function navEta(){const j=NAV.j,rs=j.legs.filter(l=>l.type==='ride');if(!rs.leng
 function navStart(){const j=rRes[rSel];if(!j)return;NAV={j,A:j.A,B:j.B,i:0,steps:navSteps(j),al:{},fol:true,t0:Date.now(),board:false};
   if(me&&NAV.steps[0].k==='exit'&&dist(me[0],me[1],j.A.lat,j.A.lon)>150)NAV.i=1;mode='nav';document.body.classList.add('navOn');
   try{if('wakeLock' in navigator)navigator.wakeLock.request('screen').then(w=>{navWL=w}).catch(()=>{})}catch(e){}
-  if(!me)locate(false);clearInterval(navT);navT=setInterval(navTick,4000);peek();refresh();navTick();navFollow(true)}
+  if(!me)locate(false);clearInterval(navT);navT=setInterval(navTick,4000);refresh();try{if(mq.matches){snapI=0;applySheet()}}catch(e){}navTick();navFollow(true)}
 function navStop(back=true){clearInterval(navT);NAV=null;document.body.classList.remove('navOn');renderNavTop();try{navWL&&navWL.release()}catch(e){}navWL=null;
   if(back){mode='route';refresh();drawJourney()}else home()}
 document.addEventListener('visibilitychange',()=>{if(NAV&&document.visibilityState==='visible'&&'wakeLock' in navigator)navigator.wakeLock.request('screen').then(w=>{navWL=w}).catch(()=>{})});
@@ -1621,6 +1657,7 @@ function renderNav(){if(!NAV)return;renderNavTop();const now=Date.now(),eta=navE
    ${NAV.better?`<div class="al"><span class="k">Meilleur trajet trouvé</span><b>Arrivée ${hm(NAV.better.arr)}, soit ${Math.round((eta-NAV.better.arr)/60000)} min plus tôt</b><span class="legs" style="margin-top:6px">${legHtml(NAV.better)}</span><button type="button" class="btn on sm" data-nav="take" style="margin-top:8px">Prendre ce trajet</button></div>`:''}
    ${missed?`<div class="al dvn"><span class="k">Correspondance compromise</span><b>Tu risques de rater ce passage.</b><button type="button" class="btn on sm" data-nav="replan" style="margin-top:8px">Recalculer depuis ma position</button></div>`:''}
    <div><h2>Étapes</h2><div class="nvs">${NAV.steps.map((s,k)=>`<button type="button" class="nvst${k<NAV.i?' done':k===NAV.i?' cur':''}${NAV.pv===k&&k!==NAV.i?' pv':''}" data-nav="pv" data-i="${k}"><i></i><span>${navLbl(s)}</span></button>`).join('')}</div></div>
+   <details class="nvtl"><summary>Trajet détaillé</summary>${tlHtml(NAV.j,new Set([NAV.steps[NAV.i].l,NAV.steps[NAV.i].r].filter(Boolean)))}</details>
    <p class="note">Touche une étape pour la voir sur la carte. Le guidage avance seul avec ta position.${NAV.i<NAV.steps.length-1?' <button type="button" class="lnk" data-nav="next">Je suis déjà à l\'étape suivante</button>':''}</p>`}
 /* aperçu : on cadre l'étape sur la carte sans changer l'étape active */
 function navPreview(k){if(!NAV)return;const s=NAV.steps[k];NAV.pv=k===NAV.i?null:k;NAV.fol=NAV.pv==null;
