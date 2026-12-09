@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-+pc6ku2g/+LsdcOxVTMdBfbgHWOoiKAd6H6xWj9cu2I='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com https://api.open-meteo.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-94MyOjcCX9/a4xB4CTeMv1frZxblAfEsQTsX7DHqGjY='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com https://api.open-meteo.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script>if(window.top!==window.self){document.documentElement.style.display='none';try{window.top.location.replace(window.location.href)}catch(e){}}
 try{var c=JSON.parse(localStorage.getItem('rouen-cfg')||'{}');if(c.theme==='dark'||c.theme==='light')document.documentElement.dataset.theme=c.theme}catch(e){}</script>
@@ -114,6 +114,7 @@ details>summary{transition:color .2s}details[open]>summary{color:var(--ink)}
 input.sw::after{transition:transform .38s cubic-bezier(.3,1.5,.5,1),width .2s}input.sw:active::after{width:30px}input.sw:checked:active::after{transform:translateX(14px)}input.sw{transition:background .3s}
 .gob:active{transform:scale(.95)}
 @media(max-width:760px){aside{transition:height .5s cubic-bezier(.25,1.15,.4,1)}}
+.occ{display:inline-flex;gap:1.5px;align-items:flex-end;margin-right:6px;vertical-align:-1px}.occ i{width:4px;border-radius:2px;background:color-mix(in srgb,var(--mut) 35%,transparent)}.occ i:nth-child(1){height:6px}.occ i:nth-child(2){height:9px}.occ i:nth-child(3){height:12px}.occ i.on{background:var(--oc)}.occ.est i.on{background:color-mix(in srgb,var(--oc) 60%,transparent)}
 .hero{border-radius:20px;background:var(--sub);border:1px solid var(--ln);padding:16px;display:grid;gap:10px;margin:4px 0 14px}
 .hero .hd{display:flex;align-items:baseline;justify-content:space-between;gap:10px}.hero .hd b{font-size:30px;font-weight:800;letter-spacing:-.5px}.hero .hd span{color:var(--mut);font-size:15px}
 .hero .go1{font-size:16px;font-weight:600}.hero .acts{margin:2px 0 0}.gob{flex:1;position:relative;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;border:0;border-radius:16px;color:#fff;font:700 17px/1 'Inter Tight',Inter,sans-serif;letter-spacing:.2px;cursor:pointer;
@@ -1099,7 +1100,7 @@ function stopBoard(){
   const rows=arr.map(({tu,x,i,dest})=>{const r=R[tu.rk],vid=tripVeh.get(tu.tk),w=here?null:walk(i);let go='';
     if(w){const lim=x.d-unc(x.d,!!vid)-w.ms-mrg*60000,left=(lim-now)/60000;
       go=left>=1?`<span class="go ok">Partir avant ${hm(lim)} · dans ${Math.floor(left)} min · ${Math.max(1,Math.round(w.ms/60000))} min à pied${w.exact?'':' (estim.)'}</span>`:left>-1.5?`<span class="go warn">Trop juste : pars maintenant en pressant le pas</span>`:`<span class="go ko">Tu ne l'auras pas</span>`}
-    const ti=D.t[tu.tk],tb=tu.rk==='90'&&ti?brOfShape(ti[0]):'',vv=vid&&V.get(vid),tag=(tb?`Branche ${BR[tb].s} · `:'')+(vv?`n° ${esc(vv.v.num)} en direct${vv.v.acc?' · ♿':''}`:'horaire prévu');
+    const ti=D.t[tu.tk],tb=tu.rk==='90'&&ti?brOfShape(ti[0]):'',vv=vid&&V.get(vid),tag=occIco(crowd(tu.rk,tu.tk,x.d))+(tb?`Branche ${BR[tb].s} · `:'')+(vv?`n° ${esc(vv.v.num)} en direct${vv.v.acc?' · ♿':''}`:'horaire prévu');
     return `<div class="row" data-fk="${esc(tu.tk)}" style="${cv(r)}"><span class="bdg s">${esc(r.n)}</span><span><span class="ttl ell">${esc(tu.head||r.l)}</span><span class="sub2">${tag}${x.dl!=null?' · '+delayTxt(x.dl):''}${dest?` · arrivée ${hm(dest.a)}`:''}</span></span>${mnHtml(x.d)}${go}</div>`}).join('');
   return {top:`${BACK}<div><p class="h1">${esc(S[selStop][0])}</p><div class="grp" style="margin-top:12px;gap:6px">${routesAt(gr).map(k=>`<button type="button" class="chip" data-l="${esc(k)}" style="${cv(R[k])};min-height:34px;min-width:44px;font-size:14px;border-radius:9px">${esc(R[k].n)}</button>`).join('')}</div>${accStop(gr)?'<span class="tkt acc">♿ Arrêt accessible en fauteuil</span><br>':''}${routesAt(gr).some(k=>k==='90'||/^T\d$/.test(R[k].n))?'<span class="tkt">Station métro / TEOR : distributeur de tickets en principe présent</span>':''}<div class="acts" style="margin-top:10px"><button type="button" class="btn sm" data-a="tickets">Acheter un ticket</button><button type="button" class="btn sm" data-a="routehere">Y aller</button>${(()=>{const on=favs.includes(S[selStop][0]);return `<button type="button" class="btn sm${on?' on':''}" data-fav="1" aria-pressed="${on}">${on?'★ Favori':'☆ Ajouter aux favoris'}</button>`})()}</div></div>`,
    list:`<div><h2>${dset?'Lignes directes vers '+esc(dn):'Prochains passages'}</h2>${dirBar}${here&&rows?'<p class="note">Tu es à l\'arrêt.</p>':''}${rows?`<div class="list">${rows}</div>`:(()=>{const ns=!dset&&tuOk?nextSched(gr):[];return ns.length?`<p class="note">Pas de passage en temps réel pour l'instant. Prochains départs prévus :</p><div class="list">${ns.map(x=>`<div class="row" style="grid-template-columns:auto minmax(0,1fr) auto;cursor:default"><span class="bdg s" style="${cv(R[x.rk])}">${esc(R[x.rk].n)}</span><span class="ell">${esc(typeof x.h==='number'&&D.hd?D.hd[x.h]:x.h||'')}</span><b>${dayLbl(x.t)}${hm(x.t)}</b></div>`).join('')}</div>`
@@ -1516,6 +1517,16 @@ function wxNote(j){if(!j||!WX)return '';const w=wxAt(j.leave||Date.now());if(!w)
   if(!out.length)return '';return `<span class="note wxl">${out.join(' · ').replace(/^./,c=>c.toUpperCase())}${w.p>=0.3?' : on privilégie les trajets avec moins de marche':''}</span>`}
 
 /* ---------- frise du trajet (façon GPS) : rail coloré par ligne, pointillés à pied, arrêts intermédiaires dépliables ---------- */
+/* affluence : mesurée en direct quand le bus la transmet, sinon estimée (heures de pointe, lignes fortes, gratuité du week-end) */
+const OCCL={'Vide':1,'Beaucoup de places':1,'Peu de places':2,'Places debout':2,'Très chargé':3,'Complet':3};
+function crowd(rk,tk,t){const vid=tk&&tripVeh.get(tk),o=vid&&V.get(vid);if(o&&o.v.occ&&OCCL[o.v.occ])return {l:OCCL[o.v.occ],live:true,txt:o.v.occ};
+  const d=new Date(t||Date.now()),wd=d.getDay(),m=d.getHours()*60+d.getMinutes(),r=R[rk],strong=!!r&&(rk==='90'||/^[TF]\d$/.test(r.n));
+  let l=0,why='';if(wd>=1&&wd<=5){if(m>=435&&m<=525||m>=990&&m<=1125){l=strong?3:2;why='heure de pointe'}else if(m>=705&&m<=825&&strong){l=2;why='pause de midi'}}
+  else if(wd===6&&m>=840&&m<=1140&&strong){l=2;why='samedi après-midi, transports gratuits'}
+  else if(wd===0&&d.getMonth()===11&&d.getDate()<=24&&m>=840&&m<=1110&&strong){l=2;why='dimanche de décembre, transports gratuits'}
+  return l?{l,live:false,txt:(l===3?'Souvent bondé':'Souvent chargé')+' ('+why+')'}:null}
+function occIco(c){if(!c||(!c.live&&c.l<2))return '';const col=c.l===3?'#e5484d':c.l===2?'#d9962a':'#2fbf71';
+  return `<span class="occ${c.live?'':' est'}" title="${esc(c.txt)}${c.live?' · mesuré en direct':' · estimation'}" aria-label="${esc(c.txt)}" style="--oc:${col}">${[1,2,3].map(k=>`<i class="${k<=c.l?'on':''}"></i>`).join('')}</span>`}
 function tlHtml(j,cur){const L=j.legs,A=j.A,B=j.B,now=Date.now();let h='',t=j.leave||j.ready;const C=x=>cur&&cur.has(x)?' cur':'';
   const node=(k,name,tm,x,sub)=>`<div class="tn ${k}${x||''}"><i></i><span class="tnn">${name}${sub?`<small>${sub}</small>`:''}</span><span class="tnt">${tm!=null?hm(tm):''}</span></div>`;
   const walk=(txt,x)=>`<div class="ts walk${x||''}"><i></i><span class="tsc">${txt}</span></div>`;
@@ -1532,7 +1543,7 @@ function tlHtml(j,cur){const L=j.legs,A=j.A,B=j.B,now=Date.now();let h='',t=j.le
       const mid=[];for(let x=l.bj+1;x<l.j;x++)mid.push(`<li><span>${esc(S[P.st[x]][0])}</span><span>${hm(tAt(P,l.tr,x,false))}</span></li>`);
       const tl=tripsOn(l.pi,now),nxt=[];let q=firstTrip(P,tl,l.bj,l.dep+30000);while(q>=0&&q<tl.length&&nxt.length<2){nxt.push(tAt(P,tl[q],l.bj,true));q++}
       h+=`<div class="ts ride${C(l)}" style="--lc:${hex(r.c)}"><i></i><div class="tsc"><div class="trh"><span class="bdg s" style="${cv(r)}">${esc(r.n)}</span><span class="ell">${esc(hd)}</span><b class="trt">${hm(l.dep)}</b></div>
-        <span class="sub2">${vid&&V.get(vid)?`n° ${esc(V.get(vid).v.num)} en direct`:tu?'temps réel':'prévu'}${tu&&tu.dl0!=null?' · '+delayTxt(tu.dl0):''}${nxt.length?` · aussi à ${nxt.map(hm).join(', ')}`:''}</span>
+        <span class="sub2">${occIco(crowd(P.rk,l.tr.tk,l.dep))}${vid&&V.get(vid)?`n° ${esc(V.get(vid).v.num)} en direct`:tu?'temps réel':'prévu'}${tu&&tu.dl0!=null?' · '+delayTxt(tu.dl0):''}${nxt.length?` · aussi à ${nxt.map(hm).join(', ')}`:''}</span>
         ${n>1?`<details class="tmid"><summary>${n} arrêts · ${fmtDur(l.arr-l.dep)}</summary><ul>${mid.join('')}</ul></details>`:`<span class="sub2">1 arrêt · ${fmtDur(l.arr-l.dep)}</span>`}</div></div>`;
       h+=node('stop',esc(S[P.st[l.j]][0]),l.arr,'')}
     else if(l.type==='walkEnd'){if((l.m||0)>15)h+=walk(`${fmtDur(l.ms)} à pied (${fmtM(l.m||0)})`,C(l))}});
@@ -1666,7 +1677,7 @@ function navCur(ix){const live=ix==null||ix===NAV.i,s=NAV.steps[ix==null?NAV.i:i
     else if(s.r){const dep=navDep(s.r),r=R[PAT[s.r.pi].rk],sl=dTo!=null?dep-now-navMs(dTo,s.veh):dep-now;bg=sl>120000?'#1f6f43':sl>0?'#9a5b00':'#b42318';
       sub+=` · <b>${esc(r.n)}</b> à ${hm(dep)}${sl>120000?' : tu as le temps':sl>0?' : presse le pas':' : tu risques de le rater'}`}}
   else if(s.k==='wait'){const P=PAT[s.r.pi],r=R[P.rk],dep=navDep(s.r),m=Math.round((dep-now)/60000),vid=tripVeh.get(s.r.tr.tk),hd=P.h>=0?D.hd[P.h]:r.l;
-    ico=`<span class="bdg" style="${cv(r)}">${esc(r.n)}</span>`;big=`Attends le ${esc(r.n)} vers ${esc(hd)}`;sub=`${esc(S[P.st[s.r.bj]][0])} · ${m<=0?'à l\'approche':m===1?'dans 1 min':'dans '+m+' min'} (${hm(dep)})${vid?' · n° '+esc(V.get(vid)?V.get(vid).v.num:''):''}`;bg=m<=1?'#9a5b00':'#14438f'}
+    ico=`<span class="bdg" style="${cv(r)}">${esc(r.n)}</span>`;big=`Attends le ${esc(r.n)} vers ${esc(hd)}`;{const c=crowd(P.rk,s.r.tr.tk,dep);if(c&&c.l>=2)sub=c.live?(c.l===3?'Bondé en ce moment · ':'Chargé en ce moment · '):(c.l===3?'Souvent bondé à cette heure · ':'Souvent chargé à cette heure · ')}sub=(sub||'')+`${esc(S[P.st[s.r.bj]][0])} · ${m<=0?'à l\'approche':m===1?'dans 1 min':'dans '+m+' min'} (${hm(dep)})${vid?' · n° '+esc(V.get(vid)?V.get(vid).v.num:''):''}`;bg=m<=1?'#9a5b00':'#14438f'}
   else if(s.k==='ride'){const P=PAT[s.r.pi],r=R[P.rk],rem=live?navRem(s.r):s.r.j-s.r.bj;ico=`<span class="bdg" style="${cv(r)}">${esc(r.n)}</span>`;
     big=rem===0?`Descends ici : ${esc(S[P.st[s.r.j]][0])}`:rem===1?`Descends au prochain arrêt`:`Descends à ${esc(S[P.st[s.r.j]][0])}`;sub=rem===0?`Arrivée ${hm(navArrR(s.r))}`:`${rem===1?esc(S[P.st[s.r.j]][0])+' · 1 arrêt':rem+' arrêts'} · ${hm(navArrR(s.r))}`;bg=rem<=1?'#9a5b00':'#14438f'}
   else{ico=navIco.flag;big=live?'Tu es arrivé':'Arrivée';sub=esc(NAV.B.label||'')}
