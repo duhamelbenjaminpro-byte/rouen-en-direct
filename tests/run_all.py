@@ -83,7 +83,7 @@ async def main():
         for fld,box,txt in [('#ra','#sa','Théâtre des Arts'),('#rb','#sb','Hôtel de Ville')]:
             await pg.fill(fld,txt);await pg.wait_for_timeout(600);await pg.locator(box+' [data-k]',has_text=txt).first.click();await pg.wait_for_timeout(300)
         await pg.wait_for_timeout(5000)
-        nopt=await pg.locator('#rres .opt, #rres [data-o]').count()
+        nopt=await pg.locator('#rres .hero, #rres .opt').count()
         ok('Itinéraire calculé (Théâtre des Arts → Hôtel de Ville)',nopt>0,f'{nopt} options')
         await pg.evaluate("document.querySelector('#paneR [data-a=home]').click()");await pg.wait_for_timeout(400)
         # 7. réglages
