@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-WaQk3kcCqMp2AIF6WlNMsAYmVbRlPssNrZr812OeYmw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com https://api.open-meteo.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-IF0vYNzHxI7AY6xftUWbuyH5W09GhYtTwbfOaLIkUcI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com https://api.open-meteo.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script>if(window.top!==window.self){document.documentElement.style.display='none';try{window.top.location.replace(window.location.href)}catch(e){}}
 try{var c=JSON.parse(localStorage.getItem('rouen-cfg')||'{}');if(c.theme==='dark'||c.theme==='light')document.documentElement.dataset.theme=c.theme}catch(e){}</script>
@@ -73,10 +73,6 @@ body.navOn .bar{display:none}.nvh{display:flex;align-items:center;justify-conten
 .ctl{position:fixed;z-index:1000;right:16px;bottom:calc(24px + var(--sheet));display:flex;flex-direction:column;gap:10px;transition:bottom .3s,opacity .2s}body.tall .ctl{opacity:0;pointer-events:none}
 .ctl button{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--ln)}
 .ctl svg{width:20px;height:20px}
-#layP{position:fixed;z-index:1001;right:76px;bottom:calc(24px + var(--sheet));width:min(320px,calc(100vw - 96px));max-height:calc(100vh - var(--sheet) - 140px);overflow:auto;border-radius:20px;padding:14px;display:grid;gap:4px;border:1px solid var(--ln)}
-.tags{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:3px}.tag{font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--sub);color:var(--mut)}.tag.ok{background:#0b7d4a;color:#fff}.tag.warn{background:#9a5b00;color:#fff}
-#layP[hidden]{display:none}#layP .lyh{font-size:15px;margin:0 0 4px}.ctl #layP button{width:auto;height:auto;min-height:40px;border-radius:12px;padding:0 14px;display:inline-flex;align-items:center;justify-self:start}#layP .srow{padding:8px 2px;min-height:44px}#layP .btn{margin-top:6px}
-.lyNet .leaflet-all-pane,.lyNet .leaflet-stopsP-pane,.lyVeh .vi.vh,.lyVeh .leaflet-veh-pane,.lyVeh .leaflet-vtr-pane,.lyDv .leaflet-dv-pane,.lyDv .leaflet-dvl-pane,.lyPl .leaflet-homeP-pane{display:none}
 .ctl .grp2{display:flex;flex-direction:column;border-radius:24px;overflow:hidden}
 .ctl .grp2 button{border-radius:0;box-shadow:none;border:0;background:none}
 .ctl .grp2 button+button{border-top:1px solid var(--ln)}
@@ -85,17 +81,7 @@ body.navOn .bar{display:none}.nvh{display:flex;align-items:center;justify-conten
 .leaflet-bottom{bottom:var(--sheet);transition:bottom .3s}
 </style>
 <div class="ctl">
-  <button type="button" class="glass" id="layb" aria-expanded="false" aria-controls="layP" aria-label="Calques de la carte"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 8l10 5 10-5z"/><path d="M2 13l10 5 10-5"/><path d="M2 18l10 5 10-5" opacity=".5"/></svg></button>
-  <div id="layP" class="glass" hidden role="dialog" aria-label="Calques">
-    <b class="lyh">Sur la carte</b>
-    <label class="srow"><div class="st"><b>Lignes et arrêts</b><small>Décoche pour une carte normale</small></div><input type="checkbox" class="sw" data-ly="net"></label>
-    <label class="srow"><div class="st"><b>Bus et trams en direct</b></div><input type="checkbox" class="sw" data-ly="veh"></label>
-    <label class="srow"><div class="st"><b>Perturbations</b><small>Déviations, arrêts non desservis</small></div><input type="checkbox" class="sw" data-ly="dv"></label>
-    <label class="srow"><div class="st"><b>Mes lieux</b></div><input type="checkbox" class="sw" data-ly="pl"></label>
-    <label class="srow"><div class="st"><b>Vélos Lovélo</b><small>Vélos disponibles par station</small></div><input type="checkbox" class="sw" id="bikeb"></label>
-    <button type="button" class="btn sm" id="layLines">Choisir les lignes affichées…</button>
-    <p class="note" style="margin:6px 0 0">En itinéraire et en navigation, la carte garde ce dont tu as besoin.</p>
-  </div>
+  <button type="button" class="glass" id="bikeb" aria-pressed="false" aria-label="Vélos Lovélo en libre-service"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="17" r="3.5"/><circle cx="18.5" cy="17" r="3.5"/><path d="M5.5 17 9 9h6l3.5 8M9 9 7.5 6H5.5M15 9l-3 8h-6.5"/></svg></button>
   <button type="button" class="glass" id="gear" aria-label="Réglages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   <div class="grp2 glass zbtn"><button type="button" id="zin" aria-label="Zoomer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button><button type="button" id="zout" aria-label="Dézoomer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14"/></svg></button></div>
   <button type="button" class="glass" id="loc" aria-label="Me localiser"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></svg></button>
@@ -384,14 +370,12 @@ input.sw:focus-visible{outline:2px solid #2f6bff;outline-offset:2px}
       </div>
       <div class="seg"><button type="button" class="on" data-w="now">Maintenant</button><button type="button" data-w="dep">Partir à</button><button type="button" data-w="arr">Arriver à</button></div>
       <div class="fld" id="rtime" hidden><input type="datetime-local" id="rdt" aria-label="Date et heure"></div>
-      <div><span class="lbl" id="rvehl">En plus des transports</span><div class="seg" role="group" aria-labelledby="rvehl"><button type="button" data-veh="foot">À pied</button><button type="button" data-veh="trott">Trottinette</button><button type="button" data-veh="velo">Vélo</button></div>
-        <div class="fld" id="rvkw" hidden style="margin-top:8px"><label class="inl">Vitesse moyenne <input type="number" id="rvk" min="5" max="45" step="1" inputmode="numeric" style="width:70px"> km/h</label><span class="note" style="margin:0">feux et arrêts compris, pas la vitesse max</span></div>
-        <div class="seg" id="rvsw" hidden role="group" aria-label="Où utiliser le véhicule" style="margin-top:8px"><button type="button" data-vs="start">Jusqu'à l'arrêt</button><button type="button" data-vs="end">Depuis l'arrêt</button><button type="button" data-vs="both">Les deux</button></div></div>
+
       <details id="rstops"><summary>Choisir mes arrêts ou ma ligne</summary>
         <div class="fld"><input id="rbd" placeholder="Monter à (arrêt) — automatique" autocomplete="off" aria-label="Arrêt de montée"></div><div class="list sug" id="sbd" hidden></div>
         <div class="fld"><select id="rln" aria-label="Ligne à prendre depuis cet arrêt"><option value="">Ligne : la plus rapide</option></select></div>
         <div class="fld"><input id="ral" placeholder="Descendre à (arrêt) — automatique" autocomplete="off" aria-label="Arrêt de descente"></div><div class="list sug" id="sal" hidden></div>
-        <p class="note">Laisse vide pour que l'appli choisisse. Avec un véhicule, elle regarde tous les arrêts à moins de 5 km. Exemple : T2 jusqu'à Mont-Riboudet puis trottinette → « Descendre à : Mont-Riboudet » et « Depuis l'arrêt ».</p></details>
+        <p class="note">Laisse vide pour que l'appli choisisse.</p></details>
       <div class="fld" style="gap:12px">
         <label class="inl">Marche <select id="rspd"><option value="3.5">Lente</option><option value="4.5">Normale</option><option value="6">Rapide</option></select></label>
         <label class="inl">Marge à l'arrivée <select id="ram"><option value="0">0 min</option><option value="2">2 min</option><option value="3">3 min</option><option value="5">5 min</option></select></label>
@@ -476,7 +460,7 @@ input.sw:focus-visible{outline:2px solid #2f6bff;outline-offset:2px}
 <script src="vendor/leaflet.polylineoffset.js"></script>
 <script>
 {
-let cfg={theme:'auto',hideHS:true,lead:10};try{{const raw=JSON.parse(localStorage.getItem('rouen-cfg')||'{}')||{},T={theme:v=>['auto','light','dark'].includes(v),hideHS:v=>typeof v==='boolean',lead:v=>Number.isFinite(v)&&v>=0&&v<=120,hide:v=>Array.isArray(v)&&v.every(x=>typeof x==='string'),onlyFav:v=>typeof v==='boolean',acc:v=>typeof v==='boolean',bikes:v=>typeof v==='boolean',ly:v=>!!v&&typeof v==='object'&&!Array.isArray(v)};for(const k of Object.keys(T))if(Object.prototype.hasOwnProperty.call(raw,k)&&T[k](raw[k]))cfg[k]=raw[k]}}catch(e){}
+let cfg={theme:'auto',hideHS:true,lead:10};try{{const raw=JSON.parse(localStorage.getItem('rouen-cfg')||'{}')||{},T={theme:v=>['auto','light','dark'].includes(v),hideHS:v=>typeof v==='boolean',lead:v=>Number.isFinite(v)&&v>=0&&v<=120,hide:v=>Array.isArray(v)&&v.every(x=>typeof x==='string'),onlyFav:v=>typeof v==='boolean',acc:v=>typeof v==='boolean',bikes:v=>typeof v==='boolean'};for(const k of Object.keys(T))if(Object.prototype.hasOwnProperty.call(raw,k)&&T[k](raw[k]))cfg[k]=raw[k]}}catch(e){}
 const saveCfg=()=>{try{localStorage.setItem('rouen-cfg',JSON.stringify(cfg))}catch(e){}};
 if(!Array.isArray(cfg.hide))cfg.hide=[];
 /* lignes affichées sur la carte : la ligne ouverte reste toujours visible */
@@ -678,13 +662,13 @@ function paint(o){
     pe=hs||st==='dim'; /* bus estompés ou masqués : le toucher passe à la carte */
   const z=map.getZoom(),full=st==='sel'||st==='line'||onBoard===v.id,tier=full?'f':z<13.5?'p':z<15.5?'i':'f';
   if(tier==='p'){const r=R[v.rk],lb=shortName(r),pw=Math.max(22,10+lb.length*7),ik='p|'+[st,v.stale,v.rk,lb].join('|');
-    if(ik!==o.ik){o.m.setIcon(L.divIcon({className:'vi vh',iconSize:[pw,18],iconAnchor:[pw/2,9],html:`<div class="vp ${st}${v.stale?' stale':''}" style="${cv(r)}">${esc(lb)}</div>`}));o.ik=ik}
+    if(ik!==o.ik){o.m.setIcon(L.divIcon({className:'vi',iconSize:[pw,18],iconAnchor:[pw/2,9],html:`<div class="vp ${st}${v.stale?' stale':''}" style="${cv(r)}">${esc(lb)}</div>`}));o.ik=ik}
     {const el=o.m.getElement();if(el){const v2=pe?'none':'';if(el.style.pointerEvents!==v2)el.style.pointerEvents=v2}}
     o.m.setZIndexOffset(st==='dim'?0:1000);return}
   const b=baseW(),w0=st==='sel'?Math.max(58,b+16):st==='line'?Math.max(40,b+8):st==='dim'?Math.max(18,Math.round(b*.65)):b;
   const r=R[v.rk],K=KIND[kindOf(r)],h=Math.round(w0*.625),w=Math.round(h*K.r),br=brOf(v),ob=onBoard===v.id,ik=[tier,st,w,!!o.left,v.stale,v.rk,br,ob,o.hd!=null].join('|');
   if(ik!==o.ik){const [tx,tw,ty,th]=K.t,lbl=st!=='dim';
-    o.m.setIcon(L.divIcon({className:'vi vh',iconSize:[w,h],iconAnchor:[w/2,h/2],html:`<div class="bus ${st}${ob?' ob':''}${o.left?' l':''}${v.stale?' stale':''}" style="${cv(r)};--w:${w}px;--h:${h}px;--tx:${tx}%;--txl:${100-tx-tw}%;--tw:${tw}%;--ty:${ty}%;--th:${th}%">${K.svg}${lbl?`<b>${esc(br?BR[br].s:shortName(r))}</b>`:''}${lbl&&tier==='f'&&o.hd!=null?`<i class="dir" style="--hd:${Math.round(o.hd)}deg"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3 20 20 12 16 4 20z"/></svg></i>`:''}${ob?`<span class="tag tme">Toi · n° ${esc(v.num)}</span>`:st==='sel'?`<span class="tag">n° ${esc(v.num)}</span>`:''}</div>`}));o.ik=ik}
+    o.m.setIcon(L.divIcon({className:'vi',iconSize:[w,h],iconAnchor:[w/2,h/2],html:`<div class="bus ${st}${ob?' ob':''}${o.left?' l':''}${v.stale?' stale':''}" style="${cv(r)};--w:${w}px;--h:${h}px;--tx:${tx}%;--txl:${100-tx-tw}%;--tw:${tw}%;--ty:${ty}%;--th:${th}%">${K.svg}${lbl?`<b>${esc(br?BR[br].s:shortName(r))}</b>`:''}${lbl&&tier==='f'&&o.hd!=null?`<i class="dir" style="--hd:${Math.round(o.hd)}deg"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3 20 20 12 16 4 20z"/></svg></i>`:''}${ob?`<span class="tag tme">Toi · n° ${esc(v.num)}</span>`:st==='sel'?`<span class="tag">n° ${esc(v.num)}</span>`:''}</div>`}));o.ik=ik}
   {const el=o.m.getElement();if(el){const v2=pe?'none':'';if(el.style.pointerEvents!==v2)el.style.pointerEvents=v2}}
   o.m.setZIndexOffset(ob?3500:st==='sel'?3000:st==='line'?2000:st==='dim'?0:1000);
 }
@@ -856,7 +840,7 @@ function status(){if(!navigator.onLine){pill.className='live err';stat.textConte
     else{pill.className='live ok';stat.innerHTML=`<span class="lv">En direct · </span>${a} s`;pill.title=`${V.size} véhicules · données d'il y a ${a} s`}}}
 addEventListener('offline',()=>{status();toast('Connexion perdue : positions figées','warn',3000)});
 addEventListener('online',()=>{fails=0;tuFails=0;clearTimeout(tPos);clearTimeout(tTu);pollPos();pollTu();toast('Connexion rétablie','',1600)});
-function tick(){status();document.querySelectorAll('[data-ts]').forEach(n=>{n.textContent=ago(+n.dataset.ts)});document.querySelectorAll('[data-in]').forEach(n=>{n.textContent=inMin(+n.dataset.in)});document.querySelectorAll('[data-mn]').forEach(n=>{n.textContent=mins(+n.dataset.mn)})}
+function tick(){status();document.querySelectorAll('[data-ts]').forEach(n=>{n.textContent=ago(+n.dataset.ts)});document.querySelectorAll('[data-in]').forEach(n=>{n.textContent=inMin(+n.dataset.in)});document.querySelectorAll('[data-mn]').forEach(n=>{fxRoll(n,mins(+n.dataset.mn))})}
 setInterval(tick,1000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){pollPos();pollTu()}});
 
@@ -1062,7 +1046,7 @@ function stopBoard(){
     if(w){const lim=x.d-unc(x.d,!!vid)-w.ms-mrg*60000,left=(lim-now)/60000;
       go=left>=1?`<span class="go ok">Partir avant ${hm(lim)} · dans ${Math.floor(left)} min · ${Math.max(1,Math.round(w.ms/60000))} min à pied${w.exact?'':' (estim.)'}</span>`:left>-1.5?`<span class="go warn">Trop juste : pars maintenant en pressant le pas</span>`:`<span class="go ko">Tu ne l'auras pas</span>`}
     const ti=D.t[tu.tk],tb=tu.rk==='90'&&ti?brOfShape(ti[0]):'',vv=vid&&V.get(vid),tag=(tb?`Branche ${BR[tb].s} · `:'')+(vv?`n° ${esc(vv.v.num)} en direct${vv.v.acc?' · ♿':''}`:'horaire prévu');
-    return `<div class="row" style="${cv(r)}"><span class="bdg s">${esc(r.n)}</span><span><span class="ttl ell">${esc(tu.head||r.l)}</span><span class="sub2">${tag}${x.dl!=null?' · '+delayTxt(x.dl):''}${dest?` · arrivée ${hm(dest.a)}`:''}</span></span>${mnHtml(x.d)}${go}</div>`}).join('');
+    return `<div class="row" data-fk="${esc(tu.tk)}" style="${cv(r)}"><span class="bdg s">${esc(r.n)}</span><span><span class="ttl ell">${esc(tu.head||r.l)}</span><span class="sub2">${tag}${x.dl!=null?' · '+delayTxt(x.dl):''}${dest?` · arrivée ${hm(dest.a)}`:''}</span></span>${mnHtml(x.d)}${go}</div>`}).join('');
   return {top:`${BACK}<div><p class="h1">${esc(S[selStop][0])}</p><div class="grp" style="margin-top:12px;gap:6px">${routesAt(gr).map(k=>`<button type="button" class="chip" data-l="${esc(k)}" style="${cv(R[k])};min-height:34px;min-width:44px;font-size:14px;border-radius:9px">${esc(R[k].n)}</button>`).join('')}</div>${accStop(gr)?'<span class="tkt acc">♿ Arrêt accessible en fauteuil</span><br>':''}${routesAt(gr).some(k=>k==='90'||/^T\d$/.test(R[k].n))?'<span class="tkt">Station métro / TEOR : distributeur de tickets en principe présent</span>':''}<div class="acts" style="margin-top:10px"><button type="button" class="btn sm" data-a="tickets">Acheter un ticket</button><button type="button" class="btn sm" data-a="routehere">Y aller</button>${(()=>{const on=favs.includes(S[selStop][0]);return `<button type="button" class="btn sm${on?' on':''}" data-fav="1" aria-pressed="${on}">${on?'★ Favori':'☆ Ajouter aux favoris'}</button>`})()}</div></div>`,
    list:`<div><h2>${dset?'Lignes directes vers '+esc(dn):'Prochains passages'}</h2>${dirBar}${here&&rows?'<p class="note">Tu es à l\'arrêt.</p>':''}${rows?`<div class="list">${rows}</div>`:(()=>{const ns=!dset&&tuOk?nextSched(gr):[];return ns.length?`<p class="note">Pas de passage en temps réel pour l'instant. Prochains départs prévus :</p><div class="list">${ns.map(x=>`<div class="row" style="grid-template-columns:auto minmax(0,1fr) auto;cursor:default"><span class="bdg s" style="${cv(R[x.rk])}">${esc(R[x.rk].n)}</span><span class="ell">${esc(typeof x.h==='number'&&D.hd?D.hd[x.h]:x.h||'')}</span><b>${dayLbl(x.t)}${hm(x.t)}</b></div>`).join('')}</div>`
       :`<div class="empty">${tuOk?(dset?'Aucune ligne directe prochainement : ouvre l\'itinéraire Google Maps pour les correspondances.':'Aucun passage prévu prochainement.'):'Horaires temps réel en chargement…'}</div>`})()}</div>`+dayTable(gr)+alertHtml(alertsFor(routesAt(gr),gr))};
@@ -1105,9 +1089,30 @@ function nearHtml(){if(!me||mode||selLine||selStop!=null||onBoard)return '';cons
   const b=nearC.best;if(!b)return '';const walk=Math.max(1,Math.round(wMs(b.d*1.3)/60000));
   return `<div class="nearw"><div class="nearh"><span>Autour de toi</span><button type="button" class="nlink" data-a="overview">Tout le réseau</button></div>
     <button type="button" class="row fav near" data-s="${b.i}"><span><span class="ttl ell">${esc(S[b.i][0])} <small>· ${walk} min à pied</small></span><span class="fdl">${b.dp.map(({tu,x})=>`<span class="fd" style="${cv(R[tu.rk])}"><b>${esc(R[tu.rk].n)}</b><span class="ell">${esc(tu.head||'')}</span><em>${esc(mins(x.d))}<i>min</i></em></span>`).join('')}</span></span></button></div>`}
-let lastTop='',lastList=null;
-function render(){document.body.classList.toggle('fsS',mode==='settings');setTimeout(()=>{try{syncHist();if(mq.matches&&snapI===0){const h=sheetH(),c=parseFloat(sheet.style.getPropertyValue('--sh-h'))||0;if(Math.abs(h-c)>2)applySheet()}}catch(e){}},0);
-  try{updFree()}catch(e){}try{applyLayers()}catch(e){}
+
+/* ---------- mouvement : chiffres qui roulent, lignes qui glissent, transitions douces (désactivé si « réduire les animations ») ---------- */
+const RM=matchMedia('(prefers-reduced-motion: reduce)'),SPR='cubic-bezier(.2,.9,.25,1)';
+function fxRoll(el,txt){if(el.textContent===txt)return;const old=el.textContent;if(RM.matches||!el.isConnected||!old){el.textContent=txt;return}
+  const up=!(+txt>+old);el.textContent='';const w=document.createElement('span');w.className='rlw';const a=document.createElement('span'),b=document.createElement('span');a.textContent=old;b.textContent=txt;a.className='rlo';w.append(a,b);el.append(w);
+  const d=up?-1:1,o={duration:420,easing:SPR,fill:'both'};
+  a.animate([{transform:'translateY(0)',opacity:1,filter:'blur(0)'},{transform:`translateY(${d*70}%)`,opacity:0,filter:'blur(3px)'}],o);
+  b.animate([{transform:`translateY(${-d*70}%)`,opacity:0,filter:'blur(3px)'},{transform:'translateY(0)',opacity:1,filter:'blur(0)'}],o).onfinish=()=>{if(w.isConnected&&el.contains(w))el.textContent=txt}}
+function fxSnap(root){if(RM.matches)return null;const m=new Map();root.querySelectorAll('[data-fk]').forEach(e=>{const r=e.getBoundingClientRect(),n=e.querySelector('[data-mn]');m.set(e.dataset.fk,{t:r.top,n:n?n.textContent:null})});return m}
+function fxPlay(root,old){if(!old)return;root.querySelectorAll('[data-fk]').forEach(e=>{const o=old.get(e.dataset.fk),r=e.getBoundingClientRect();
+  if(!o){if(old.size)e.animate([{opacity:0,transform:'translateY(10px) scale(.98)',filter:'blur(4px)'},{opacity:1,transform:'none',filter:'blur(0)'}],{duration:360,easing:SPR});return}
+  const dy=o.t-r.top;if(Math.abs(dy)>1)e.animate([{transform:`translateY(${dy}px)`},{transform:'none'}],{duration:460,easing:SPR});
+  const n=e.querySelector('[data-mn]');if(n&&o.n!=null&&n.textContent!==o.n){const t=n.textContent;n.textContent=o.n;fxRoll(n,t)}})}
+function fxEnter(el){if(RM.matches||!el)return;el.animate([{opacity:0,transform:'translateY(12px)',filter:'blur(6px)'},{opacity:1,transform:'none',filter:'blur(0)'}],{duration:340,easing:SPR})}
+/* sélecteurs segmentés : la pastille glisse d'un choix à l'autre */
+function fxSegs(){document.querySelectorAll('.seg').forEach(g=>{if(!g.offsetWidth)return;const on=g.querySelector(':scope>button.on');let i=g.querySelector(':scope>.segi');
+  if(!on){if(i)i.style.opacity='0';return}if(!i){i=document.createElement('span');i.className='segi';i.style.transition='none';g.prepend(i);g.classList.add('fxs')}
+  i.style.width=on.offsetWidth+'px';i.style.height=on.offsetHeight+'px';i.style.transform=`translate(${on.offsetLeft}px,${on.offsetTop}px)`;i.style.opacity='1';if(i.style.transition==='none')requestAnimationFrame(()=>{i.style.transition=''})})}
+document.addEventListener('click',()=>setTimeout(fxSegs,0));addEventListener('resize',()=>setTimeout(fxSegs,50));
+let lastTop='',lastList=null,fxK='';
+function render(){const fxOld=fxSnap(panel),k0=[mode,selStop,selLine,selVeh].join('|');render0();const ch=k0!==fxK;fxK=k0;
+  if(ch)fxEnter(mode?document.querySelector('.pane:not([hidden])')||panel:panel);else fxPlay(panel,fxOld);setTimeout(fxSegs,0)}
+function render0(){document.body.classList.toggle('fsS',mode==='settings');setTimeout(()=>{try{syncHist();if(mq.matches&&snapI===0){const h=sheetH(),c=parseFloat(sheet.style.getPropertyValue('--sh-h'))||0;if(Math.abs(h-c)>2)applySheet()}}catch(e){}},0);
+  try{updFree()}catch(e){}
   paneR.hidden=mode!=='route';$('paneN').hidden=mode!=='nav';paneT.hidden=mode!=='trips';paneK.hidden=mode!=='tickets';paneS.hidden=mode!=='settings';
   if(mode){top.innerHTML='';lastTop='';list.innerHTML='';lastList='';plan.hidden=true;if(mode==='nav')renderNav();else if(mode==='route')renderRoute();else if(mode==='trips')renderTrips();else if(mode==='settings')renderSettings();else renderTickets();return}
   const c=counts(),term=fold(q.value);let t='',h='';
@@ -1303,7 +1308,7 @@ function footRoute(a,b,prof){const bk=prof==='bike',key=(bk?'b:':'')+kq(a[0],a[1
 /* véhicule perso pour rejoindre le réseau : vitesse moyenne réglable (feux et arrêts compris), temps pour garer/plier */
 const VEH={trott:{n:'Trottinette',park:30000,def:18},velo:{n:'Vélo',park:120000,def:16}};
 const vKmh={trott:+(store.vk&&store.vk.trott)||VEH.trott.def,velo:+(store.vk&&store.vk.velo)||VEH.velo.def};
-let rVs=['start','end','both'].includes(store.rvs)?store.rvs:'start',rVeh=VEH[store.rveh]?store.rveh:'foot',rBoard=null,rAlight=null,rLine='';
+let rVs='start',rVeh='foot',rBoard=null,rAlight=null,rLine='';
 const vMs=(m,v)=>m/(Math.max(5,Math.min(45,vKmh[v]))/3.6)*1000/(typeof wxSlow==='function'?wxSlow(Date.now()):1);
 /* calcule jusqu'à 4 itinéraires au départ de t (porte franchie à t) ; o = {veh, board, alight, line} */
 function planTrip(A,B,t,o={}){
@@ -1380,9 +1385,7 @@ paneR.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)retu
 });
 $('rdt').addEventListener('change',compute);
 /* véhicule, vitesse, arrêts imposés */
-function vehUi(){paneR.querySelectorAll('[data-veh]').forEach(x=>{x.classList.toggle('on',x.dataset.veh===rVeh);x.setAttribute('aria-pressed',x.dataset.veh===rVeh)});$('rvkw').hidden=$('rvsw').hidden=rVeh==='foot';paneR.querySelectorAll('[data-vs]').forEach(x=>{x.classList.toggle('on',x.dataset.vs===rVs);x.setAttribute('aria-pressed',x.dataset.vs===rVs)});if(rVeh!=='foot')$('rvk').value=String(vKmh[rVeh])}
-paneR.addEventListener('click',e=>{const b=e.target.closest('[data-veh],[data-vs]');if(!b)return;if(b.dataset.vs){rVs=b.dataset.vs;save({rvs:rVs})}else{rVeh=b.dataset.veh;save({rveh:rVeh})}vehUi();compute()});
-$('rvk').addEventListener('change',()=>{const v=Math.round(+$('rvk').value);if(!(v>=5&&v<=45)){$('rvk').value=String(vKmh[rVeh]);return}vKmh[rVeh]=v;save({vk:{trott:vKmh.trott,velo:vKmh.velo}});compute()});
+function vehUi(){}
 function lineOpts(){const set=new Set();if(rBoard)(byName.get(rBoard)||[]).forEach(s=>SPJ[s].forEach(([pi])=>set.add(PAT[pi].rk)));
   const ks=[...set].sort((a,b)=>R[a].n.localeCompare(R[b].n,'fr',{numeric:true}));if(rLine&&!set.has(rLine))rLine='';
   $('rln').innerHTML='<option value="">Ligne : la plus rapide</option>'+ks.map(k=>`<option value="${esc(k)}"${k===rLine?' selected':''}>${esc(R[k].n)} — ${esc(R[k].l||'')}</option>`).join('');$('rln').disabled=!ks.length}
@@ -1392,7 +1395,6 @@ $('rbd').addEventListener('input',()=>{if(!$('rbd').value.trim()&&rBoard){rBoard
 $('ral').addEventListener('input',()=>{if(!$('ral').value.trim()&&rAlight){rAlight=null;compute()}});
 $('rln').addEventListener('change',()=>{rLine=$('rln').value;compute()});vehUi();lineOpts();
 if(spd>8){spd=4.5;save()}if(![3.5,4.5,6].includes(spd))$('rspd').insertAdjacentHTML('beforeend',`<option value="${spd}">Mesurée (${String(spd).replace('.',',')} km/h)</option>`);$('rspd').value=String(spd);function lrnNote(){const L=store.lrn||{},w=L.foot,out=[];if(w&&w.n>=2&&Math.abs(w.v-spd)>=0.4)out.push(`<button type="button" class="btn sm" data-lrn="foot">Marche mesurée : ${w.v.toFixed(1).replace('.',',')} km/h · utiliser</button>`);
-  for(const k of ['trott','velo']){const o=L[k];if(o&&o.n>=2&&Math.abs(o.v-vKmh[k])>=1.5)out.push(`<button type="button" class="btn sm" data-lrn="${k}">${VEH[k].n} mesurée : ${Math.round(o.v)} km/h · utiliser</button>`)}
   return out.length?`<div class="acts" style="margin:6px 0">${out.join('')}</div>`:''}
 paneR.addEventListener('click',e=>{const b=e.target.closest('[data-lrn]');if(!b)return;const k=b.dataset.lrn,o=(store.lrn||{})[k];if(!o)return;
   if(k==='foot'){spd=Math.round(o.v*10)/10;save();const sel=$('rspd');if(![...sel.options].some(x=>+x.value===spd))sel.insertAdjacentHTML('beforeend',`<option value="${spd}">Mesurée (${String(spd).replace('.',',')} km/h)</option>`);sel.value=String(spd)}
@@ -1461,7 +1463,8 @@ function renderRoute(){
     h+=`<div class="list">${rRes.map((j,k)=>{const late=j.ready<now-30000,soon=(j.ready-now)/60000;
       const top=rWhen==='arr'?`Pars à ${hm(j.ready)}`:(late&&!j.tight?'Départ passé':soon<1?(j.tight?'Pars maintenant, en pressant le pas':'Pars maintenant'):`Pars dans ${Math.floor(soon)} min · ${hm(j.ready)}`);
       const tg=TG[k]||[];
-      return `<button type="button" class="row opt${k===rSel?' sel':''}" data-opt="${k}"><span class="mn" style="text-align:left"><b>${fmtDur(j.arr-j.ready)}</b></span><span>${tg.length?`<span class="tags">${tg.map(([t,c])=>`<span class="tag ${c}">${t}</span>`).join('')}</span>`:''}<span class="ttl ell">${top}</span><span class="sub2">Arrivée ${hm(j.arr)}${j.deadline?` · ${Math.round((j.deadline-j.arr)/60000)} min d'avance`:''}${j.rides>1?` · ${j.rides-1} correspondance${j.rides>2?'s':''}`:''}</span><span class="legs">${legHtml(j)}</span></span><span></span></button>`}).join('')}</div>`;
+      const fk=j.legs.filter(l=>l.type==='ride').map(l=>l.tr.tk).join('+')||'d'+(j.legs[0].veh||'w');
+      return `<button type="button" class="row opt${k===rSel?' sel':''}" data-opt="${k}" data-fk="${esc(fk)}"><span class="mn" style="text-align:left"><b>${fmtDur(j.arr-j.ready)}</b></span><span>${tg.length?`<span class="tags">${tg.map(([t,c])=>`<span class="tag ${c}">${t}</span>`).join('')}</span>`:''}<span class="ttl ell">${top}</span><span class="sub2">Arrivée ${hm(j.arr)}${j.deadline?` · ${Math.round((j.deadline-j.arr)/60000)} min d'avance`:''}${j.rides>1?` · ${j.rides-1} correspondance${j.rides>2?'s':''}`:''}</span><span class="legs">${legHtml(j)}</span></span><span></span></button>`}).join('')}</div>`;
     h+=bikeCard();
     const j=rRes[rSel],rides=j?j.legs.filter(l=>l.type==='ride'):[],dv=[...new Set(rides.map(l=>PAT[l.pi].rk).filter(rk=>detours.has(rk)||(SKP.get(rk)||new Set()).size))];
     if(dv.length){const mine=rides.flatMap(l=>{const P=PAT[l.pi],u=unservedFor(P.rk);return [S[P.st[l.bj]][0],S[P.st[l.j]][0]].filter(n=>u.includes(n))});
@@ -1470,7 +1473,7 @@ function renderRoute(){
     if(j)h+=`<div><h2>Détail</h2><div class="steps">${stepsHtml(j).map(([a,b,t,ride])=>`<div class="step${ride?' ride':''}"><span class="st-t">${t?hm(t):''}</span><span><span class="ttl">${a}</span>${b?`<span class="sub2" style="white-space:normal">${b}</span>`:''}</span></div>`).join('')}</div>
       <div class="acts" style="margin-top:12px"><button class="btn on" type="button" data-nav0="go">Démarrer</button><button class="btn" type="button" data-a="prog">Programmer ce trajet</button>${A&&B?`<a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&origin=${A.lat.toFixed(5)},${A.lon.toFixed(5)}&destination=${B.lat.toFixed(5)},${B.lon.toFixed(5)}&travelmode=transit">Comparer sur Google Maps</a>`:''}</div></div>`;
     h+=`<p class="note">Calcul sur les horaires du réseau corrigés par les retards en direct (recalculé à chaque mise à jour). Prévoit ${arrMargin} min de marge à l'arrivée et 1 min 30 d'avance à l'arrêt.</p>`}
-  rres.innerHTML=h}
+  const fo=fxSnap(rres);rres.innerHTML=h;fxPlay(rres,fo)}
 function slice(P,a,b){const sh=P.sh>=0?geo(P.sh):null,A=[S[P.st[a]][1],S[P.st[a]][2]],B=[S[P.st[b]][1],S[P.st[b]][2]];
   if(!sh){const o=[];for(let k=a;k<=b;k++)o.push([S[P.st[k]][1],S[P.st[k]][2]]);return o}
   let f=0;for(let k=0;k<a;k++){const q=proj(sh,S[P.st[k]][1],S[P.st[k]][2],f);if(q)f=q.d}
@@ -1573,7 +1576,7 @@ function navCur(){const s=NAV.steps[NAV.i],now=Date.now();let ico='',big='',sub=
     big=rem===0?`Descends ici : ${esc(S[P.st[s.r.j]][0])}`:rem===1?`Descends au prochain arrêt`:`Descends à ${esc(S[P.st[s.r.j]][0])}`;sub=rem===0?`Arrivée ${hm(navArrR(s.r))}`:`${rem===1?esc(S[P.st[s.r.j]][0])+' · 1 arrêt':rem+' arrêts'} · ${hm(navArrR(s.r))}`;bg=rem<=1?'#9a5b00':'#14438f'}
   else{ico=navIco.flag;big='Tu es arrivé';sub=esc(NAV.B.label||'')}
   return {ico,big,sub,bg}}
-function renderNavTop(){const el=$('navTop');if(!NAV){el.hidden=true;return}const c=navCur();el.hidden=false;el.style.background=c.bg;
+function renderNavTop(){const el=$('navTop');if(!NAV){el.hidden=true;el._i=-1;return}const c=navCur(),wasH=el.hidden;el.hidden=false;if(el._i!==NAV.i){const f=el._i==null||el._i<0||wasH;el._i=NAV.i;if(!RM.matches)el.animate(f?[{opacity:0,transform:'translateY(-16px) scale(.97)'},{opacity:1,transform:'none'}]:[{opacity:.2,transform:'translateX(24px)',filter:'blur(4px)'},{opacity:1,transform:'none',filter:'blur(0)'}],{duration:420,easing:SPR})}el.style.background=c.bg;
   el.innerHTML=`<span class="nvi">${c.ico}</span><span class="nvt"><span class="big">${c.big}</span><span>${c.sub}</span></span>${NAV.fol?'':'<button type="button" class="btn sm" data-nav="center">Recentrer</button>'}`}
 function renderNav(){if(!NAV)return;renderNavTop();const now=Date.now(),eta=navEta(),missed=navMissed();
   const nx=NAV.steps.slice(NAV.i+1,NAV.i+4).filter(s=>s.k!=='arrive').map(s=>{if(s.k==='wait'||s.k==='ride'){const P=PAT[s.r.pi],r=R[P.rk];return s.k==='wait'?`<span class="bdg s" style="${cv(r)}">${esc(r.n)}</span> à ${esc(S[P.st[s.r.bj]][0])}, ${hm(navDep(s.r))}`:`Descendre à ${esc(S[P.st[s.r.j]][0])}`}
@@ -1930,19 +1933,9 @@ async function bkLoad(){const now=Date.now();try{
 function bkDraw(){bkLayer.clearLayers();if(map.getZoom()<13)return;BK.forEach(s=>{if(s.bikes==null)return;const e=!s.ok||!s.bikes;
   L.marker([s.lat,s.lon],{pane:'bikeP',keyboard:false,title:'Lovélo '+s.name,icon:L.divIcon({className:'vi',iconSize:[34,22],iconAnchor:[17,11],html:`<div class="bkm${e?' e':''}"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="17" r="3.5"/><circle cx="18.5" cy="17" r="3.5"/><path d="M5.5 17 9 9h6l3.5 8M9 9 7.5 6H5.5M15 9l-3 8h-6.5"/></svg></i><b>${s.ok?s.bikes:'×'}</b></div>`})})
    .bindPopup(()=>`<div class="bkp"><b>Lovélo · ${esc(s.name)}</b><span>${s.ok?`<em>${s.bikes}</em> vélo${s.bikes>1?'s':''} · <em>${s.docks}</em> place${s.docks>1?'s':''} libre${s.docks>1?'s':''}`:'Station hors service'}</span><span class="note">Mis à jour ${ago(bkStAt)} · 30 premières minutes incluses avec l'abonnement Lovélo</span><div class="acts">${s.uri?`<a class="btn sm on" href="${esc(s.uri)}">Ouvrir Lovélo</a>`:''}<button class="btn sm" type="button" data-bkgo="${esc(s.id)}">Y aller</button></div></div>`,{closeButton:false,className:'bkpop'}).addTo(bkLayer)})}
-function bkToggle(on){cfg.bikes=on;saveCfg();$('bikeb').checked=on;clearInterval(bkT);
+function bkToggle(on){cfg.bikes=on;saveCfg();$('bikeb').classList.toggle('on',on);$('bikeb').setAttribute('aria-pressed',String(on));clearInterval(bkT);
   if(on){bkLayer.addTo(map);bkLoad();bkT=setInterval(()=>{if(!document.hidden)bkLoad()},60000)}else{map.removeLayer(bkLayer)}compute&&mode==='route'&&compute()}
-$('bikeb').addEventListener('change',()=>bkToggle($('bikeb').checked));
-/* calques : réseau, véhicules, perturbations, lieux — appliqués à l'accueil ; itinéraire, navigation et sélections montrent toujours l'utile */
-const LY=Object.assign({net:true,veh:true,dv:true,pl:true},cfg.ly||{});
-function applyLayers(){const free=!selLine&&selStop==null&&!selVeh&&mode!=='route'&&mode!=='nav',c=map.getContainer().classList;
-  c.toggle('lyNet',free&&!LY.net);c.toggle('lyVeh',free&&!LY.veh);c.toggle('lyDv',free&&!LY.dv);c.toggle('lyPl',!LY.pl&&mode!=='route'&&mode!=='nav')}
-function layOpen(o){$('layP').hidden=!o;$('layb').setAttribute('aria-expanded',String(o));$('layb').classList.toggle('on',o);if(o)document.querySelectorAll('#layP [data-ly]').forEach(x=>{x.checked=!!LY[x.dataset.ly]})}
-$('layb').addEventListener('click',e=>{e.stopPropagation();layOpen($('layP').hidden)});
-$('layP').addEventListener('change',e=>{const x=e.target.closest('[data-ly]');if(!x)return;LY[x.dataset.ly]=x.checked;cfg.ly=Object.assign({},LY);saveCfg();applyLayers()});
-$('layLines').addEventListener('click',()=>{layOpen(false);openMode('settings');setTimeout(()=>{const d=$('sLinesD');if(d){d.open=true;d.scrollIntoView({block:'start'})}},80)});
-window.addEventListener('pointerdown',e=>{if(!$('layP').hidden&&e.target.closest&&!e.target.closest('#layP,#layb'))layOpen(false)},true);map.on('click',()=>{if(!$('layP').hidden)layOpen(false)});
-map.on('dragstart zoomstart',()=>{if(!$('layP').hidden)layOpen(false)});
+$('bikeb').addEventListener('click',()=>{bkToggle(!cfg.bikes);toast(cfg.bikes?'Vélos Lovélo affichés · nombre de vélos disponibles':'Vélos Lovélo masqués','',2000)});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-bkgo]');if(!b)return;const s=BK.get(b.dataset.bkgo);if(!s)return;map.closePopup();RB={lat:s.lat,lon:s.lon,label:'Lovélo '+s.name};openMode('route')});
 if(cfg.bikes)setTimeout(()=>bkToggle(true),1500);
 map.on('zoomend',()=>{if(cfg.bikes)bkDraw()});

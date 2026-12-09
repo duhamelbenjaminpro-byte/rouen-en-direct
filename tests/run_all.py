@@ -9,7 +9,7 @@ BASE="localStorage.setItem('rouen-tour','1');localStorage.setItem('rouen-geo','o
 RES=[]
 ERGO="""(()=>{const bad=[],small=[];const sel='button,a[href],input,select,summary,[role=button],.leaflet-marker-icon,.chip,.row';
 for(const e of document.querySelectorAll(sel)){const r=e.getBoundingClientRect(),cs=getComputedStyle(e);if(r.width<1||r.height<1||cs.visibility==='hidden'||cs.display==='none'||+cs.opacity===0)continue;
-  if(r.bottom<0||r.top>innerHeight)continue;if(e.closest('.leaflet-control-attribution,.leaflet-marker-pane'))continue;if(e.matches('input[type=checkbox].sw'))continue;
+  if(r.bottom<0||r.top>innerHeight)continue;if(e.closest('.leaflet-control-attribution,.leaflet-marker-pane'))continue;{const d=e.closest('details:not([open])');if(d&&!e.matches('summary'))continue}if(e.matches('input[type=checkbox].sw'))continue;
   let W=r.width,H=r.height;for(const ps of['::before','::after']){const q=getComputedStyle(e,ps);if(q.content!=='none'&&q.position==='absolute'&&q.pointerEvents!=='none'){W=Math.max(W,parseFloat(q.width)||0);H=Math.max(H,parseFloat(q.height)||0)}}if(W<40||H<32)bad.push((e.id?'#'+e.id:e.tagName.toLowerCase()+'.'+[...e.classList].slice(0,2).join('.'))+' '+Math.round(r.width)+'×'+Math.round(r.height)+' «'+(e.innerText||e.getAttribute('aria-label')||'').trim().slice(0,20)+'»')}
 for(const e of document.querySelectorAll('#panel *, .bar *')){if(!e.childNodes.length||![...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim()))continue;const cs=getComputedStyle(e),r=e.getBoundingClientRect();if(r.width<1||cs.visibility==='hidden'||r.bottom<0||r.top>innerHeight)continue;
   const fs=parseFloat(cs.fontSize);if(fs<12)small.push(e.tagName.toLowerCase()+'.'+[...e.classList].slice(0,2).join('.')+' '+fs+'px «'+e.textContent.trim().slice(0,18)+'»')}
@@ -86,12 +86,6 @@ async def main():
         nopt=await pg.locator('#rres .opt, #rres [data-o]').count()
         ok('Itinéraire calculé (Théâtre des Arts → Hôtel de Ville)',nopt>0,f'{nopt} options')
         await pg.evaluate("document.querySelector('#paneR [data-a=home]').click()");await pg.wait_for_timeout(400)
-        # 6b. calques : décocher « Lignes et arrêts » donne une carte nue, et c'est mémorisé
-        await pg.click('#layb');await pg.wait_for_timeout(300)
-        await pg.click('label:has([data-ly=net])');await pg.wait_for_timeout(300)
-        hid=await pg.evaluate("getComputedStyle(document.querySelector('.leaflet-all-pane')).display==='none'&&JSON.parse(localStorage.getItem('rouen-cfg')).ly.net===false")
-        await pg.click('label:has([data-ly=net])');await pg.click('#layb');await pg.wait_for_timeout(300)
-        ok('Calques : réseau masquable et mémorisé',hid and await pg.evaluate("getComputedStyle(document.querySelector('.leaflet-all-pane')).display!=='none'"))
         # 7. réglages
         await pg.click('#gear');await pg.wait_for_timeout(600)
         ok('Réglages en plein écran',await pg.evaluate("document.body.classList.contains('fsS')"))
