@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-Id3tFI6+OE88JzeXCJfsASz4MEUiy4RDhZ5x0Wy3dM4=' 'sha256-59k1G5XvhgFYsDXkIL8FP1BXNz4s0disW5Ic4G3fQOI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com https://api.open-meteo.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-jzJaAiYdtUrmWNNs0sWzOSkQFDjrth1vAOqBqin+WlY=' 'sha256-SxAWV26Lpw4sn9gTVl53bVo6ArF3E7E5EXy65oxXLBU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com https://api.open-meteo.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script>if(window.top!==window.self){document.documentElement.style.display='none';try{window.top.location.replace(window.location.href)}catch(e){}}
 try{var c=JSON.parse(localStorage.getItem('rouen-cfg')||'{}');if(c.theme==='dark'||c.theme==='light')document.documentElement.dataset.theme=c.theme}catch(e){}</script>
@@ -15,6 +15,7 @@ try{var c=JSON.parse(localStorage.getItem('rouen-cfg')||'{}');if(c.theme==='dark
 <title>Rouen en direct</title>
 <link rel="stylesheet" href="vendor/leaflet.min.css">
 <link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="vendor/liquid-glass.css">
 <style>
 /* VOICE: appli de mobilité : sobre, sûre, l'attente en minutes avant tout
    IDEA: la carte est l'écran ; l'interface flotte au-dessus comme du verre
@@ -58,7 +59,9 @@ button{cursor:pointer}
  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
 #sheet.glass::after{z-index:0;background:linear-gradient(180deg,var(--lg-e1) 0%,rgba(255,255,255,0) 60px)}
 /* moteur WebGL2 : le verre dessine lui-même fond, liseré et ombre ; son canevas déborde (ombre, gonflement) */
-.lgx [data-glass-host]{overflow:visible!important;--glass-tint:light-dark(#ffffff,#15171c)}.lgx [data-glass-host]>.rip{display:none}
+.lgx .lg-native{position:absolute!important;opacity:0!important;pointer-events:none!important;width:1px!important;height:1px!important;margin:0!important}
+.lg-island{display:inline-flex;align-items:center;flex:none}.lg-island .lg-sel{width:auto;min-width:9.5rem;gap:0}.lg-wipe{margin:10px 0 4px}
+.lgx{--glass-tint:light-dark(#ffffff,#15171c)}.lgx [data-glass-host]{overflow:visible!important}.lgx [data-glass-host]>.rip{display:none}
 .lgx .seg.fxs>.segi{background:none;box-shadow:none}.lgx .glass:not(#sheet):active{transform:none}
 @media (prefers-reduced-transparency:reduce){.glass,#sheet.glass{--lg-tint:var(--solid);backdrop-filter:none!important}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -1093,9 +1096,13 @@ function consentCard(){if(!(geoMode===null||consentAsk))return '';
   return `<div class="cons"><b>Utiliser ta position ?</b><p>Pour les arrêts autour de toi, le temps de marche et savoir quand tu es à bord. Elle reste sur ton téléphone.</p>
   <div class="acts"><button class="btn sm on" type="button" data-geo="precise">Oui</button><button class="btn sm" type="button" data-geo="approx">Approximative</button><button class="btn sm" type="button" data-geo="off">Non</button></div>
   <details class="consd"><summary>En savoir plus</summary><p class="note">Rien n’est enregistré ni envoyé, sauf ton point de départ arrondi (≈ 10 m) au service de calcul piéton OpenStreetMap quand tu demandes un itinéraire. « Approximative » arrondit ta position à ≈ 500 m. Tu peux changer d’avis à tout moment (bouton cible, ou dans les réglages). Le navigateur te demandera aussi son autorisation.</p></details></div>`}
+let wipeAsk=false;
 function privacyLine(){const lab={precise:'précise',approx:'approximative',off:'désactivée'}[geoMode]||'non choisie';
-  return `<p class="note">Localisation : ${lab} · <a href="#" data-geoedit="1">modifier</a> · <a href="#" data-wipe="1">effacer mes données</a>. Tes lieux, trajets et réglages sont enregistrés uniquement dans ce navigateur. Services contactés : bus-tracker.fr (positions et horaires), OpenFreeMap (fond de carte), OpenStreetMap (marche, vélo, tracés : points arrondis à ≈ 10 m), IGN Géoplateforme (recherche d'adresse : le texte tapé), Atmo France (pollution), Lovélo (stations, si activé). Aucun cookie, aucune mesure d'audience.</p>`}
-function wipe(){if(!confirmWipe){confirmWipe=true;toast('Touche à nouveau « effacer mes données » pour confirmer','warn',4000);setTimeout(()=>{confirmWipe=false},4000);return}
+  return (wipeAsk?'<div class="lg-wipe"></div>':'')+`<p class="note">Localisation : ${lab} · <a href="#" data-geoedit="1">modifier</a> · <a href="#" data-wipe="1">effacer mes données</a>. Tes lieux, trajets et réglages sont enregistrés uniquement dans ce navigateur. Services contactés : bus-tracker.fr (positions et horaires), OpenFreeMap (fond de carte), OpenStreetMap (marche, vélo, tracés : points arrondis à ≈ 10 m), IGN Géoplateforme (recherche d'adresse : le texte tapé), Atmo France (pollution), Lovélo (stations, si activé). Aucun cookie, aucune mesure d'audience.</p>`}
+function wipe(src){if(!confirmWipe){
+    /* verre liquide : on glisse pour confirmer, plutôt que de toucher deux fois */
+    if(window.LG&&LG.slideFor&&document.documentElement.classList.contains('lgx')&&src){wipeAsk=!wipeAsk;lastList='';render();return}
+    confirmWipe=true;toast('Touche à nouveau « effacer mes données » pour confirmer','warn',4000);setTimeout(()=>{confirmWipe=false},4000);return}
   try{['rouen-live','rouen-places','rouen-trips','rouen-geo','rouen-cfg','rouen-favs','rouen-flines','rouen-tour','rouen-ld'].forEach(k=>localStorage.removeItem(k));SEC.wipe();sessionStorage.removeItem('rouen-sent')}catch(e){}stopGeo();location.reload()}
 $('geo').addEventListener('click',()=>locate(false));$('loc').addEventListener('click',()=>locate(true));
 $('pick').addEventListener('click',()=>{picking=!picking;$('pick').classList.toggle('on',picking);$('orig').textContent=picking?'Touche la carte à ton point de départ':(origin?origin.label:'Non défini')});
@@ -1289,7 +1296,7 @@ function render0(){document.body.classList.toggle('fsS',mode==='settings');setTi
   try{checkAlight()}catch(e){}t=consentCard()+boardCard()+t;if(!selLine&&selStop==null&&!term)h+=privacyLine();const st=panel.scrollTop;if(t!==lastTop){top.innerHTML=t;lastTop=t}if(h!==lastList){list.innerHTML=h;lastList=h}panel.scrollTop=st;
 }
 panel.addEventListener('click',e=>{
-  const lk=e.target.closest('a[data-geoedit],a[data-wipe]');if(lk){e.preventDefault();if(lk.dataset.wipe)wipe();else{consentAsk=true;lastTop='';render();panel.scrollTop=0}return}
+  const lk=e.target.closest('a[data-geoedit],a[data-wipe]');if(lk){e.preventDefault();if(lk.dataset.wipe)wipe(lk);else{consentAsk=true;lastTop='';render();panel.scrollTop=0}return}
   const b=e.target.closest('button');if(!b||plan.contains(b))return;
   if(b.dataset.l){q.value='';selectLine(b.dataset.l)}
   else if(b.dataset.v)selectVehicle(b.dataset.v);
@@ -2040,7 +2047,7 @@ function renderSettings(){if(mode!=='settings')return;
     :`<i class="plico home" aria-hidden="true">${ICO_HOME}</i><div class="st"><b>Domicile</b><small>Pas encore défini</small></div><button class="btn sm on" type="button" id="sAddHome">Définir</button>`;
   const ex=$('sExit');if(ex)ex.addEventListener('change',()=>{const v=Math.max(0,Math.min(30,+ex.value||0));h.exit=v;savePlaces();planCache.clear();toast('Temps de sortie : '+v+' min','',1800)});
   const ad=$('sAddHome');if(ad)ad.addEventListener('click',()=>{openMode('trips');$('plform').open=true;$('plname').value='Domicile';$('plexit').value='2';setTimeout(()=>$('plform').scrollIntoView({block:'start',behavior:'smooth'}),60)})}
-function applyTheme(){document.documentElement.dataset.theme=cfg.theme==='auto'?'':cfg.theme;const d=isDarkNow();try{$('tcol').content=d?'#0b0d10':'#f4f5f7'}catch(e){}if(d===dark)return;dark=d;
+function applyTheme(){document.documentElement.dataset.theme=cfg.theme==='auto'?'':cfg.theme;const d=isDarkNow();document.documentElement.classList.toggle('dark',d);try{$('tcol').content=d?'#0b0d10':'#f4f5f7'}catch(e){}if(d===dark)return;dark=d;
   if(GM){try{GM.setStyle(`https://tiles.openfreemap.org/styles/${dark?'dark':'positron'}`)}catch(e){}}else{location.reload();return}
   casePolys.forEach(c=>c.setStyle({color:dark?'#0f1115':'#ffffff'}))}
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(cfg.theme==='auto')applyTheme()});try{$('tcol').content=dark?'#0b0d10':'#f4f5f7'}catch(e){}
@@ -2121,7 +2128,7 @@ function bikeCard(){if(!bkRes||bkRes.k!==bkKey)return '';const b=bkRes,tot=b.arr
   <p class="note">${fmtDur(b.w1)} à pied jusqu'à <b>${esc(b.a.name)}</b> (${b.a.bikes} vélo${b.a.bikes>1?'s':''}) · ${fmtDur(b.ride)} de vélo (${b.km.toFixed(1).replace('.',',')} km) · dépose à <b>${esc(b.b.name)}</b> (${b.b.docks} place${b.b.docks>1?'s':''}) · ${fmtDur(b.w2)} à pied. Abonnement Lovélo nécessaire.</p>
   <div class="acts"><button class="btn sm" type="button" data-a="bkshow">Voir sur la carte</button>${b.a.uri?`<a class="btn sm" href="${esc(b.a.uri)}">Ouvrir Lovélo</a>`:''}</div></div>`}
 /* ---------- toasts ---------- */
-function toast(html,kind,ms=2200){const t=document.createElement('div');t.className='toast '+(kind||'');t.innerHTML=html;$('toasts').appendChild(t);setTimeout(()=>{t.classList.add('out');setTimeout(()=>t.remove(),300)},ms);t.addEventListener('click',()=>t.remove())}
+function toast(html,kind,ms=2200){if(window.LG&&LG.ok&&document.documentElement.classList.contains('lgx')&&LG.toast){const d=document.createElement('div');d.innerHTML=html;LG.toast(d.textContent.trim(),kind,ms+800);return}const t=document.createElement('div');t.className='toast '+(kind||'');t.innerHTML=html;$('toasts').appendChild(t);setTimeout(()=>{t.classList.add('out');setTimeout(()=>t.remove(),300)},ms);t.addEventListener('click',()=>t.remove())}
 /* ---------- tickets ---------- */
 let tkLang=(navigator.language||'fr').toLowerCase().startsWith('fr')?'fr':'en';
 const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent);
@@ -2161,6 +2168,12 @@ netStyle();updStops();render();pollPos();try{const go=new URLSearchParams(locati
       W={lg:'clear',lgTint:'.3',lgBlur:'7',lgOptics:O},               /* barre de recherche, pastille : dépoli pour lire le texte */
       P={lg:'clear',lgTint:'.32',lgBlur:'4',lgPull:'0',lgOptics:O},T={lg:'tinted'},
       S={lg:'clear',lgSwell:'0',lgTint:'.2',lgBlur:'2',lgExcept:'.seg>button'};
+    try{document.documentElement.classList.toggle('dark',isDarkNow())}catch(e){}
+    /* interrupteurs, listes déroulantes et notifications du kit */
+    if(LG.toaster){LG.toaster({side:'top',align:'center'});let q=0;const kit=()=>{q=0;if(!document.documentElement.classList.contains('lgx'))return;
+      document.querySelectorAll('input.sw:not(.lg-native)').forEach(i=>LG.switchFor(i));document.querySelectorAll('#sheet select:not(.lg-native)').forEach(x=>LG.selectFor(x));
+      document.querySelectorAll('.lg-wipe:not([data-m])').forEach(a=>{a.dataset.m='1';LG.slideFor(a,{label:'Glisser pour tout effacer',pending:'Effacement',success:'Effacé',fill:'bg-red-500',onConfirm:()=>{confirmWipe=true;setTimeout(wipe,500)}})})};
+      kit();new MutationObserver(()=>{if(!q)q=requestAnimationFrame(kit)}).observe(document.body,{childList:true,subtree:true})}
     LG.start([['.ctl button.glass.on,#bikeb.on',T],['.ctl button.glass,.ctl .grp2.glass',M],['.brand.glass,.srch.glass',W],['.ctab:first-child,.gob,.chip,#panel .btn.on',T],['.swp,.ctab,#panel .btn',P],['.seg>.segi',S]]);
     window.lgSet=v=>{document.documentElement.classList.toggle('lgx',!!v);LG.setEnabled(!!v)};if(!on)lgSet(false);
     /* le verre clair photographie ce qu'il courbe : en continu pendant que la carte bouge, puis une fois quand elle s'est posée
