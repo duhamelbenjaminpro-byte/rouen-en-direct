@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-el9MoCDGFdSvv4JVp2SzvmDXL34Zp7vdPPdC3QDSXrU=' 'sha256-fgbN947FJIXQSmrIJFrQarPo0crTsIQYVTdID5ZLf0E='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com https://api.open-meteo.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-zy9gn9Gp9QUNMMFmRSW70Fl8XmE/l5H19M+wsrUhV00=' 'sha256-fgbN947FJIXQSmrIJFrQarPo0crTsIQYVTdID5ZLf0E='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com https://api.open-meteo.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script>if(window.top!==window.self){document.documentElement.style.display='none';try{window.top.location.replace(window.location.href)}catch(e){}}
 try{var c=JSON.parse(localStorage.getItem('rouen-cfg')||'{}');if(c.theme==='dark'||c.theme==='light')document.documentElement.dataset.theme=c.theme}catch(e){}</script>
@@ -668,6 +668,8 @@ if(!vec){const esri=n=>`https://server.arcgisonline.com/ArcGIS/rest/services/Can
 /* ---------- feuille mobile, recentrage ---------- */
 const sheet=$('sheet'),mq=matchMedia('(max-width:760px)'),SNAPF=()=>[Math.min(.3,peekPx()/innerHeight),.45,.88];
 /* marge basse du téléphone (barre de gestes), mesurée une fois */
+/* ta position passe au-dessus de tout le reste de la carte (lieux enregistrés, arrêts, déviations) : c'est elle qu'on cherche */
+function mePane(){if(!map.getPane('meP'))map.createPane('meP').style.zIndex=690;return 'meP'}
 let sabV=null;function SAB(){if(sabV==null){try{const d=document.createElement('div');d.style.cssText='position:fixed;bottom:0;height:0;visibility:hidden;padding-bottom:env(safe-area-inset-bottom,0px)';document.body.appendChild(d);sabV=d.offsetHeight;d.remove()}catch(e){sabV=0}}return sabV}
 /* hauteur repliée : jusqu'au bas des boutons d'action (et de la carte « prochain départ » si elle est là) */
 function peekPx(){try{const c=$('top').querySelector('.cta');if(c&&panel.scrollTop<4){const sa=SAB(),v=c.getBoundingClientRect().bottom-sheet.getBoundingClientRect().top+18+sa;if(v>60&&v<400)return Math.round(v)}}catch(e){}return 128}let snapI=0;
@@ -1068,7 +1070,7 @@ addEventListener('popstate',()=>{if(histIgnore){histIgnore=false;return}goBack()
 let manual=false,meAcc=null,me=null,meWatch=null,meAccV=0;
 function drawMe(lat,lon,acc,hd){
   if(!meMark){meAcc=L.circle([lat,lon],{radius:acc||30,color:'#2f6bff',weight:1,opacity:.35,fillColor:'#2f6bff',fillOpacity:.1,interactive:false}).addTo(map);
-    meMark=L.marker([lat,lon],{icon:L.divIcon({className:'vi',html:'<div class="me"><i></i></div>',iconSize:[18,18],iconAnchor:[9,9]}),zIndexOffset:4000,keyboard:false,interactive:false}).addTo(map)}
+    meMark=L.marker([lat,lon],{pane:mePane(),icon:L.divIcon({className:'vi',html:'<div class="me"><i></i></div>',iconSize:[18,18],iconAnchor:[9,9]}),zIndexOffset:4000,keyboard:false,interactive:false}).addTo(map)}
   else{meMark.setLatLng([lat,lon]);meAcc.setLatLng([lat,lon]).setRadius(acc||30)}
   const hide=!!onBoard;meAcc.setStyle({opacity:hide?0:.35,fillOpacity:hide?0:.1});meMark.setOpacity(hide?0:1);
   const el=meMark.getElement();if(el){const i=el.querySelector('.me i');if(i){i.style.display=hd==null||isNaN(hd)?'none':'block';i.style.transform=`rotate(${hd||0}deg)`}}}
