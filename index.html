@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-CNXT964kWcWY+CkP3UQ8Qiy0uyHn3ZV2uYGXJh2O31U=' 'sha256-OAhLFFDgiF0hOjXEKBfgFLd1mxijJ2W+KiM/ARVjjuc='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com https://api.open-meteo.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-b2EtHNBvaIDy89FmAx5GhMnh+TVFB/0iPUKQ0B87Nxk=' 'sha256-tajuidk91TuhePdV4sZU2odGR1AJSqvrwjxF0BCn+K0='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com https://api.open-meteo.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script>if(window.top!==window.self){document.documentElement.style.display='none';try{window.top.location.replace(window.location.href)}catch(e){}}
 try{var c=JSON.parse(localStorage.getItem('rouen-cfg')||'{}');if(c.theme==='dark'||c.theme==='light')document.documentElement.dataset.theme=c.theme}catch(e){}</script>
@@ -655,7 +655,7 @@ let dark=isDarkNow(),GM=null;
 [['all',350],['line',420],['veh',430],['vtr',435],['stops',440]].forEach(([n,z])=>{map.createPane(n).style.zIndex=z});
 let vec=false;
 try{const c=document.createElement('canvas'),gl=c.getContext('webgl2')||c.getContext('webgl');
-  if(gl&&window.maplibregl&&L.maplibreGL){const vl=L.maplibreGL({updateInterval:16,preserveDrawingBuffer:true,style:`https://tiles.openfreemap.org/styles/${dark?'dark':'positron'}`,attribution:'<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'});/* fond de carte synchrone : après chaque recalage, on dessine tout de suite (sinon une image décalée à chaque recalage = micro-saccade) */const u0=vl._update;vl._update=function(e){u0.call(this,e);const g=this._glMap;if(!this._zooming&&g&&g.isStyleLoaded&&g.isStyleLoaded())try{g.redraw()}catch(x){}};vl.addTo(map);vec=true;
+  if(gl&&window.maplibregl&&L.maplibreGL){const vl=L.maplibreGL({updateInterval:16,preserveDrawingBuffer:cfg.lg!==false&&!!window.LG,style:`https://tiles.openfreemap.org/styles/${dark?'dark':'positron'}`,attribution:'<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'});/* fond de carte synchrone : après chaque recalage, on dessine tout de suite (sinon une image décalée à chaque recalage = micro-saccade) */const u0=vl._update;vl._update=function(e){u0.call(this,e);const g=this._glMap;if(!this._zooming&&g&&g.isStyleLoaded&&g.isStyleLoaded())try{g.redraw()}catch(x){}};vl.addTo(map);vec=true;
     const gm=vl.getMaplibreMap();GM=gm;/* motif absent du style (ex. « wood-pattern ») : image vide plutôt qu'un avertissement */gm.on('styleimagemissing',e=>{try{if(!gm.hasImage(e.id))gm.addImage(e.id,{width:1,height:1,data:new Uint8Array(4)})}catch(x){}});const hideL=()=>{try{for(const l of gm.getStyle().layers)if(/shield|poi|housenumber|aeroway|ferry/.test(l.id))gm.setLayoutProperty(l.id,'visibility','none')}catch(e){}};gm.on('load',hideL);gm.on('style.load',hideL)}}catch(e){vec=false}
 if(!vec){const esri=n=>`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_${dark?'Dark':'Light'}_Gray_${n}/MapServer/tile/{z}/{y}/{x}`;
   L.tileLayer(esri('Base'),{maxZoom:19,maxNativeZoom:16,detectRetina:true,attribution:'&copy; Esri, HERE, Garmin, OpenStreetMap'}).addTo(map);
@@ -2065,7 +2065,7 @@ $('sSpd').addEventListener('change',()=>{spd=+$('sSpd').value;$('spd').value=spd
 $('sMrg').addEventListener('change',()=>{arrMargin=+$('sMrg').value;$('ram').value=String(arrMargin);try{const s=JSON.parse(localStorage.getItem('rouen-live')||'{}');s.am=arrMargin;localStorage.setItem('rouen-live',JSON.stringify(s))}catch(e){}planCache.clear()});
 $('sLead').addEventListener('change',()=>{cfg.lead=+$('sLead').value;saveCfg()});
 $('sHS').addEventListener('change',()=>{cfg.hideHS=$('sHS').checked;saveCfg();paintAll()});
-$('sLG').addEventListener('change',()=>{cfg.lg=$('sLG').checked;saveCfg();window.lgSet&&window.lgSet(cfg.lg)});
+$('sLG').addEventListener('change',()=>{cfg.lg=$('sLG').checked;saveCfg();window.lgSet&&window.lgSet(cfg.lg);if(!cfg.lg)toast('Verre coupé : rouvre l’appli pour retrouver toute la fluidité de la carte','',4200)});
 $('gear').addEventListener('click',()=>openMode('settings'));
 
 /* ---------- visite guidée (première ouverture, puis depuis les réglages) ---------- */
@@ -2178,9 +2178,10 @@ netStyle();updStops();render();pollPos();try{const go=new URLSearchParams(locati
     window.lgSet=v=>{document.documentElement.classList.toggle('lgx',!!v);LG.setEnabled(!!v)};if(!on)lgSet(false);
     /* le verre clair reprend sa photo de la carte quand elle bouge (au plus ~7 fois par seconde) et quand elle s'est posée ;
        sans se reconstruire : pas d'éclair ni de carrés clairs pendant le rechargement */
-    let pk=0;const poke=()=>{const n=performance.now();if(n-pk<140)return;pk=n;LG.poke()};
-    if(typeof map!=='undefined'&&map.on){map.on('move zoom',poke);map.on('moveend zoomend',()=>{pk=0;setTimeout(()=>{pk=0;poke()},200)})}
-    if(typeof GM!=='undefined'&&GM&&GM.on)GM.on('idle',()=>{pk=0;poke()})
+    /* pendant le glissé, le verre garde sa photo (la reprendre coûte une image) ; il la reprend dès que la carte se pose */
+    let pt=0;const poke=()=>{clearTimeout(pt);pt=setTimeout(()=>LG.poke(),180)};
+    if(typeof map!=='undefined'&&map.on)map.on('moveend zoomend',poke);
+    if(typeof GM!=='undefined'&&GM&&GM.on)GM.on('idle',poke)
     return}
   /* 2) sinon, filtres SVG (Chromium sans WebGL2) */
   const ua=navigator.userAgent;if(!/Chrome\/\d/.test(ua)||/Firefox|FxiOS|CriOS/.test(ua))return;
