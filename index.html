@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-B/T3k2TQMiWPIgtmzw2M2F8E+07u0+d+/1Oh4OKrRtE=' 'sha256-fgbN947FJIXQSmrIJFrQarPo0crTsIQYVTdID5ZLf0E='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com https://api.open-meteo.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-+CyBarr/8lriadYis/YaqumXkBfu3VHinde/B62mAgk=' 'sha256-fgbN947FJIXQSmrIJFrQarPo0crTsIQYVTdID5ZLf0E='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com https://api.open-meteo.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script>if(window.top!==window.self){document.documentElement.style.display='none';try{window.top.location.replace(window.location.href)}catch(e){}}
 try{var c=JSON.parse(localStorage.getItem('rouen-cfg')||'{}');if(c.theme==='dark'||c.theme==='light')document.documentElement.dataset.theme=c.theme}catch(e){}</script>
@@ -1748,7 +1748,7 @@ function navFollow(force){if(NAV&&!NAV.fol&&NAV.pv==null&&NAV.dragT&&Date.now()-
    les couches Leaflet (vue de dessus) sont masquées le temps du guidage suivi. Un glissé ou un aperçu
    ramène la vue de dessus ; « Recentrer » ou 12 s sans toucher la carte la remettent en 3D. */
 const N3={on:false,mk:null,b:0,t:0,sig:''};
-function n3Can(){return !!(window.GMX&&window.maplibregl&&cfg.nav3d!==false&&!RM.matches&&GMX.isStyleLoaded&&GMX.isStyleLoaded())}
+function n3Can(){return !!(window.GMX&&window.maplibregl&&cfg.nav3d!==false&&!RM.matches&&GMX.style&&GMX.style._loaded)}
 function n3Feats(){const F=[];const walk=l=>{if(l.eachLayer&&!(l instanceof L.Path)){l.eachLayer(walk);return}
     if(l instanceof L.Polyline&&!(l instanceof L.Polygon)){const ll=l.getLatLngs();const flat=Array.isArray(ll[0])?ll.flat():ll;if(flat.length<2)return;const o=l.options;
       F.push({type:'Feature',properties:{c:o.color||'#2f6bff',w:o.weight||4,d:o.dashArray?1:0,o:o.opacity==null?1:o.opacity},geometry:{type:'LineString',coordinates:flat.map(p=>[p.lng,p.lat])}})}
@@ -1762,15 +1762,85 @@ function n3Route(){const g=GMX,fc=n3Feats(),sig=fc.features.length+':'+(fc.featu
     g.addLayer({id:'n3-pt',type:'circle',source:'n3',filter:['==',['geometry-type'],'Point'],paint:{'circle-radius':7,'circle-color':'#ffffff','circle-stroke-color':'#0b0d10','circle-stroke-width':3,'circle-pitch-alignment':'map'}})}}
 function n3Bld(v){const g=GMX;try{if(!g.getLayer('n3-bld')){const first=(g.getStyle().layers.find(l=>l.type==='symbol')||{}).id;
     g.addLayer({id:'n3-bld',type:'fill-extrusion',source:'openmaptiles','source-layer':'building',minzoom:14.5,layout:{visibility:'none'},paint:{'fill-extrusion-color':dark?'#2a2e36':'#d6dae1','fill-extrusion-height':['coalesce',['get','render_height'],8],'fill-extrusion-base':['coalesce',['get','render_min_height'],0],'fill-extrusion-opacity':dark?.88:.8,'fill-extrusion-vertical-gradient':true}},first)}
-  g.setLayoutProperty('n3-bld','visibility',v?'visible':'none');for(const id of ['n3-case','n3-line','n3-walk','n3-pt'])if(g.getLayer(id))g.setLayoutProperty(id,'visibility',v?'visible':'none')}catch(e){}}
-function n3Enter(){if(N3.on||!n3Can())return;N3.on=true;document.body.classList.add('nav3d');n3Route();n3Bld(true);
-  if(!N3.mk){const el=document.createElement('div');el.className='me3 n3pk';el.innerHTML='<span class="sh"></span><span class="orb"></span><svg class="arw" viewBox="0 0 30 30"><path d="M15 4 L24.5 25 L15 19.5 L5.5 25 Z" fill="#fff" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><path d="M15 4 L24.5 25 L15 19.5 Z" fill="#1d47c4"/><path d="M15 4 L5.5 25 L15 19.5 Z" fill="#6a97ff"/></svg>';
-    N3.mk=new maplibregl.Marker({element:el,rotationAlignment:'map',pitchAlignment:'map'})}
-  N3.mk.setLngLat([me[1],me[0]]).addTo(GMX);const el=N3.mk.getElement();requestAnimationFrame(()=>{el.style.opacity='.999';requestAnimationFrame(()=>{el.style.opacity=''})})}
-function n3Exit(){if(!N3.on)return;N3.on=false;document.body.classList.remove('nav3d');n3Bld(false);try{N3.mk&&N3.mk.remove()}catch(e){}
+  g.setLayoutProperty('n3-bld','visibility',v?'visible':'none');for(const id of ['n3-case','n3-line','n3-walk','n3-pt','n3pk-sh'])if(g.getLayer(id))g.setLayoutProperty(id,'visibility',v?'visible':'none')}catch(e){}}
+function n3Enter(){if(N3.on||!n3Can())return;N3.on=true;clearInterval(N3G.iv);N3G.iv=setInterval(()=>{if(!N3.on){clearInterval(N3G.iv);return}if(Date.now()-N3G.vt>1500){N3G.vt=Date.now();n3Veh()}GMX.triggerRepaint()},85);document.body.classList.add('nav3d');n3Route();n3Bld(true);
+  n3Puck()}
+function n3Exit(){if(!N3.on)return;N3.on=false;document.body.classList.remove('nav3d');n3Bld(false);
   const g=GMX;try{const c=g.getCenter(),z=g.getZoom()+1;g.jumpTo({pitch:0,bearing:0});map.setView([c.lat,c.lng],Math.min(18,Math.round(z)),{animate:false});VLX&&VLX._update&&VLX._update()}catch(e){}}
+/* ---------- scène 3D du guidage : ta position et les bus en vrai volume (WebGL, couche personnalisée MapLibre) ----------
+   Bille de verre (reflet, liseré lumineux, transparence) portant une flèche facettée ; bus en relief à la couleur de leur ligne,
+   orientés dans leur sens de marche. Taille gardée lisible quel que soit le zoom ; position et cap glissent d'une image à l'autre. */
+const N3G={lay:null,tgt:null,cur:null,hd:0,hdT:0,veh:[],vt:0};window.N3G=N3G;
+function n3Mesh(){const P=[],N=[],add=(a,b,c,n)=>{P.push(...a,...b,...c);N.push(...n,...n,...n)},
+    nrm=(a,b,c)=>{const u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],v=[c[0]-a[0],c[1]-a[1],c[2]-a[2]],n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],l=Math.hypot(...n)||1;return n.map(x=>x/l)},
+    tri=(a,b,c)=>add(a,b,c,nrm(a,b,c)),quad=(a,b,c,d)=>{tri(a,b,c);tri(a,c,d)};
+  /* bille : demi-ellipsoïde aplatie, normales lisses */
+  const B={p:[],n:[]},SEG=48,RING=14,HZ=.3;
+  const pt=(i,j)=>{const th=i/SEG*2*Math.PI,ph=j/RING*Math.PI/2,x=Math.cos(th)*Math.cos(ph),y=Math.sin(th)*Math.cos(ph),z=Math.sin(ph);return [[x,y,z*HZ],[x,y,z/HZ].map((v,k,a)=>v/Math.hypot(...a))]};
+  for(let j=0;j<RING;j++)for(let i=0;i<SEG;i++){const q=[pt(i,j),pt(i+1,j),pt(i+1,j+1),pt(i,j+1)];for(const k of [0,1,2,0,2,3]){B.p.push(...q[k][0]);B.n.push(...q[k][1])}}
+  /* flèche : chevron à arête centrale (deux pentes), posée sur la bille */
+  const z0=HZ+.01,h1=.08,h2=.22,T=[0,.66],RW=[.47,-.5],NT=[0,-.2],LW=[-.47,-.5],
+    b=p=>[p[0],p[1],z0],tw=p=>[p[0],p[1],z0+h1],tr=p=>[p[0],p[1],z0+h2];
+  tri(tr(T),tr(NT),tw(LW));tri(tr(T),tw(RW),tr(NT));
+  quad(b(T),b(RW),tw(RW),tr(T));quad(b(RW),b(NT),tr(NT),tw(RW));quad(b(NT),b(LW),tw(LW),tr(NT));quad(b(LW),b(T),tr(T),tw(LW));
+  const A={p:P.slice(),n:N.slice()};P.length=0;N.length=0;
+  /* liseré blanc sous la flèche */
+  const s=1.16,zr=z0-.015,hr=.05,sc=p=>[p[0]*s,p[1]*s-.02],bb=p=>[...sc(p),zr],tt=p=>[...sc(p),zr+hr];
+  tri(tt(T),tt(NT),tt(LW));tri(tt(T),tt(RW),tt(NT));quad(bb(T),bb(RW),tt(RW),tt(T));quad(bb(RW),bb(NT),tt(NT),tt(RW));quad(bb(NT),bb(LW),tt(LW),tt(NT));quad(bb(LW),bb(T),tt(T),tt(LW));
+  const Rm={p:P.slice(),n:N.slice()};P.length=0;N.length=0;
+  /* bus : caisse, bandeau vitré, toit chanfreiné (longueur 1 = x, avant vers +y) */
+  const box=(x0,x1,y0,y1,za,zb,ins=0)=>{const a=[[x0,y0],[x1,y0],[x1,y1],[x0,y1]],t=[[x0+ins,y0+ins],[x1-ins,y0+ins],[x1-ins,y1-ins],[x0+ins,y1-ins]];
+    for(let k=0;k<4;k++){const m=(k+1)%4;quad([...a[k],za],[...a[m],za],[...t[m],zb],[...t[k],zb])}quad([...t[0],zb],[...t[1],zb],[...t[2],zb],[...t[3],zb])};
+  box(-.5,.5,-.5,.5,0,.5);const body={p:P.slice(),n:N.slice()};P.length=0;N.length=0;
+  box(-.47,.47,-.48,.48,.5,.82);const glass={p:P.slice(),n:N.slice()};P.length=0;N.length=0;
+  box(-.5,.5,-.5,.5,.82,1,.06);const roof={p:P.slice(),n:N.slice()};
+  return {B,A,Rm,body,glass,roof}}
+function n3Layer(){if(N3G.lay)return N3G.lay;
+  const VS=`attribute vec3 p;attribute vec3 n;uniform mat4 m;uniform vec3 o;uniform vec3 sz;uniform vec2 cs;varying vec3 vn;varying vec3 vp;
+    void main(){vec3 q=p*sz;vec2 r=vec2(q.x*cs.x+q.y*cs.y,-q.x*cs.y+q.y*cs.x);vec3 nn=vec3(n.x*cs.x+n.y*cs.y,-n.x*cs.y+n.y*cs.x,n.z);
+      vn=normalize(vec3(nn.x/sz.x,nn.y/sz.y,nn.z/sz.z));vp=q;gl_Position=m*vec4(o+vec3(r.x,-r.y,q.z),1.0);}`;
+  const FS=`precision mediump float;varying vec3 vn;varying vec3 vp;uniform vec3 col;uniform float glass;uniform float alpha;uniform vec3 eye;
+    void main(){vec3 N=normalize(vn);vec3 L=normalize(vec3(-.7,.25,.8));vec3 V=normalize(eye);vec3 H=normalize(L+V);
+      float d=max(dot(N,L),0.);float sp=pow(max(dot(N,H),0.),glass>.5?90.:40.);float fr=pow(1.-max(dot(N,V),0.),2.2);
+      if(glass>.5){vec3 c=mix(col,vec3(1.),.35+fr*.6)+sp*1.2;float a=clamp(.3+fr*.6+sp,0.,.95)*alpha;gl_FragColor=vec4(min(c,vec3(1.))*a,a);}
+      else{vec3 c=col*(.5+.55*d)+sp*.45+fr*.12;gl_FragColor=vec4(min(c,vec3(1.))*alpha,alpha);}}`;
+  let gl0,prog,buf={},loc={};
+  const lay={id:'n3gl',type:'custom',renderingMode:'3d',
+    onAdd(map,gl){gl0=gl;const sh=(t,s)=>{const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);return x};prog=gl.createProgram();gl.attachShader(prog,sh(gl.VERTEX_SHADER,VS));gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(prog);
+      for(const k of ['m','o','sz','cs','col','glass','alpha','eye'])loc[k]=gl.getUniformLocation(prog,k);loc.p=gl.getAttribLocation(prog,'p');loc.n=gl.getAttribLocation(prog,'n');
+      const M=n3Mesh();for(const k in M){const b={c:M[k].p.length/3};b.p=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b.p);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(M[k].p),gl.STATIC_DRAW);b.n=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b.n);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(M[k].n),gl.STATIC_DRAW);buf[k]=b}},
+    render(gl,matrix){if(!N3.on)return;const map=GMX;gl.useProgram(prog);const MM=new Float32Array(16);gl.uniform3f(loc.o,0,0,0);
+      const z=map.getZoom(),br=map.getBearing()*Math.PI/180,pi=map.getPitch()*Math.PI/180;gl.uniform3f(loc.eye,-Math.sin(br)*Math.sin(pi),-Math.cos(br)*Math.sin(pi),Math.cos(pi));
+      gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+      const draw=(k,lat,lon,hd,sx,sy,szz,col,glass,a,dw)=>{const mc=maplibregl.MercatorCoordinate.fromLngLat([lon,lat],0),u=mc.meterInMercatorCoordinateUnits(),h=hd*Math.PI/180;
+        /* translation faite ici en double précision : en float32 dans le shader, la position tremble par marches d'un mètre */for(let i=0;i<4;i++){MM[i]=matrix[i];MM[4+i]=matrix[4+i];MM[8+i]=matrix[8+i];MM[12+i]=matrix[i]*mc.x+matrix[4+i]*mc.y+matrix[8+i]*mc.z+matrix[12+i]}gl.uniformMatrix4fv(loc.m,false,MM);gl.uniform3f(loc.sz,sx*u,sy*u,szz*u);gl.uniform2f(loc.cs,Math.cos(h),Math.sin(h));gl.uniform3fv(loc.col,col);gl.uniform1f(loc.glass,glass);gl.uniform1f(loc.alpha,a);gl.depthMask(dw);
+        const b=buf[k];gl.bindBuffer(gl.ARRAY_BUFFER,b.p);gl.enableVertexAttribArray(loc.p);gl.vertexAttribPointer(loc.p,3,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ARRAY_BUFFER,b.n);gl.enableVertexAttribArray(loc.n);gl.vertexAttribPointer(loc.n,3,gl.FLOAT,false,0,0);gl.drawArrays(gl.TRIANGLES,0,b.c)};
+      const mpp=lat=>78271.517*Math.cos(lat*Math.PI/180)/Math.pow(2,z);
+      /* bus (opaques d'abord) */
+      for(const b of N3G.veh){const d=b.o.disp;if(!d)continue;const hd=b.o.hd==null?0:b.o.hd,L=Math.max(b.len,b.px*mpp(d[0])),W=L*(b.len>20?.13:.22),Hh=L*(b.len>20?.12:.25);
+        draw('body',d[0],d[1],hd,W,L,Hh,b.col,0,1,true);draw('glass',d[0],d[1],hd,W,L,Hh,[.08,.1,.14],0,1,true);draw('roof',d[0],d[1],hd,W,L,Hh,b.roof,0,1,true)}
+      /* toi : flèche + liseré, puis la bille de verre par-dessus (transparente, n'écrit pas la profondeur) */
+      const c=N3G.cur;if(c){const R=22*mpp(c[0]);draw('Rm',c[0],c[1],N3G.hd,R,R,R,[1,1,1],0,1,true);draw('A',c[0],c[1],N3G.hd,R,R,R,[.2,.45,1],0,1,true);draw('B',c[0],c[1],N3G.hd,R,R,R,dark?[.3,.48,1]:[.62,.74,1],1,1,false)}
+      gl.depthMask(true);
+      /* glisse : position et cap rejoignent la cible en douceur */
+      let moving=false;if(N3G.tgt){if(!c)N3G.cur=N3G.tgt.slice();else{const dy=N3G.tgt[0]-c[0],dx=N3G.tgt[1]-c[1];if(Math.abs(dy)+Math.abs(dx)>1e-7){c[0]+=dy*.12;c[1]+=dx*.12;moving=true}}}
+      const dh=((N3G.hdT-N3G.hd+540)%360)-180;if(Math.abs(dh)>.3){N3G.hd=(N3G.hd+dh*.12+360)%360;moving=true}
+      if(moving)map.triggerRepaint()}};
+  N3G.lay=lay;return lay}
+function n3Veh(){const out=[],hx=c=>{const v=parseInt(String(c||'777').replace('#',''),16);return [(v>>16&255)/255,(v>>8&255)/255,(v&255)/255]};
+  V.forEach(o=>{const el=o.m&&o.m.getElement&&o.m.getElement();if(!el||!o.m._map||!o.disp)return;const bx=el.firstElementChild;if(bx&&(bx.classList.contains('dim')||getComputedStyle(bx).display==='none'))return;
+    if(me&&dist(o.disp[0],o.disp[1],me[0],me[1])>2500)return;const r=R[o.v.rk];const col=hx(r&&r.c);
+    const len=r&&r.t===1?30:(/^T\d$/.test(r&&r.n||'')?18:12);out.push({o,col,roof:col.map(x=>x*.18+.8),len,px:len>20?52:34})});
+  N3G.veh=out}
+function n3Puck(){const g=GMX;if(!g||!me)return;N3G.tgt=[me[0],me[1]];N3G.hdT=N3.b||0;if(!N3G.cur){N3G.cur=[me[0],me[1]];N3G.hd=N3G.hdT}
+  try{if(!g.getLayer('n3gl'))g.addLayer(n3Layer());else if(g.getStyle().layers.slice(-1)[0].id!=='n3gl')g.moveLayer('n3gl');
+    const sh={type:'FeatureCollection',features:[{type:'Feature',properties:{},geometry:{type:'Point',coordinates:[me[1],me[0]]}}]};
+    if(g.getSource('n3pk'))g.getSource('n3pk').setData(sh);else{g.addSource('n3pk',{type:'geojson',data:sh});
+      g.addLayer({id:'n3pk-sh',type:'circle',source:'n3pk',paint:{'circle-radius':['interpolate',['linear'],['zoom'],14,22,19,26],'circle-blur':1,'circle-color':'#000','circle-opacity':dark?.55:.3,'circle-pitch-alignment':'map','circle-translate':[3,6]}},'n3gl')}
+    g.setLayoutProperty('n3pk-sh','visibility','visible')}catch(e){}
+  if(Date.now()-N3G.vt>1500){N3G.vt=Date.now();n3Veh()}g.triggerRepaint()}
 function n3Cam(anim){if(!N3.on||!me)return;const now=Date.now();if(anim&&now-N3.t<700)return;N3.t=now;const s=NAV&&NAV.steps[NAV.i],ride=s&&s.k==='ride';
-  const hd=meGps!=null?meGps:meCmp!=null?meCmp:N3.b;N3.b=hd;N3.mk&&N3.mk.setLngLat([me[1],me[0]]).setRotation(hd);
+  const hd=meGps!=null?meGps:meCmp!=null?meCmp:N3.b;N3.b=hd;N3.z=ride?15.6:17.4;n3Puck();
   GMX.easeTo({center:[me[1],me[0]],zoom:ride?15.6:17.4,pitch:ride?52:62,bearing:hd,offset:[0,Math.round(innerHeight*.2)],duration:anim?1000:0,essential:true})}
 map.on('dragstart',()=>{if(NAV){NAV.fol=false;NAV.dragT=Date.now();n3Exit();renderNavTop()}});
 /* pincer ou molette en 3D : retour à la vue de dessus (la 3D suit, elle ne se manipule pas) */
