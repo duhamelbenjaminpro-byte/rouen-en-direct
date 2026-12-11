@@ -123,7 +123,7 @@ async def main():
         ctx,pg=await page(b,init=init,geo={'latitude':49.4400,'longitude':1.0930,'accuracy':15})
         await pg.wait_for_timeout(4000)
         zc=await pg.evaluate("[...document.querySelector('#map').classList].join(' ')")
-        me=await pg.evaluate("(()=>{const e=document.querySelector('.leaflet-marker-icon .me,.me');if(!e)return null;const r=e.getBoundingClientRect();return [Math.round(r.x),Math.round(r.y)]})()")
+        me=await pg.evaluate("(()=>{const e=document.querySelector('.me3,.me');if(!e)return null;const r=e.getBoundingClientRect();return [Math.round(r.x),Math.round(r.y)]})()")
         ok('Ouverture centrée sur la position (zoom quartier)',' z14' in ' '+zc and me and 40<me[0]<350 and 120<me[1]<700,f'classes {zc} · point bleu {me}')
         ok('Carte « Autour de toi » avec départs',await pg.locator('.nearw .fd').count()>0,(await pg.evaluate("(document.querySelector('.nearw')||{}).innerText||''")).replace('\n',' ')[:90])
         dump=await pg.evaluate("JSON.stringify(localStorage)")

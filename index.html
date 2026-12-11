@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-zy9gn9Gp9QUNMMFmRSW70Fl8XmE/l5H19M+wsrUhV00=' 'sha256-fgbN947FJIXQSmrIJFrQarPo0crTsIQYVTdID5ZLf0E='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com https://api.open-meteo.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-B/T3k2TQMiWPIgtmzw2M2F8E+07u0+d+/1Oh4OKrRtE=' 'sha256-fgbN947FJIXQSmrIJFrQarPo0crTsIQYVTdID5ZLf0E='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com https://api.open-meteo.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script>if(window.top!==window.self){document.documentElement.style.display='none';try{window.top.location.replace(window.location.href)}catch(e){}}
 try{var c=JSON.parse(localStorage.getItem('rouen-cfg')||'{}');if(c.theme==='dark'||c.theme==='light')document.documentElement.dataset.theme=c.theme}catch(e){}</script>
@@ -423,6 +423,26 @@ input.sw:focus-visible{outline:2px solid #2f6bff;outline-offset:2px}
 
 .me{position:relative;width:18px;height:18px;border-radius:50%;background:#2f6bff;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
 .me i{display:none;position:absolute;left:50%;top:-13px;margin-left:-6px;border:6px solid transparent;border-bottom:9px solid #2f6bff;border-top:0;transform-origin:6px 22px}
+/* ta position en relief : bille de verre posée sur la carte (ombre portée, reflet qui suit l'inclinaison du téléphone),
+   faisceau de direction qui s'élargit quand la boussole doute, flèche facettée pendant un guidage */
+.me3{position:relative;width:26px;height:26px;--lx:34%;--ly:28%;--hd:0deg;--sp:28deg}
+.me3>*{position:absolute;pointer-events:none}
+.me3 .sh{left:2px;top:8px;width:30px;height:22px;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.5),rgba(0,0,0,0));transform:translate(calc((34% - var(--lx)) * .12),calc((28% - var(--ly)) * .12))}
+.me3 .cone{left:50%;top:50%;width:150px;height:150px;margin:-75px 0 0 -75px;border-radius:50%;opacity:0;transition:opacity .4s;
+ background:conic-gradient(from calc(var(--hd) - var(--sp)),rgba(47,107,255,0) 0deg,rgba(47,107,255,.6) var(--sp),rgba(47,107,255,0) calc(var(--sp) * 2),transparent 0);
+ -webkit-mask:radial-gradient(closest-side,#000 12%,rgba(0,0,0,.5) 45%,transparent 100%);mask:radial-gradient(closest-side,#000 12%,rgba(0,0,0,.5) 45%,transparent 100%)}
+.me3.hd .cone{opacity:1}
+.me3 .orb{inset:0;border-radius:50%;background:radial-gradient(circle at var(--lx) var(--ly),#fff 0,rgba(255,255,255,.9) 10%,rgba(228,236,255,.62) 38%,rgba(160,180,230,.5) 74%,rgba(95,118,180,.62) 100%);
+ box-shadow:inset 0 -2px 3px rgba(20,40,110,.4),inset 0 1.5px 1px rgba(255,255,255,.95),0 0 0 .5px rgba(255,255,255,.8),0 2px 5px rgba(0,0,0,.35)}
+.me3 .core{inset:6px;border-radius:50%;background:radial-gradient(circle at var(--lx) var(--ly),#a8c4ff 0,#3a78ff 42%,#1a44b8 100%);box-shadow:0 1px 2px rgba(10,30,90,.5),inset 0 -1px 2px rgba(0,0,0,.25);transition:filter .6s}
+.me3 .spec{width:8px;height:4.5px;left:calc(var(--lx) - 4px);top:calc(var(--ly) - 3px);border-radius:50%;background:rgba(255,255,255,.95);filter:blur(.5px);transform:rotate(-32deg)}
+.me3 .arw{display:none;left:50%;top:50%;width:30px;height:30px;margin:-15px 0 0 -15px;transform:rotate(var(--hd));filter:drop-shadow(0 2.5px 1.5px rgba(0,0,0,.45))}
+.nav3d .leaflet-map-pane>.leaflet-pane:not(.leaflet-tile-pane){visibility:hidden}
+.me3.n3pk,.navOn .me3.n3pk{width:58px;height:58px;z-index:150}.n3pk .orb{opacity:.92}.n3pk .arw{display:block;width:50px;height:50px;margin:-25px 0 0 -25px;transform:none}.n3pk .sh{left:6px;top:18px;width:60px;height:40px}
+.navOn .me3{width:34px;height:34px}.navOn .me3 .core,.navOn .me3 .spec{display:none}.navOn .me3 .arw{display:block}.navOn .me3 .orb{opacity:.9}
+.me3.old .core,.me3.old .arw{filter:grayscale(1) brightness(1.15)}.me3.old .cone{opacity:0}
+.me3.seek::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:2px solid rgba(47,107,255,.55);animation:mePulse 1.6s cubic-bezier(.2,.7,.3,1) infinite}
+@keyframes mePulse{from{transform:scale(.8);opacity:1}to{transform:scale(2.6);opacity:0}}
 .ctl button.on{color:#2f6bff}
 .leaflet-container{font-family:Inter,system-ui,sans-serif;background:#e9ebee}
 .leaflet-tooltip{font-weight:600;border-radius:8px;border:0;box-shadow:0 2px 10px rgba(0,0,0,.18)}
@@ -502,6 +522,7 @@ input.sw:focus-visible{outline:2px solid #2f6bff;outline-offset:2px}
         <div class="srow col"><div class="st"><b>Thème</b><small>Auto suit le réglage du téléphone</small></div><div class="seg" id="sTheme"><button type="button" data-th="auto">Auto</button><button type="button" data-th="light">Jour</button><button type="button" data-th="dark">Nuit</button></div></div>
         <label class="srow"><div class="st"><b>Masquer les véhicules hors service</b><small>Retour au dépôt, sans voyageurs</small></div><input type="checkbox" class="sw" id="sHS"></label>
         <label class="srow"><div class="st"><b>Effet verre liquide</b><small>Boutons qui courbent la carte ; à couper si l'appli rame</small></div><input type="checkbox" class="sw" id="sLG"></label>
+        <label class="srow"><div class="st"><b>Guidage en 3D</b><small>Carte inclinée qui tourne avec toi, immeubles en relief</small></div><input type="checkbox" class="sw" id="s3D"></label>
         <label class="srow"><div class="st"><b>Vélos Lovélo</b><small>Stations sur la carte et trajets à vélo</small></div><input type="checkbox" class="sw" id="sBk"></label>
       </div></div>
 
@@ -547,7 +568,7 @@ input.sw:focus-visible{outline:2px solid #2f6bff;outline-offset:2px}
 <script src="vendor/liquid-glass.js"></script>
 <script>
 {
-let cfg={theme:'auto',hideHS:true,lead:10};try{{const raw=JSON.parse(localStorage.getItem('rouen-cfg')||'{}')||{},T={theme:v=>['auto','light','dark'].includes(v),hideHS:v=>typeof v==='boolean',lg:v=>typeof v==='boolean',lead:v=>Number.isFinite(v)&&v>=0&&v<=120,hide:v=>Array.isArray(v)&&v.every(x=>typeof x==='string'),onlyFav:v=>typeof v==='boolean',acc:v=>typeof v==='boolean',bikes:v=>typeof v==='boolean'};for(const k of Object.keys(T))if(Object.prototype.hasOwnProperty.call(raw,k)&&T[k](raw[k]))cfg[k]=raw[k]}}catch(e){}
+let cfg={theme:'auto',hideHS:true,lead:10};try{{const raw=JSON.parse(localStorage.getItem('rouen-cfg')||'{}')||{},T={theme:v=>['auto','light','dark'].includes(v),hideHS:v=>typeof v==='boolean',lg:v=>typeof v==='boolean',nav3d:v=>typeof v==='boolean',lead:v=>Number.isFinite(v)&&v>=0&&v<=120,hide:v=>Array.isArray(v)&&v.every(x=>typeof x==='string'),onlyFav:v=>typeof v==='boolean',acc:v=>typeof v==='boolean',bikes:v=>typeof v==='boolean'};for(const k of Object.keys(T))if(Object.prototype.hasOwnProperty.call(raw,k)&&T[k](raw[k]))cfg[k]=raw[k]}}catch(e){}
 const saveCfg=()=>{try{localStorage.setItem('rouen-cfg',JSON.stringify(cfg))}catch(e){}};
 if(!Array.isArray(cfg.hide))cfg.hide=[];
 /* lignes affichées sur la carte : la ligne ouverte reste toujours visible */
@@ -656,7 +677,7 @@ let dark=isDarkNow(),GM=null;
 let vec=false;
 try{const c=document.createElement('canvas'),gl=c.getContext('webgl2')||c.getContext('webgl');
   if(gl&&window.maplibregl&&L.maplibreGL){const vl=L.maplibreGL({updateInterval:16,maxTileCacheSize:700,style:`https://tiles.openfreemap.org/styles/${dark?'dark':'positron'}`,attribution:'<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'});/* fond de carte synchrone : après chaque recalage, on dessine tout de suite (sinon une image décalée à chaque recalage = micro-saccade) */const u0=vl._update;vl._update=function(e){u0.call(this,e);const g=this._glMap;if(!this._zooming&&g&&g.isStyleLoaded&&g.isStyleLoaded())try{g.redraw()}catch(x){}};vl.addTo(map);vec=true;
-    const gm=vl.getMaplibreMap();GM=gm;
+    const gm=vl.getMaplibreMap();GM=gm;window.GMX=gm;window.VLX=vl;
     /* verre liquide : la carte ne garde pas son image (ce qui coûterait à chaque image sur un téléphone) ;
        quand le verre en a besoin, on recopie l'image juste après qu'elle est dessinée */
     {const shot=document.createElement('canvas');let want=false;gm.on('render',()=>{if(!want)return;want=false;try{const c=gm.getCanvas();if(shot.width!==c.width||shot.height!==c.height){shot.width=c.width;shot.height=c.height}const x=shot.getContext('2d');x.clearRect(0,0,shot.width,shot.height);x.drawImage(c,0,0);c.__lgShot=shot;window.LG&&LG.poke&&LG.poke()}catch(e){}});
@@ -1070,10 +1091,25 @@ addEventListener('popstate',()=>{if(histIgnore){histIgnore=false;return}goBack()
 let manual=false,meAcc=null,me=null,meWatch=null,meAccV=0;
 function drawMe(lat,lon,acc,hd){
   if(!meMark){meAcc=L.circle([lat,lon],{radius:acc||30,color:'#2f6bff',weight:1,opacity:.35,fillColor:'#2f6bff',fillOpacity:.1,interactive:false}).addTo(map);
-    meMark=L.marker([lat,lon],{pane:mePane(),icon:L.divIcon({className:'vi',html:'<div class="me"><i></i></div>',iconSize:[18,18],iconAnchor:[9,9]}),zIndexOffset:4000,keyboard:false,interactive:false}).addTo(map)}
+    meMark=L.marker([lat,lon],{pane:mePane(),icon:L.divIcon({className:'vi',html:'<div class="me3 seek"><span class="cone"></span><span class="sh"></span><span class="orb"></span><span class="core"></span><span class="spec"></span><svg class="arw" viewBox="0 0 30 30"><path d="M15 4 L24.5 25 L15 19.5 L5.5 25 Z" fill="#fff" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><path d="M15 4 L24.5 25 L15 19.5 Z" fill="#1d47c4"/><path d="M15 4 L5.5 25 L15 19.5 Z" fill="#6a97ff"/></svg></div>',iconSize:[26,26],iconAnchor:[13,13]}),zIndexOffset:4000,keyboard:false,interactive:false}).addTo(map);meLook()}
   else{meMark.setLatLng([lat,lon]);meAcc.setLatLng([lat,lon]).setRadius(acc||30)}
   const hide=!!onBoard;meAcc.setStyle({opacity:hide?0:.35,fillOpacity:hide?0:.1});meMark.setOpacity(hide?0:1);
-  const el=meMark.getElement();if(el){const i=el.querySelector('.me i');if(i){i.style.display=hd==null||isNaN(hd)?'none':'block';i.style.transform=`rotate(${hd||0}deg)`}}}
+  meFix=Date.now();meGps=hd==null||isNaN(hd)?null:hd;meLook()}
+/* direction : celle du GPS quand on avance, sinon la boussole du téléphone ; reflet : suit l'inclinaison */
+let meFix=0,meGps=null,meCmp=null,meCmpAcc=40,meTilt=null;
+function meLook(){const el=meMark&&meMark.getElement();const b=el&&el.querySelector('.me3');if(!b)return;
+  const hd=meGps!=null?meGps:meCmp;b.classList.toggle('hd',hd!=null);if(hd!=null){b.style.setProperty('--hd',Math.round(hd)+'deg');b.style.setProperty('--sp',(meGps!=null?20:Math.max(18,Math.min(55,meCmpAcc)))+'deg')}
+  b.classList.toggle('seek',!meFix);b.classList.toggle('old',meFix&&Date.now()-meFix>30000);
+  if(meTilt){b.style.setProperty('--lx',meTilt[0]+'%');b.style.setProperty('--ly',meTilt[1]+'%')}}
+setInterval(()=>{if(meMark)meLook()},5000);
+{let raf=0;const ori=e=>{
+    /* boussole (Android : orientation absolue) */
+    if(e.absolute&&e.alpha!=null){const so=(screen.orientation&&screen.orientation.angle)||0;meCmp=(360-e.alpha+so)%360;meCmpAcc=30}
+    else if(e.webkitCompassHeading!=null){meCmp=e.webkitCompassHeading;meCmpAcc=e.webkitCompassAccuracy>0?e.webkitCompassAccuracy:30}
+    /* la lumière glisse sur la bille quand on penche le téléphone */
+    if(e.beta!=null&&e.gamma!=null)meTilt=[Math.round(34-Math.max(-20,Math.min(20,e.gamma))*.6),Math.round(28-Math.max(-20,Math.min(20,e.beta-40))*.5)];
+    if(!raf&&meMark)raf=requestAnimationFrame(()=>{raf=0;meLook();if(N3.on&&meGps==null)n3Cam(true)})};
+  addEventListener('deviceorientationabsolute',ori);addEventListener('deviceorientation',e=>{if(!e.absolute||e.webkitCompassHeading!=null)ori(e)})}
 function setOrigin(lat,lon,label,isManual){origin={lat,lon,label};if(isManual){manual=true;if(!me)drawMe(lat,lon,15,null)}$('orig').textContent=label;render()}
 /* ---------- localisation avec consentement (précise / approximative / refus) ---------- */
 let geoMode=null;try{geoMode=localStorage.getItem('rouen-geo')}catch(e){}
@@ -1701,11 +1737,44 @@ function navStart(){const j=rRes[rSel];if(!j)return;NAV={j,A:j.A,B:j.B,i:0,steps
   if(me&&NAV.steps[0].k==='exit'&&dist(me[0],me[1],j.A.lat,j.A.lon)>150)NAV.i=1;mode='nav';document.body.classList.add('navOn');
   try{if('wakeLock' in navigator)navigator.wakeLock.request('screen').then(w=>{navWL=w}).catch(()=>{})}catch(e){}
   if(!me)locate(false);clearInterval(navT);navT=setInterval(navTick,4000);refresh();try{if(mq.matches){snapI=0;applySheet()}}catch(e){}navTick();navFollow(true)}
-function navStop(back=true){clearInterval(navT);NAV=null;document.body.classList.remove('navOn');renderNavTop();try{navWL&&navWL.release()}catch(e){}navWL=null;
+function navStop(back=true){n3Exit();clearInterval(navT);NAV=null;document.body.classList.remove('navOn');renderNavTop();try{navWL&&navWL.release()}catch(e){}navWL=null;
   if(back){mode='route';refresh();drawJourney()}else home()}
 document.addEventListener('visibilitychange',()=>{if(NAV&&document.visibilityState==='visible'&&'wakeLock' in navigator)navigator.wakeLock.request('screen').then(w=>{navWL=w}).catch(()=>{})});
-function navFollow(force){if(NAV&&!NAV.fol&&NAV.pv==null&&NAV.dragT&&Date.now()-NAV.dragT>12000){NAV.fol=true;renderNavTop()}if(!NAV||!me||(!NAV.fol&&!force))return;const s=NAV.steps[NAV.i];centerOn(me,s&&s.k==='ride'?15:17,!force)}
-map.on('dragstart',()=>{if(NAV){NAV.fol=false;NAV.dragT=Date.now();renderNavTop()}});
+function navFollow(force){if(NAV&&!NAV.fol&&NAV.pv==null&&NAV.dragT&&Date.now()-NAV.dragT>12000){NAV.fol=true;renderNavTop()}if(!NAV||!me||(!NAV.fol&&!force))return;const s=NAV.steps[NAV.i];
+  if(NAV.fol&&NAV.pv==null&&n3Can()){if(!N3.on)n3Enter();else n3Route();n3Cam(true);return}
+  n3Exit();centerOn(me,s&&s.k==='ride'?15:17,!force)}
+/* ---------- guidage en 3D : la carte s'incline et tourne avec toi, les immeubles se lèvent ----------
+   Le fond de carte (MapLibre) prend la main sur la caméra ; le trajet et ta flèche y sont redessinés,
+   les couches Leaflet (vue de dessus) sont masquées le temps du guidage suivi. Un glissé ou un aperçu
+   ramène la vue de dessus ; « Recentrer » ou 12 s sans toucher la carte la remettent en 3D. */
+const N3={on:false,mk:null,b:0,t:0,sig:''};
+function n3Can(){return !!(window.GMX&&window.maplibregl&&cfg.nav3d!==false&&!RM.matches&&GMX.isStyleLoaded&&GMX.isStyleLoaded())}
+function n3Feats(){const F=[];const walk=l=>{if(l.eachLayer&&!(l instanceof L.Path)){l.eachLayer(walk);return}
+    if(l instanceof L.Polyline&&!(l instanceof L.Polygon)){const ll=l.getLatLngs();const flat=Array.isArray(ll[0])?ll.flat():ll;if(flat.length<2)return;const o=l.options;
+      F.push({type:'Feature',properties:{c:o.color||'#2f6bff',w:o.weight||4,d:o.dashArray?1:0,o:o.opacity==null?1:o.opacity},geometry:{type:'LineString',coordinates:flat.map(p=>[p.lng,p.lat])}})}
+    else if(l instanceof L.CircleMarker||l instanceof L.Marker){const p=l.getLatLng();if(me&&dist(p.lat,p.lng,me[0],me[1])<60)return;F.push({type:'Feature',properties:{pt:1},geometry:{type:'Point',coordinates:[p.lng,p.lat]}})}};
+  jLayer.eachLayer(walk);return {type:'FeatureCollection',features:F}}
+function n3Route(){const g=GMX,fc=n3Feats(),sig=fc.features.length+':'+(fc.features[0]?JSON.stringify(fc.features[0].geometry.coordinates[0]):'');if(sig===N3.sig&&g.getSource('n3'))return;N3.sig=sig;
+  if(g.getSource('n3'))g.getSource('n3').setData(fc);else{g.addSource('n3',{type:'geojson',data:fc});
+    g.addLayer({id:'n3-case',type:'line',source:'n3',filter:['all',['==',['geometry-type'],'LineString'],['==',['get','d'],0]],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#ffffff','line-width':['+',['get','w'],5],'line-opacity':.9}});
+    g.addLayer({id:'n3-line',type:'line',source:'n3',filter:['all',['==',['geometry-type'],'LineString'],['==',['get','d'],0]],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':['get','c'],'line-width':['+',['get','w'],2],'line-opacity':['get','o']}});
+    g.addLayer({id:'n3-walk',type:'line',source:'n3',filter:['all',['==',['geometry-type'],'LineString'],['==',['get','d'],1]],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':['get','c'],'line-width':['+',['get','w'],2],'line-dasharray':[0.1,1.8]}});
+    g.addLayer({id:'n3-pt',type:'circle',source:'n3',filter:['==',['geometry-type'],'Point'],paint:{'circle-radius':7,'circle-color':'#ffffff','circle-stroke-color':'#0b0d10','circle-stroke-width':3,'circle-pitch-alignment':'map'}})}}
+function n3Bld(v){const g=GMX;try{if(!g.getLayer('n3-bld')){const first=(g.getStyle().layers.find(l=>l.type==='symbol')||{}).id;
+    g.addLayer({id:'n3-bld',type:'fill-extrusion',source:'openmaptiles','source-layer':'building',minzoom:14.5,layout:{visibility:'none'},paint:{'fill-extrusion-color':dark?'#2a2e36':'#d6dae1','fill-extrusion-height':['coalesce',['get','render_height'],8],'fill-extrusion-base':['coalesce',['get','render_min_height'],0],'fill-extrusion-opacity':dark?.88:.8,'fill-extrusion-vertical-gradient':true}},first)}
+  g.setLayoutProperty('n3-bld','visibility',v?'visible':'none');for(const id of ['n3-case','n3-line','n3-walk','n3-pt'])if(g.getLayer(id))g.setLayoutProperty(id,'visibility',v?'visible':'none')}catch(e){}}
+function n3Enter(){if(N3.on||!n3Can())return;N3.on=true;document.body.classList.add('nav3d');n3Route();n3Bld(true);
+  if(!N3.mk){const el=document.createElement('div');el.className='me3 n3pk';el.innerHTML='<span class="sh"></span><span class="orb"></span><svg class="arw" viewBox="0 0 30 30"><path d="M15 4 L24.5 25 L15 19.5 L5.5 25 Z" fill="#fff" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><path d="M15 4 L24.5 25 L15 19.5 Z" fill="#1d47c4"/><path d="M15 4 L5.5 25 L15 19.5 Z" fill="#6a97ff"/></svg>';
+    N3.mk=new maplibregl.Marker({element:el,rotationAlignment:'map',pitchAlignment:'map'})}
+  N3.mk.setLngLat([me[1],me[0]]).addTo(GMX);const el=N3.mk.getElement();requestAnimationFrame(()=>{el.style.opacity='.999';requestAnimationFrame(()=>{el.style.opacity=''})})}
+function n3Exit(){if(!N3.on)return;N3.on=false;document.body.classList.remove('nav3d');n3Bld(false);try{N3.mk&&N3.mk.remove()}catch(e){}
+  const g=GMX;try{const c=g.getCenter(),z=g.getZoom()+1;g.jumpTo({pitch:0,bearing:0});map.setView([c.lat,c.lng],Math.min(18,Math.round(z)),{animate:false});VLX&&VLX._update&&VLX._update()}catch(e){}}
+function n3Cam(anim){if(!N3.on||!me)return;const now=Date.now();if(anim&&now-N3.t<700)return;N3.t=now;const s=NAV&&NAV.steps[NAV.i],ride=s&&s.k==='ride';
+  const hd=meGps!=null?meGps:meCmp!=null?meCmp:N3.b;N3.b=hd;N3.mk&&N3.mk.setLngLat([me[1],me[0]]).setRotation(hd);
+  GMX.easeTo({center:[me[1],me[0]],zoom:ride?15.6:17.4,pitch:ride?52:62,bearing:hd,offset:[0,Math.round(innerHeight*.2)],duration:anim?1000:0,essential:true})}
+map.on('dragstart',()=>{if(NAV){NAV.fol=false;NAV.dragT=Date.now();n3Exit();renderNavTop()}});
+/* pincer ou molette en 3D : retour à la vue de dessus (la 3D suit, elle ne se manipule pas) */
+{const ex=()=>{if(NAV&&N3.on){NAV.fol=false;NAV.dragT=Date.now();n3Exit();renderNavTop()}};map.getContainer().addEventListener('touchstart',e=>{if(e.touches.length>1)ex()},{passive:true});map.getContainer().addEventListener('wheel',ex,{passive:true})}
 function navAlert(key,title,body){if(!NAV||NAV.al[key])return;NAV.al[key]=1;alertUser(title,body)}
 /* apprentissage : vitesse de marche réelle mesurée sur les étapes faites en entier */
 function navLearn(s){try{if(!s||s.k!=='go'&&s.k!=='end'||!s.t0||!s.p0||!me)return;const m=s.l&&s.l.m,dt=(Date.now()-s.t0)/3600000;if(!m||m<200||dt<=0)return;
@@ -1774,14 +1843,14 @@ function renderNav(){if(!NAV)return;renderNavTop();const now=Date.now(),eta=navE
    <details class="nvtl"><summary>Trajet détaillé</summary>${tlHtml(NAV.j,new Set([NAV.steps[NAV.i].l,NAV.steps[NAV.i].r].filter(Boolean)))}</details>
    <p class="note">Touche une étape pour la voir sur la carte. Le guidage avance seul avec ta position.${NAV.i<NAV.steps.length-1?' <button type="button" class="lnk" data-nav="next">Je suis déjà à l\'étape suivante</button>':''}</p>`;fxPlay($('paneN'),fo)}
 /* aperçu : on cadre l'étape sur la carte sans changer l'étape active */
-function navPreview(k){if(!NAV)return;const s=NAV.steps[k];NAV.pv=k===NAV.i?null:k;NAV.fol=NAV.pv==null;
+function navPreview(k){if(!NAV)return;const s=NAV.steps[k];NAV.pv=k===NAV.i?null:k;NAV.fol=NAV.pv==null;if(NAV.pv!=null)n3Exit();
   if(NAV.pv==null){navFollow(true);render();return}
   let pts=[];if(s.k==='wait'||s.k==='ride'){const P=PAT[s.r.pi];pts=s.k==='wait'?[[S[P.st[s.r.bj]][1],S[P.st[s.r.bj]][2]]]:slice(P,s.r.bj,s.r.j)}
   else if(s.to){pts=[[s.to.lat,s.to.lon]];if(s.l&&s.l.from!=null&&S[s.l.from])pts.push([S[s.l.from][1],S[s.l.from][2]])}else if(s.k==='exit')pts=[[NAV.A.lat,NAV.A.lon]];else pts=[[NAV.B.lat,NAV.B.lon]];
   if(pts.length===1)map.flyTo(pts[0],17,{duration:.6});else if(pts.length)fitTo(L.latLngBounds(pts));render()}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-nav]');if(!b||!NAV)return;const a=b.dataset.nav;
   if(a==='stop')navStop(true);else if(a==='next'){NAV.pv=null;NAV.fol=true;navNext()}else if(a==='pv')navPreview(+b.dataset.i);else if(a==='live')navPreview(NAV.i);else if(a==='replan')navReplan();else if(a==='take')navTake();else if(a==='center'){NAV.fol=true;navFollow(true);renderNavTop()}});
-function openMode(m){if(NAV&&m!=='nav'){clearInterval(navT);NAV=null;document.body.classList.remove('navOn');try{navWL&&navWL.release()}catch(e){}renderNavTop()}if(!m){home();return}mode=m;selLine=null;selVeh=null;selStop=null;follow=false;refresh();
+function openMode(m){if(NAV&&m!=='nav'){n3Exit();clearInterval(navT);NAV=null;document.body.classList.remove('navOn');try{navWL&&navWL.release()}catch(e){}renderNavTop()}if(!m){home();return}mode=m;selLine=null;selVeh=null;selStop=null;follow=false;refresh();
   if(m==='route'){$('ra').value=ptLabel(RA);$('rb').value=ptLabel(RB);compute()}if(m==='trips')renderTrips();if(m==='tickets')renderTickets();panel.scrollTop=0;peek()}
 /* ---------- lieux enregistrés ---------- */
 let plPt=null,plEdit=null,plIcoSel=null;
@@ -2060,7 +2129,7 @@ function renderSettings(){if(mode!=='settings')return;
   $('sLines').innerHTML=GROUPS.filter(g=>g!=='Scolaires').map(g=>{const l=Object.entries(R).filter(([k,r])=>group(r)===g).sort((a,b)=>a[1].n.localeCompare(b[1].n,'fr',{numeric:true}));if(!l.length)return '';return `<div style="margin-bottom:10px"><div class="note" style="margin-bottom:6px">${g}</div><div class="grp">${l.map(([k,r])=>{const on=!cfg.hide.includes(k);return `<button type="button" class="chip sm${on?'':' hid'}" data-hl="${esc(k)}" aria-pressed="${on}" style="${cv(r)}">${esc(r.n)}</button>`}).join('')}</div></div>`}).join('');
   $('sLines').style.opacity=cfg.onlyFav&&favL.length?.45:1;
   {const tot=Object.keys(R).filter(k=>group(R[k])!=='Scolaires').length,hid=cfg.hide.filter(k=>R[k]&&group(R[k])!=='Scolaires').length;$('sLinesN').textContent=cfg.onlyFav&&favL.length?'Ignoré : seules tes favorites sont affichées':hid?`${tot-hid} affichées sur ${tot}`:'Toutes les lignes sont affichées'}
-  $('sSpd').value=[3.5,4.5,6,15].includes(spd)?String(spd):'4.5';$('sMrg').value=String(arrMargin);$('sLead').value=String(cfg.lead||10);$('sHS').checked=!!cfg.hideHS;$('sLG').checked=cfg.lg!==false;$('sLG').disabled=!window.lgSet;
+  $('sSpd').value=[3.5,4.5,6,15].includes(spd)?String(spd):'4.5';$('sMrg').value=String(arrMargin);$('sLead').value=String(cfg.lead||10);$('sHS').checked=!!cfg.hideHS;$('sLG').checked=cfg.lg!==false;$('s3D').checked=cfg.nav3d!==false;$('sLG').disabled=!window.lgSet;
   const h=homePlace();
   $('sHome').innerHTML=h?`<i class="plico home" aria-hidden="true">${ICO_HOME}</i><label class="st" for="sExit"><b>Temps pour sortir de chez moi</b><small>Escaliers, ascenseur… compté au départ de ${esc(h.name)}</small></label><span class="sx"><input id="sExit" type="number" min="0" max="30" step="1" value="${h.exit}" inputmode="numeric"><span>min</span></span>`
     :`<i class="plico home" aria-hidden="true">${ICO_HOME}</i><div class="st"><b>Domicile</b><small>Pas encore défini</small></div><button class="btn sm on" type="button" id="sAddHome">Définir</button>`;
@@ -2084,6 +2153,7 @@ $('sSpd').addEventListener('change',()=>{spd=+$('sSpd').value;$('spd').value=spd
 $('sMrg').addEventListener('change',()=>{arrMargin=+$('sMrg').value;$('ram').value=String(arrMargin);try{const s=JSON.parse(localStorage.getItem('rouen-live')||'{}');s.am=arrMargin;localStorage.setItem('rouen-live',JSON.stringify(s))}catch(e){}planCache.clear()});
 $('sLead').addEventListener('change',()=>{cfg.lead=+$('sLead').value;saveCfg()});
 $('sHS').addEventListener('change',()=>{cfg.hideHS=$('sHS').checked;saveCfg();paintAll()});
+$('s3D').addEventListener('change',()=>{cfg.nav3d=$('s3D').checked;saveCfg();if(!cfg.nav3d)n3Exit();else if(NAV&&NAV.fol)navFollow(true)});
 $('sLG').addEventListener('change',()=>{cfg.lg=$('sLG').checked;saveCfg();window.lgSet&&window.lgSet(cfg.lg);if(!cfg.lg)toast('Verre coupé : rouvre l’appli pour retrouver toute la fluidité de la carte','',4200)});
 $('gear').addEventListener('click',()=>openMode('settings'));
 
