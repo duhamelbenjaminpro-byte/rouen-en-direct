@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-Ew1OybuVkChDyYPEgQjAQsGDRL5LRffPKx+VC6pqmCU=' 'sha256-SxAWV26Lpw4sn9gTVl53bVo6ArF3E7E5EXy65oxXLBU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com https://api.open-meteo.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-Ew1OybuVkChDyYPEgQjAQsGDRL5LRffPKx+VC6pqmCU=' 'sha256-OAhLFFDgiF0hOjXEKBfgFLd1mxijJ2W+KiM/ARVjjuc='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com https://api.open-meteo.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script>if(window.top!==window.self){document.documentElement.style.display='none';try{window.top.location.replace(window.location.href)}catch(e){}}
 try{var c=JSON.parse(localStorage.getItem('rouen-cfg')||'{}');if(c.theme==='dark'||c.theme==='light')document.documentElement.dataset.theme=c.theme}catch(e){}</script>
@@ -2174,13 +2174,13 @@ netStyle();updStops();render();pollPos();try{const go=new URLSearchParams(locati
       document.querySelectorAll('input.sw:not(.lg-native)').forEach(i=>LG.switchFor(i));document.querySelectorAll('#sheet select:not(.lg-native)').forEach(x=>LG.selectFor(x));
       document.querySelectorAll('.lg-wipe:not([data-m])').forEach(a=>{a.dataset.m='1';LG.slideFor(a,{label:'Glisser pour tout effacer',pending:'Effacement',success:'Effacé',fill:'bg-red-500',onConfirm:()=>{confirmWipe=true;setTimeout(wipe,500)}})})};
       kit();new MutationObserver(()=>{if(!q)q=requestAnimationFrame(kit)}).observe(document.body,{childList:true,subtree:true})}
-    LG.start([['.ctl button.glass.on,#bikeb.on',T],['.ctl button.glass,.ctl .grp2.glass',M],['.brand.glass,.srch.glass',W],['.ctab:first-child,.gob,.chip,#panel .btn.on',T],['.swp,.ctab,#panel .btn',P],['.seg>.segi',S]]);
+    LG.start([['.ctl button.glass.on,#bikeb.on',T],['.ctl button.glass,.ctl .grp2.glass',M],['.brand.glass,.srch.glass',W],['.ctab:first-child,.gob',T],['.seg>.segi',S]]);
     window.lgSet=v=>{document.documentElement.classList.toggle('lgx',!!v);LG.setEnabled(!!v)};if(!on)lgSet(false);
-    /* le verre clair photographie ce qu'il courbe : en continu pendant que la carte bouge, puis une fois quand elle s'est posée
-       (tuiles chargées, bus déplacés), pour que les rues et les bus sous le verre soient toujours ceux du moment */
-    let mv=false,tq=0;const again=()=>{if(mv)return;clearTimeout(tq);tq=setTimeout(()=>{LG.setLive(true);setTimeout(()=>{if(!mv)LG.setLive(false)},90)},250)};
-    if(typeof map!=='undefined'&&map.on){map.on('movestart zoomstart',()=>{mv=true;LG.setLive(true)});map.on('moveend zoomend',()=>{mv=false;setTimeout(()=>{if(!mv)LG.setLive(false)},150);again()})}
-    if(typeof GM!=='undefined'&&GM&&GM.on)GM.on('idle',again);else setTimeout(again,2500);setInterval(()=>{if(!document.hidden)again()},10000)
+    /* le verre clair reprend sa photo de la carte quand elle bouge (au plus ~7 fois par seconde) et quand elle s'est posée ;
+       sans se reconstruire : pas d'éclair ni de carrés clairs pendant le rechargement */
+    let pk=0;const poke=()=>{const n=performance.now();if(n-pk<140)return;pk=n;LG.poke()};
+    if(typeof map!=='undefined'&&map.on){map.on('move zoom',poke);map.on('moveend zoomend',()=>{pk=0;setTimeout(()=>{pk=0;poke()},200)})}
+    if(typeof GM!=='undefined'&&GM&&GM.on)GM.on('idle',()=>{pk=0;poke()})
     return}
   /* 2) sinon, filtres SVG (Chromium sans WebGL2) */
   const ua=navigator.userAgent;if(!/Chrome\/\d/.test(ua)||/Firefox|FxiOS|CriOS/.test(ua))return;
