@@ -147,6 +147,15 @@ pub async fn boot() {
         shortcut();
     });
     wasm_bindgen_futures::spawn_local(crate::extras::poll_free());
+    wasm_bindgen_futures::spawn_local(crate::more::poll_weather());
+    if !crate::more::tour_seen() {
+        wasm_bindgen_futures::spawn_local(async {
+            sleep(2500).await;
+            if !crate::more::tour_seen() && ui::tour_idle() {
+                crate::more::tour_go(0);
+            }
+        });
+    }
     wasm_bindgen_futures::spawn_local(crate::extras::poll_bikes());
     wasm_bindgen_futures::spawn_local(crate::extras::check_trips_loop());
     with(refresh_sheet);
@@ -185,6 +194,7 @@ async fn poll_positions() {
                         if ts != a.pos_ts {
                             a.pos_ts = ts;
                             a.fleet.ingest(list, &a.net, wall());
+                            crate::more::track_detours(a);
                             refresh_sheet(a);
                         }
                         a.pos_ok = wall();
@@ -463,6 +473,7 @@ fn build_sprites(a: &mut App, e: &mut Engine) {
     }
     // véhicules : silhouette vue du dessus (tourne avec le cap), pastille de ligne toujours droite
     let body_scale = ((z - 11.0) / 3.0).clamp(0.5, 1.0) * if z > 16.0 { 1.0 + ((z - 16.0) * 0.18).min(0.5) } else { 1.0 };
+    let board = crate::more::on_board();
     let mut vs: Vec<&live::Veh> = a.fleet.v.values().collect();
     // le véhicule choisi et la ligne choisie au-dessus
     vs.sort_by_key(|o| (a.sel_veh.as_deref() == Some(o.v.id.as_str()), o.v.rk.is_some() && o.v.rk == a.sel_line));
@@ -474,7 +485,10 @@ fn build_sprites(a: &mut App, e: &mut Engine) {
             continue;
         }
         let r = o.v.rk.as_ref().and_then(|k| a.net.r.get(k));
-        let is_sel = a.sel_veh.as_deref() == Some(o.v.id.as_str());
+        let is_sel = a.sel_veh.as_deref() == Some(o.v.id.as_str()) || board.as_deref() == Some(o.v.id.as_str());
+        if !is_sel && o.v.rk.as_ref().map(|k| a.sel_line.as_ref() != Some(k) && !crate::extras::line_shown(k, &a.fav_lines)).unwrap_or(false) {
+            continue;
+        }
         let faded = a.sel_line.is_some() && o.v.rk != a.sel_line && !is_sel;
         let stale = o.v.ts > 0.0 && wall() - o.v.ts > 300_000.0;
         let alpha = if faded { 0.28 } else if stale { 0.55 } else { 1.0 };
@@ -746,7 +760,7 @@ pub fn clean_head(h: &str) -> String {
 }
 
 fn refresh_sheet_light(a: &mut App) {
-    if a.sel_veh.is_some() || a.sel_stop.is_some() || a.sel_bike.is_some() || a.me.is_some() || !a.favs.is_empty() {
+    if a.sel_veh.is_some() || a.sel_stop.is_some() || a.sel_bike.is_some() || a.me.is_some() || !a.favs.is_empty() || crate::more::on_board().is_some() {
         refresh_sheet(a);
     }
 }
@@ -937,6 +951,8 @@ pub fn refresh_sheet(a: &mut App) {
         let mut vs: Vec<(String, String, String)> = a.fleet.v.values().filter(|o| o.v.rk.as_deref() == Some(k.as_str())).map(|o| (o.v.id.clone(), clean_head(&o.v.head), o.v.stop.map(|i| net.s[i].0.clone()).unwrap_or_default())).collect();
         vs.sort_by(|x, y| x.1.cmp(&y.1).then(x.2.cmp(&y.2)));
         View::Line(ui::LineView {
+            hidden: crate::extras::cfg().hide.iter().any(|h| h == k),
+            detour: crate::more::detoured(k),
             key: k.clone(),
             name: r.n.clone(),
             label: r.l.replace(" <> ", " ↔ "),
@@ -978,7 +994,7 @@ pub fn refresh_sheet(a: &mut App) {
         }).collect();
         let counts = |k: &str| a.fleet.v.values().filter(|o| o.v.rk.as_deref() == Some(k)).count();
         let fav_lines: Vec<(LineRow, usize)> = line_rows(net).into_iter().filter(|l| a.fav_lines.contains(&l.key)).map(|l| { let c = counts(&l.key); (l, c) }).collect();
-        View::Home(ui::HomeView { near, favs, fav_lines, rt_ready: a.rt.ok > 0.0 })
+        View::Home(ui::HomeView { board: crate::more::board_view(a), near, favs, fav_lines, rt_ready: a.rt.ok > 0.0 })
     };
     ui::set_view(view);
 }
@@ -1048,6 +1064,7 @@ pub fn locate(fly: bool) {
             let hd = me.hd.or(a.me.and_then(|m| m.hd));
             a.me = Some(Me { hd, ..me });
         });
+        crate::more::board_check(me.lat, me.lon, me.acc, c.speed());
         if let Some(s) = web_sys::window().and_then(|w| w.local_storage().ok().flatten()) {
             let _ = s.set_item("rouen-geo", "precise");
         }

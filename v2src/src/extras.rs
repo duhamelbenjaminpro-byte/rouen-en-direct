@@ -542,6 +542,10 @@ pub fn nav_tick() -> Option<ui::NavView> {
     NAV.with(|n| {
         let mut n = n.borrow_mut();
         let nav = n.as_mut()?;
+        // détecté à bord : l'étape « Prends … » est faite
+        if crate::more::on_board().is_some() && nav.steps.get(nav.cur).map(|s| s.0.starts_with("Prends")).unwrap_or(false) {
+            nav.cur += 1;
+        }
         if let Some(m) = me {
             while nav.cur + 1 < nav.steps.len() {
                 let (_, p, _) = nav.steps[nav.cur];

@@ -26,9 +26,23 @@ async def main():
                                   locale='fr-FR', geolocation={'latitude': 49.4431, 'longitude': 1.0993}, permissions=['geolocation'])
         pg = await ctx.new_page()
         errs, reqs = [], []
+        # première ouverture : la visite guidée doit apparaître, puis se fermer pour la suite des tests
+        await pg.goto(URL)
+        await pg.wait_for_timeout(5500)
+        tour = await pg.locator('.tcard').count()
+        t2 = ''
+        if tour:
+            await pg.get_by_role('button', name='Suivant').click()
+            await pg.wait_for_timeout(500)
+            t2 = await pg.locator('.tcard h2').inner_text()
+            await pg.get_by_role('button', name='Passer').click()
+            await pg.wait_for_timeout(300)
+        ok('Visite guidée à la première ouverture, puis fermée', tour == 1 and t2 == 'Les véhicules' and await pg.locator('.tour').count() == 0 and await pg.evaluate("localStorage.getItem('rouen-tour')") == '1')
         pg.on('console', lambda m: errs.append(m.text[:300]) if m.type == 'error' and 'GPU stall' not in m.text else None)
         pg.on('pageerror', lambda e: errs.append('ERR ' + str(e)[:300]))
         pg.on('request', lambda r: reqs.append(r.url))
+        # un service tiers peut limiter la machine de test (429) : l'appli s'en passe, ce n'est pas une erreur de l'appli
+        pg.on('response', lambda r: errs.append(f'HTTP {r.status} {r.url[:90]}') if r.status >= 400 and not (r.status == 429 and 'localhost' not in r.url) else None)
         await pg.goto(URL)
         await pg.wait_for_timeout(8000)
 
@@ -71,6 +85,30 @@ async def main():
             ok('Retour depuis la fiche véhicule', (await dbg(pg, 'debug_state'))['sel'] is None)
         else:
             ok('Toucher un véhicule ouvre sa fiche', False, 'aucun véhicule à l\'écran')
+
+        # à bord : carte dédiée sur l'accueil
+        vid = (await dbg(pg, 'debug_state'))['veh'][0]['id']
+        await dbg(pg, 'debug_board', vid)
+        await pg.wait_for_timeout(600)
+        bt = await pg.locator('.board').inner_text() if await pg.locator('.board').count() else ''
+        await pg.get_by_role('button', name='Je ne suis pas à bord').click() if bt else None
+        await pg.wait_for_timeout(500)
+        ok('Carte « À bord » puis sortie', 'À bord' in bt and await pg.locator('.board').count() == 0, bt[:60].replace('\n', ' '))
+
+        # masquer une ligne sur la carte
+        await pg.locator('.search input').fill('T2')
+        await pg.wait_for_timeout(400)
+        await pg.locator('.results button', has_text='Mairie').first.click()
+        await pg.wait_for_timeout(1200)
+        await pg.get_by_role('button', name='Masquer sur la carte').click()
+        await pg.wait_for_timeout(400)
+        cfg = await pg.evaluate("localStorage.getItem('rouen-cfg')||''")
+        await pg.get_by_role('button', name='Afficher sur la carte').click()
+        await pg.wait_for_timeout(300)
+        cfg2 = await pg.evaluate("localStorage.getItem('rouen-cfg')||''")
+        ok('Masquer puis réafficher une ligne', '"hide":["' in cfg and '"hide":[]' in cfg2, cfg[:80])
+        await pg.locator('.back').first.click()
+        await pg.wait_for_timeout(500)
 
         # 5-7. recherche, fiche arrêt, favori
         await pg.locator('.search input').fill('theatre')
@@ -178,7 +216,7 @@ async def main():
         ov2 = await pg.evaluate("document.documentElement.scrollWidth<=innerWidth")
         ok('Aucun débordement horizontal (390 px et 1280 px)', ov and ov2)
 
-        errs = [x for x in errs if 'ERR_INTERNET_DISCONNECTED' not in x]
+        errs = [x for x in errs if 'ERR_INTERNET_DISCONNECTED' not in x and not x.startswith('Failed to load resource')]
         ok('Aucune erreur dans la console', not errs, '; '.join(errs[:3]))
         await b.close()
     n = sum(1 for r in RES if r[1])

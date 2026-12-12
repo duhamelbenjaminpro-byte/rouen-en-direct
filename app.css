@@ -222,3 +222,23 @@ a.row{text-decoration:none;color:inherit}
   .nav{left:428px;right:auto;width:420px;top:calc(env(safe-area-inset-top) + 10px)}
   .toast{left:calc(50% + 214px)}
 }
+
+/* à bord */
+.board{padding:12px;border-radius:14px;background:color-mix(in srgb,var(--accent) 12%,var(--line))}
+.board.now{background:color-mix(in srgb,var(--warn) 22%,var(--line))}
+.bt{display:flex;align-items:center;gap:12px}
+.bt>span{display:flex;flex-direction:column;min-width:0}
+.bt small{color:var(--muted);font-size:var(--text-sm)}
+.off{margin:10px 0 0;font-weight:700}
+.board.now .off{color:var(--warn)}
+.eye.on{background:var(--ink);color:var(--solid)}
+.note{font-size:var(--text-sm);color:var(--muted)}
+
+/* visite guidée */
+.tour{position:fixed;inset:0;z-index:30}
+.tour.nospot{background:rgba(8,10,14,.55)}
+.tspot{position:fixed;box-shadow:0 0 0 9999px rgba(8,10,14,.55);transition:left .2s var(--ease),top .2s var(--ease),width .2s var(--ease),height .2s var(--ease);pointer-events:none}
+.tcard{position:fixed;left:16px;right:16px;max-width:420px;margin:0 auto;padding:16px 18px;border-radius:18px;background:var(--solid);color:var(--ink);box-shadow:var(--shadow)}
+.tcard h2{margin:4px 0 6px}
+.tcard p{margin:0}
+@media(min-width:900px){.tcard{left:440px;right:auto;width:400px}}

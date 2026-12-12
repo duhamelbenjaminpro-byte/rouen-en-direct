@@ -61,6 +61,8 @@ pub struct VehView {
 
 #[derive(Clone, PartialEq, Debug)]
 pub struct LineView {
+    pub hidden: bool,
+    pub detour: bool,
     pub key: String,
     pub name: String,
     pub label: String,
@@ -127,8 +129,21 @@ pub struct FavStop {
     pub deps: Vec<MiniDep>,
 }
 
+#[derive(Clone, PartialEq, Debug)]
+pub struct BoardView {
+    pub id: String,
+    pub badge: String,
+    pub bg: String,
+    pub fg: String,
+    pub title: String,
+    pub next: String,
+    pub alight: String,
+    pub alight_now: bool,
+}
+
 #[derive(Clone, PartialEq, Debug, Default)]
 pub struct HomeView {
+    pub board: Option<BoardView>,
     pub near: Option<NearView>,
     pub favs: Vec<FavStop>,
     pub fav_lines: Vec<(LineRow, usize)>,
@@ -165,6 +180,7 @@ pub struct Step {
 
 #[derive(Clone, PartialEq, Debug)]
 pub struct JourneyView {
+    pub notes: Vec<String>,
     pub i: usize,
     pub walk_only: bool,
     pub leave: String,
@@ -234,6 +250,7 @@ pub(crate) struct Ui {
     pub nav: RwSignal<Option<NavView>>,
     /// incrémenté quand lieux, trajets ou réglages changent
     pub rev: RwSignal<u32>,
+    pub tour: RwSignal<Option<usize>>,
 }
 
 thread_local! {
@@ -297,6 +314,20 @@ pub fn set_nav(n: Option<NavView>) {
             u.nav.set(n);
         }
     }
+}
+
+pub fn set_tour(i: Option<usize>) {
+    if let Some(u) = ui() {
+        u.tour.set(i);
+    }
+}
+
+pub fn tour_idle() -> bool {
+    ui().map(|u| u.tour.get_untracked().is_none()).unwrap_or(false)
+}
+
+pub fn current_tab() -> Tab {
+    ui().map(|u| u.tab.get_untracked()).unwrap_or(Tab::Lines)
 }
 
 pub fn refresh_personal() {
@@ -424,10 +455,24 @@ fn Home(lines: RwSignal<Vec<LineRow>>, h: HomeView) -> impl IntoView {
         out
     };
     let near = h.near.clone();
+    let board = h.board.clone();
     let favs = h.favs.clone();
     let fl = h.fav_lines.clone();
     view! {
         <div class="pane">
+            {board.map(|b| {
+                let id = b.id.clone();
+                view! {
+                    <section class="board" class:now=b.alight_now>
+                        <div class="bt"><Badge name=b.badge.clone() bg=b.bg.clone() fg=b.fg.clone()/><span><b>{b.title.clone()}</b><small>{b.next.clone()}</small></span></div>
+                        {(!b.alight.is_empty()).then(|| view! { <p class="off">{b.alight.clone()}</p> })}
+                        <div class="acts">
+                            <button class="primary" on:click=move |_| app::select_vehicle(&id, true)>"Voir mon bus"</button>
+                            <button on:click=move |_| crate::more::leave_board()>"Je ne suis pas à bord"</button>
+                        </div>
+                    </section>
+                }
+            })}
             {near.map(|n| {
                 let i = n.i;
                 view! {
@@ -528,6 +573,7 @@ fn LinePane(v: LineView) -> impl IntoView {
         n => format!("{n} véhicules en service"),
     };
     let k = v.key.clone();
+    let k2 = v.key.clone();
     view! {
         <div class="pane">
             <Back label="Toutes les lignes"/>
@@ -540,7 +586,14 @@ fn LinePane(v: LineView) -> impl IntoView {
             </div>
             <div class="acts">
                 <Star on=v.fav label="Ajouter à mes lignes" f=Box::new(move || app::toggle_fav_line(&k))/>
+                <button class="eye" class:on=v.hidden aria-pressed=v.hidden.to_string() on:click=move |_| {
+                    let k3 = k2.clone();
+                    crate::extras::set_cfg(move |c| if let Some(i) = c.hide.iter().position(|h| *h == k3) { c.hide.remove(i); } else { c.hide.push(k3); });
+                    app::with(app::refresh_sheet);
+                    refresh_personal();
+                }>{if v.hidden { "Afficher sur la carte" } else { "Masquer sur la carte" }}</button>
             </div>
+            {v.detour.then(|| view! { <p class="warn">"Déviation probable : des bus de cette ligne passent hors de leur tracé habituel (pointillés orange sur la carte). Certains arrêts peuvent ne pas être desservis."</p> })}
             <Alerts list=v.alerts.clone()/>
             <h3>{count}</h3>
             <ul class="rows">
@@ -773,6 +826,7 @@ pub fn App() -> impl IntoView {
         free: RwSignal::new(crate::extras::free()),
         nav: RwSignal::new(None),
         rev: RwSignal::new(0),
+        tour: RwSignal::new(None),
     };
     UI.with(|x| *x.borrow_mut() = Some(u));
     Effect::new(move |_| sync_pad(u.snap.get()));
@@ -859,6 +913,7 @@ pub fn App() -> impl IntoView {
             </div>
         </section>
         <crate::panes::NavBanner nav=u.nav/>
+        <crate::panes::TourOverlay tour=u.tour/>
         <Show when=move || u.toast.get().is_some()>
             <div class="toast glass" role="status">{move || u.toast.get().unwrap_or_default()}</div>
         </Show>

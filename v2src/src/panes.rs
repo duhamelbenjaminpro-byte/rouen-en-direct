@@ -249,6 +249,7 @@ fn Journey(j: JourneyView) -> impl IntoView {
                     }).collect_view()}
                 </span>
                 {j.tight.then(|| view! { <span class="warn">"Départ serré : dépêche-toi"</span> })}
+                {j.notes.into_iter().map(|n| view! { <span class="note">{n}</span> }).collect_view()}
             </button>
             {sel.then(|| view! {
                 <ol class="steps">
@@ -614,6 +615,19 @@ pub fn MorePane() -> impl IntoView {
                 <label class="set sw"><span>"Vélos Lovélo sur la carte"</span><input type="checkbox" prop:checked=move || c().bikes on:change=move |ev| { let on = event_target_checked(&ev); set(Box::new(move |c| c.bikes = on)); }/></label>
                 <label class="set sw"><span>"Guidage en 3D"</span><input type="checkbox" prop:checked=move || c().nav3d on:change=move |ev| { let on = event_target_checked(&ev); set(Box::new(move |c| c.nav3d = on)); }/></label>
                 <label class="set sw"><span>"Seulement mes lignes favorites"</span><input type="checkbox" prop:checked=move || c().only_fav on:change=move |ev| { let on = event_target_checked(&ev); set(Box::new(move |c| c.only_fav = on)); }/></label>
+                {move || {
+                    let n = c().hide.len();
+                    (n > 0).then(|| view! {
+                        <div class="set">
+                            <span>{format!("{n} ligne{} masquée{} sur la carte", if n > 1 { "s" } else { "" }, if n > 1 { "s" } else { "" })}</span>
+                            <button class="mini" on:click=move |_| set(Box::new(|c| c.hide.clear()))>"Tout afficher"</button>
+                        </div>
+                    })
+                }}
+                <div class="set">
+                    <span>"Visite guidée"</span>
+                    <button class="mini" on:click=move |_| crate::more::tour_go(0)>"Revoir"</button>
+                </div>
                 <div class="set">
                     <span>"Données sur cet appareil"</span>
                     {move || if confirm.get() {
@@ -673,6 +687,46 @@ pub fn NavBanner(nav: RwSignal<Option<NavView>>) -> impl IntoView {
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
                 </button>
             </div>
+        })}
+    }
+}
+
+// ---------- visite guidée ----------
+
+#[component]
+pub fn TourOverlay(tour: RwSignal<Option<usize>>) -> impl IntoView {
+    use crate::more::{tour_done, tour_go, TOUR};
+    use wasm_bindgen::JsCast;
+    view! {
+        {move || tour.get().map(|i| {
+            let st = &TOUR[i];
+            let (w, h) = web_sys::window().map(|w| (w.inner_width().ok().and_then(|v| v.as_f64()).unwrap_or(390.0), w.inner_height().ok().and_then(|v| v.as_f64()).unwrap_or(844.0))).unwrap_or((390.0, 844.0));
+            let rect = (!st.sel.is_empty()).then(|| web_sys::window()?.document()?.query_selector(st.sel).ok()??.dyn_into::<web_sys::Element>().ok().map(|e| e.get_bounding_client_rect())).flatten().filter(|r| r.width() > 0.0 && r.height() > 0.0);
+            let pad = 8.0;
+            let spot = rect.as_ref().map(|r| format!("left:{}px;top:{}px;width:{}px;height:{}px;border-radius:{}px", r.left() - pad, r.top() - pad, r.width() + 2.0 * pad, r.height() + 2.0 * pad, (r.height() / 2.0 + pad).min(28.0)));
+            let card = match &rect {
+                Some(r) if r.top() < h / 2.0 => format!("top:{}px", (r.bottom() + pad + 12.0).min(h - 260.0)),
+                Some(r) => format!("bottom:{}px", (h - r.top() + pad + 12.0).max(12.0)),
+                None => "top:50%;transform:translateY(-50%)".to_string(),
+            };
+            let _ = w;
+            let last = i + 1 == TOUR.len();
+            let nospot = spot.is_none();
+            view! {
+                <div class="tour" class:nospot=nospot>
+                    {spot.map(|s| view! { <div class="tspot" style=s></div> })}
+                    <div class="tcard" role="dialog" aria-modal="true" aria-labelledby="tct" style=card>
+                        <small class="muted">{format!("{} sur {}", i + 1, TOUR.len())}</small>
+                        <h2 id="tct">{st.title}</h2>
+                        <p>{st.text}</p>
+                        <div class="acts">
+                            <button on:click=move |_| tour_done()>{if last { "Fermer" } else { "Passer" }}</button>
+                            {(i > 0).then(|| view! { <button on:click=move |_| tour_go(i - 1)>"Précédent"</button> })}
+                            <button class="primary" on:click=move |_| tour_go(i + 1)>{if last { "C'est parti" } else { "Suivant" }}</button>
+                        </div>
+                    </div>
+                </div>
+            }
         })}
     }
 }

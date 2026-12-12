@@ -194,7 +194,12 @@ pub fn leave_of(j: &Journey, t: f64, spd: f64) -> (f64, bool) {
 /// Calcul pur : renvoie les meilleurs trajets entre deux points (aucun état global modifié).
 pub fn solve(a: (f64, f64), b: (f64, f64), when: When, now: f64) -> Vec<Journey> {
     let Some(tt) = timetable::get() else { return vec![] };
-    let (spd, _) = prefs();
+    let t_dep = match when {
+        When::Dep(t) => t,
+        When::Arr(t) => t - 1_800_000.0,
+        When::Now => now,
+    };
+    let spd = prefs().0 * crate::more::wx_slow(t_dep);
     app::with(|ap| {
         let (net, rt) = (&ap.net, &ap.rt);
         match when {
@@ -521,7 +526,25 @@ pub fn publish() {
                             }
                         }
                     }
+                    let mut notes = vec![];
+                    if i == 0 {
+                        let w = crate::more::wx_note(leave);
+                        if !w.is_empty() {
+                            notes.push(w);
+                        }
+                    }
+                    if let Some(tt) = tt.as_ref() {
+                        for l in &j.legs {
+                            if let Leg::Ride { pi, .. } = l {
+                                let rk = &tt.pat[*pi].rk;
+                                if crate::more::detoured(rk) {
+                                    notes.push(format!("Déviation probable sur la ligne {}", net.r.get(rk).map(|r| r.n.as_str()).unwrap_or("?")));
+                                }
+                            }
+                        }
+                    }
                     ui::JourneyView {
+                        notes,
                         i,
                         walk_only: j.rides == 0,
                         leave: if left <= 0.0 { "Pars maintenant".into() } else { format!("Pars dans {left} min") },
