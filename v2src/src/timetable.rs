@@ -203,6 +203,10 @@ impl Tt {
                 continue;
             }
             let d = self.t_at(rt, p, tr, j, true);
+            // plus de 3 h d'attente : ce n'est pas une correspondance (la nuit, le planificateur repart du matin)
+            if d > ready + 3.0 * 3_600_000.0 {
+                break;
+            }
             if d >= ready && d < bt {
                 bt = d;
                 best = Some(k);

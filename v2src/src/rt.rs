@@ -35,6 +35,30 @@ pub struct Alert {
     pub url: String,
 }
 
+impl Alert {
+    /// Perturbation qui rend les horaires inutilisables pour placer les bus : effet fort, ciblée (6 lignes au plus)
+    /// et ponctuelle (moins de 3 jours, ou commencée depuis moins de 2 jours). Les avis vagues sur tout le réseau
+    /// et les travaux de plusieurs mois (déjà intégrés aux horaires) n'en font pas partie.
+    pub fn acute(&self, now: f64) -> bool {
+        const DAY: f64 = 86_400_000.0;
+        matches!(self.eff, "Déviation" | "Pas de service" | "Service réduit" | "Retards importants")
+            && !self.routes.is_empty()
+            && self.routes.len() <= 6
+            && self.per.iter().any(|p| (p.0 == 0.0 || p.0 <= now) && (p.1 == 0.0 || now < p.1) && p.0 > 0.0 && (p.1 > 0.0 && p.1 - p.0 <= 3.0 * DAY || now - p.0 <= 2.0 * DAY))
+    }
+}
+
+/// Coupe une chaîne à `n` octets au plus sans casser un caractère (un découpage brut planterait sur « é »).
+pub fn cut(s: &mut String, n: usize) {
+    if s.len() > n {
+        let mut k = n;
+        while !s.is_char_boundary(k) {
+            k -= 1;
+        }
+        s.truncate(k);
+    }
+}
+
 #[derive(Default)]
 pub struct Rt {
     pub trips: HashMap<String, Trip>,
@@ -70,7 +94,7 @@ fn trip_start(tr: &Value) -> Option<f64> {
     let (h, m) = (st.get(0..2)?.parse::<f64>().ok()?, st.get(3..5)?.parse::<f64>().ok()?);
     let sd = s(&tr["startDate"]);
     let d = if sd.len() == 8 {
-        js_date(sd[0..4].parse().ok()?, sd[4..6].parse::<u32>().ok()? - 1, sd[6..8].parse().ok()?)
+        js_date(sd.get(0..4)?.parse().ok()?, sd.get(4..6)?.parse::<u32>().ok()?.checked_sub(1)?, sd.get(6..8)?.parse().ok()?)
     } else {
         let n = js_sys::Date::new_0();
         js_date(n.get_full_year() as i32, n.get_month(), n.get_date())
@@ -199,15 +223,9 @@ impl Rt {
             let ie = a["informedEntity"].as_array().map(|v| v.as_slice()).unwrap_or(&[]);
             let url = tr1(&a["url"]);
             let mut head = tr1(&a["headerText"]);
-            head.truncate(300);
+            cut(&mut head, 300);
             let mut desc = tr1(&a["descriptionText"]);
-            if desc.len() > 3000 {
-                let mut k = 3000;
-                while !desc.is_char_boundary(k) {
-                    k -= 1;
-                }
-                desc.truncate(k);
-            }
+            cut(&mut desc, 3000);
             out.push(Alert {
                 head,
                 desc,
@@ -257,7 +275,40 @@ impl Rt {
 
     /// Ligne perturbée : les horaires ne sont plus fiables pour estimer les positions.
     pub fn disrupted(&self, rk: &str, now: f64) -> bool {
-        self.skp.get(rk).map(|s| !s.is_empty()).unwrap_or(false)
-            || self.alerts_for(&[rk.to_string()], &[], now).iter().any(|a| matches!(a.eff, "Déviation" | "Pas de service" | "Service réduit" | "Retards importants"))
+        self.skp.get(rk).map(|s| !s.is_empty()).unwrap_or(false) || self.alerts_for(&[rk.to_string()], &[], now).iter().any(|a| a.acute(now))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    const DAY: f64 = 86_400_000.0;
+    fn al(eff: &'static str, n: usize, start: f64, end: f64) -> Alert {
+        Alert { head: String::new(), desc: String::new(), eff, per: vec![(start, end)], routes: (0..n).map(|i| i.to_string()).collect(), stops: HashSet::new(), url: String::new() }
+    }
+    #[test]
+    fn perturbation_ponctuelle_seulement() {
+        let now = 100.0 * DAY;
+        // avis vague sur 19 lignes pendant un mois : n'empêche pas d'estimer les positions
+        assert!(!al("Service réduit", 19, now - 17.0 * DAY, now + 21.0 * DAY).acute(now));
+        // travaux de plusieurs mois : déjà dans les horaires
+        assert!(!al("Déviation", 1, now - 90.0 * DAY, now + 30.0 * DAY).acute(now));
+        // déviation du jour sur une ligne
+        assert!(al("Déviation", 1, now - 2.0 * 3_600_000.0, now + 6.0 * 3_600_000.0).acute(now));
+        // déviation longue mais commencée hier
+        assert!(al("Pas de service", 2, now - DAY, now + 10.0 * DAY).acute(now));
+        // simple arrêt déplacé
+        assert!(!al("Arrêt déplacé", 1, now - 3_600_000.0, now + 3_600_000.0).acute(now));
+        // terminée
+        assert!(!al("Déviation", 1, now - 5.0 * 3_600_000.0, now - 3_600_000.0).acute(now));
+    }
+    #[test]
+    fn coupe_sans_casser_les_accents() {
+        let mut s = "é".repeat(200);
+        cut(&mut s, 301);
+        assert!(s.len() <= 301 && s.chars().all(|c| c == 'é'));
+        let mut t = "abc".to_string();
+        cut(&mut t, 10);
+        assert_eq!(t, "abc");
     }
 }

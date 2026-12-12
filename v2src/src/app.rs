@@ -865,10 +865,10 @@ pub fn refresh_sheet(a: &mut App) {
         let next: Vec<ui::NextStop> = a.rt.trips.get(&o.v.tk).map(|t| {
             t.s.iter().filter(|x| x.a > now - 30000.0).take(10).map(|x| ui::NextStop { i: x.i, name: net.s[x.i].0.clone(), hm: hm(x.a), inmin: in_min(x.a) }).collect()
         }).unwrap_or_default();
-        let disr = o.v.rk.as_deref().map(|rk| a.rt.disrupted(rk, now)).unwrap_or(false);
+        let disr = o.v.rk.as_deref().map(|rk| a.rt.disrupted(rk, now) || crate::more::detoured(rk)).unwrap_or(false);
         View::Veh(VehView {
             id: o.v.id.clone(),
-            line: r.map(|r| r.n.clone()).unwrap_or_else(|| "Ligne inconnue".into()),
+            line: r.map(|r| r.n.clone()).unwrap_or_else(|| "Hors service".into()),
             badge: r.map(short_name).unwrap_or_else(|| "?".into()),
             bg: r.map(|r| css(badge_bg(r))).unwrap_or_else(|| "#777777".into()),
             fg: r.map(|r| css(txt(r))).unwrap_or_else(|| "#ffffff".into()),
@@ -1133,7 +1133,7 @@ pub fn debug_state() -> String {
         with(|a| {
             let vs: Vec<serde_json::Value> = a.fleet.v.values().filter_map(|o| {
                 let p = e.px(o.disp.0, o.disp.1)?;
-                Some(serde_json::json!({"id": o.v.id, "x": p.0, "y": p.1, "rk": o.v.rk, "hd": o.hd_disp}))
+                Some(serde_json::json!({"id": o.v.id, "x": p.0, "y": p.1, "rk": o.v.rk, "hd": o.hd_disp, "lat": o.disp.0, "lon": o.disp.1}))
             }).collect();
             serde_json::json!({"ft": map::FT.with(|f| f.get()), "zoom": e.cam.zoom, "bearing": e.cam.bearing, "veh": vs, "sel": a.sel_veh, "line": a.sel_line, "stop": a.sel_stop, "me": a.me.map(|m| (m.lat, m.lon))})
         })

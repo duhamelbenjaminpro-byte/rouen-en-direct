@@ -206,6 +206,29 @@ pub fn solve(a: (f64, f64), b: (f64, f64), when: When, now: f64) -> Vec<Journey>
             When::Now | When::Dep(_) => {
                 let t = if let When::Dep(t) = when { t } else { now };
                 let mut r = plan_at(net, rt, &tt, a, b, t, spd);
+                // rien dans les 3 heures (ligne peu fréquente, soirée, nuit) : on cherche plus tard, puis le lendemain matin
+                if !r.iter().any(|j| j.rides > 0) && dist(a.0, a.1, b.0, b.1) > 1500.0 {
+                    // créneaux de 3 h jusqu'à 21 h, puis le matin suivant (dimanche, lignes scolaires : jusqu'à 2 jours)
+                    let mut tries = vec![];
+                    let mut t2 = t;
+                    while tries.len() < 10 && t2 < t + 50.0 * 3_600_000.0 {
+                        let h = js_sys::Date::new(&t2.into()).get_hours();
+                        t2 = if (5..18).contains(&h) {
+                            t2 + 3.0 * 3_600_000.0
+                        } else {
+                            let m = timetable::midnight(t2) + 5.0 * 3_600_000.0;
+                            if m > t2 { m } else { timetable::midnight(t2 + 86_400_000.0) + 5.0 * 3_600_000.0 }
+                        };
+                        tries.push(t2);
+                    }
+                    for t2 in tries {
+                        let more: Vec<Journey> = plan_at(net, rt, &tt, a, b, t2, spd).into_iter().filter(|j| j.rides > 0).collect();
+                        if !more.is_empty() {
+                            r.extend(more);
+                            break;
+                        }
+                    }
+                }
                 // on garde les trajets qu'aucun autre ne bat à la fois sur l'arrivée, les correspondances et le départ
                 let lv: Vec<f64> = r.iter().map(|j| leave_of(j, t, spd).0).collect();
                 let keep: Vec<bool> = (0..r.len())
@@ -547,7 +570,15 @@ pub fn publish() {
                         notes,
                         i,
                         walk_only: j.rides == 0,
-                        leave: if left <= 0.0 { "Pars maintenant".into() } else { format!("Pars dans {left} min") },
+                        leave: if left <= 0.0 {
+                            "Pars maintenant".into()
+                        } else if left <= 90.0 {
+                            format!("Pars dans {left} min")
+                        } else if timetable::midnight(leave) > timetable::midnight(now) {
+                            format!("Départ demain à {}", hm(leave))
+                        } else {
+                            format!("Départ à {}", hm(leave))
+                        },
                         leave_hm: hm(leave),
                         arr: hm(j.arr),
                         dur: dur_txt(j.arr - leave),

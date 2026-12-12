@@ -859,7 +859,7 @@ pub fn App() -> impl IntoView {
                 // tape sur la poignée : on alterne
                 u.snap.update(|s| *s = if *s == 0 { 1 } else if *s == 1 { 2 } else { 0 });
             } else {
-                let best = (0..3u8).min_by(|a, b| (sheet_px(*a) - h).abs().partial_cmp(&(sheet_px(*b) - h).abs()).unwrap()).unwrap_or(0);
+                let best = (0..3u8).min_by(|a, b| (sheet_px(*a) - h).abs().partial_cmp(&(sheet_px(*b) - h).abs()).unwrap_or(std::cmp::Ordering::Equal)).unwrap_or(0);
                 u.snap.set(best);
             }
         }

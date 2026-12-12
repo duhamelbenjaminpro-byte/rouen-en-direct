@@ -71,7 +71,10 @@ async def main():
         ok('Bouton « Me localiser » : position prise en compte', st['me'] is not None and abs(st['me'][0] - 49.4431) < 1e-3)
 
         # 4. fiche véhicule
-        await dbg(pg, 'debug_view', 49.4428, 1.0905, 15.0, 0, 0)
+        # on centre la carte sur un véhicule en ligne (la nuit, le centre-ville peut être vide)
+        st = await dbg(pg, 'debug_state')
+        v0 = next((c for c in st['veh'] if c.get('rk')), st['veh'][0])
+        await dbg(pg, 'debug_view', v0['lat'], v0['lon'], 15.5, 0, 0)
         await pg.wait_for_timeout(2500)
         st = await dbg(pg, 'debug_state')
         vs = [c for c in st['veh'] if 30 < c['x'] < 360 and 120 < c['y'] < 600]

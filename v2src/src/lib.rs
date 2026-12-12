@@ -1,4 +1,5 @@
 pub mod app;
+pub mod audit;
 pub mod atlas;
 pub mod camera;
 pub mod data;

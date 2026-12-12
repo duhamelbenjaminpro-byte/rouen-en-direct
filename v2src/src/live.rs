@@ -92,7 +92,7 @@ pub fn parse(j: &Value, net: &Net) -> (f64, Vec<Info>) {
         if id.is_empty() {
             continue;
         }
-        id.truncate(40);
+        crate::rt::cut(&mut id, 40);
         let rk0 = key(&s(&tr["routeId"])).to_string();
         let rk = net.r.contains_key(&rk0).then_some(rk0);
         let tk = key(&s(&tr["tripId"])).to_string();
@@ -149,7 +149,8 @@ impl Fleet {
             let new_trip = o.v.tk != v.tk;
             if o.v.ts > 0.0 && new_fix {
                 let iv = (v.ts - o.v.ts).clamp(4000.0, 20000.0);
-                let far = dist(o.disp.0, o.disp.1, v.lat, v.lon) > 1500.0;
+                // saut impossible en un relevé (dépôt, changement de véhicule) : on téléporte au lieu de glisser
+                let far = dist(o.disp.0, o.disp.1, v.lat, v.lon) > 600.0;
                 let mut d0 = None;
                 if !far {
                     if let (Some(sh), true) = (v.shape, o.v.shape == v.shape) {
@@ -186,7 +187,7 @@ impl Fleet {
     fn estimate(o: &mut Veh, net: &Net, rt: &Rt, sd: &mut HashMap<String, (f64, Vec<Option<f64>>)>, now: f64) -> Option<(f64, f64)> {
         let v = &o.v;
         let (sh, gd) = (v.shape?, o.g_d?);
-        if v.ts <= 0.0 || now - v.ts > GPS_HOLD || v.rk.as_deref().map(|r| rt.disrupted(r, now)).unwrap_or(true) {
+        if v.ts <= 0.0 || now - v.ts > GPS_HOLD || v.rk.as_deref().map(|r| rt.disrupted(r, now) || crate::more::detoured(r)).unwrap_or(true) {
             return None;
         }
         let g = net.geo(sh)?;

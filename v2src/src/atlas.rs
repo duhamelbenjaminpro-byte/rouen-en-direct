@@ -157,6 +157,14 @@ impl Atlas {
         let (ox, oy, bw, bl) = (x as f64 + m, y as f64 + m, wid * d, len * d);
         let gap = 1.6 * d;
         let pl = (bl - gap * (parts as f64 - 1.0)) / parts as f64;
+        // soufflet entre les caisses : un seul véhicule articulé, pas des voitures séparées
+        if parts > 1 {
+            c.set_fill_style_str("rgb(255,0,0)");
+            for i in 1..parts {
+                let gy = oy + i as f64 * (pl + gap) - gap - 2.0 * d;
+                c.fill_rect(ox + bw * 0.16, gy, bw * 0.68, gap + 4.0 * d);
+            }
+        }
         for i in 0..parts {
             let py = oy + i as f64 * (pl + gap);
             let front = i == 0;
