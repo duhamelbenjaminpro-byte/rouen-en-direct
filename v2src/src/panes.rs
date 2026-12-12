@@ -107,12 +107,13 @@ pub fn Field(label: &'static str, value: Signal<String>, #[prop(optional)] no_me
         if v.trim().chars().count() >= 4 {
             wasm_bindgen_futures::spawn_local(async move {
                 app::sleep(350).await;
-                if q.get_untracked().as_deref() != Some(v.as_str()) {
+                // le champ a pu disparaître entre-temps (onglet changé) : on vérifie sans paniquer
+                if q.try_get_untracked().flatten().as_deref() != Some(v.as_str()) {
                     return;
                 }
                 let r = geocode(v.clone()).await;
-                if q.get_untracked().as_deref() == Some(v.as_str()) {
-                    addr.set(r);
+                if q.try_get_untracked().flatten().as_deref() == Some(v.as_str()) {
+                    addr.try_set(r);
                 }
             });
         }
@@ -299,7 +300,7 @@ pub fn TripsPane() -> impl IntoView {
     let place_edit: RwSignal<Option<Place>> = RwSignal::new(None);
     // rafraîchit les heures de départ toutes les 30 s
     let tick = RwSignal::new(0u32);
-    let h = set_interval_with_handle(move || tick.update(|x| *x += 1), std::time::Duration::from_secs(30)).ok();
+    let h = set_interval_with_handle(move || { tick.try_update(|x| *x += 1); }, std::time::Duration::from_secs(30)).ok();
     on_cleanup(move || {
         if let Some(h) = h {
             h.clear()
@@ -622,6 +623,7 @@ pub fn MorePane() -> impl IntoView {
                     }}
                 </div>
                 <p class="muted">"Tes lieux et trajets sont chiffrés (AES-GCM) avec une clé qui ne quitte jamais ce téléphone. Aucun compte, aucun envoi."</p>
+                <a class="link" href="classique.html">"Ouvrir l'ancienne version"</a>
             </section>
         </div>
     }
@@ -635,7 +637,7 @@ pub fn BikePane(b: BikeView) -> impl IntoView {
     view! {
         <div class="pane">
             <Back label="Carte"/>
-            <img class="illu" src="img/station-cyclic.webp" alt="" width="512" height="340"/>
+            <img class="illu" src="img/hd/station-cyclic.webp" alt="" width="512" height="340"/>
             <h1>{format!("Lovélo · {}", b.name)}</h1>
             {if b.ok {
                 view! {

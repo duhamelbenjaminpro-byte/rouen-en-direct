@@ -144,6 +144,7 @@ pub async fn boot() {
         crate::store::load().await;
         crate::ui::refresh_personal();
         map::run(|e| e.dirty = true);
+        shortcut();
     });
     wasm_bindgen_futures::spawn_local(crate::extras::poll_free());
     wasm_bindgen_futures::spawn_local(crate::extras::poll_bikes());
@@ -1117,7 +1118,7 @@ pub fn debug_state() -> String {
                 let p = e.px(o.disp.0, o.disp.1)?;
                 Some(serde_json::json!({"id": o.v.id, "x": p.0, "y": p.1, "rk": o.v.rk, "hd": o.hd_disp}))
             }).collect();
-            serde_json::json!({"zoom": e.cam.zoom, "bearing": e.cam.bearing, "veh": vs, "sel": a.sel_veh, "line": a.sel_line, "stop": a.sel_stop, "me": a.me.map(|m| (m.lat, m.lon))})
+            serde_json::json!({"ft": map::FT.with(|f| f.get()), "zoom": e.cam.zoom, "bearing": e.cam.bearing, "veh": vs, "sel": a.sel_veh, "line": a.sel_line, "stop": a.sel_stop, "me": a.me.map(|m| (m.lat, m.lon))})
         })
     }).flatten();
     v.map(|x| x.to_string()).unwrap_or_default()
@@ -1168,6 +1169,31 @@ pub fn select_bike(id: &str) {
         a.sel_bike = Some(id.to_string());
         refresh_sheet(a);
     });
+}
+
+/// Raccourcis de l'icône (?go=home, ?go=route, ?go=favs).
+fn shortcut() {
+    let Some(w) = web_sys::window() else { return };
+    let go = w.location().search().ok().and_then(|q| web_sys::UrlSearchParams::new_with_str(&q).ok()).and_then(|p| p.get("go"));
+    let Some(go) = go else { return };
+    if let (Ok(h), Ok(path)) = (w.history(), w.location().pathname()) {
+        let _ = h.replace_state_with_url(&JsValue::NULL, "", Some(&path));
+    }
+    match go.as_str() {
+        "home" => {
+            let h = crate::store::P.with(|p| p.borrow().places.iter().find(|x| crate::store::is_home(x)).cloned());
+            match h {
+                Some(h) => go_to(crate::plan::Pt { label: h.name, lat: h.lat, lon: h.lon, me: false }),
+                None => {
+                    ui::open_tab(ui::Tab::Trips);
+                    ui::toast("Enregistre d'abord ton domicile dans Mes lieux");
+                }
+            }
+        }
+        "route" => ui::open_tab(ui::Tab::Route),
+        "favs" => ui::open_tab(ui::Tab::Lines),
+        _ => {}
+    }
 }
 
 pub fn set_follow_me(on: bool) {

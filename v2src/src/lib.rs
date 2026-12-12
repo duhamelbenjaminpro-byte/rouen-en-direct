@@ -29,7 +29,7 @@ pub fn start() {
         leptos::mount::mount_to(root, ui::App).forget();
     }
     let Some(canvas) = doc.get_element_by_id("map").and_then(|e| e.dyn_into::<web_sys::HtmlCanvasElement>().ok()) else { return };
-    if let Err(e) = map::start(canvas, if app::dark() { style::DARK } else { style::LIGHT }) {
+    if let Err(e) = map::start(canvas, if extras::is_dark() { style::DARK } else { style::LIGHT }) {
         ui::set_status("Carte indisponible sur cet appareil", "err");
         web_sys::console::error_1(&e.into());
         return;
@@ -37,7 +37,7 @@ pub fn start() {
     // thème clair / sombre suivi en direct
     if let Some(mq) = web_sys::window().and_then(|w| w.match_media("(prefers-color-scheme: dark)").ok().flatten()) {
         let f = Closure::<dyn FnMut()>::new(move || {
-            map::run(move |e| e.set_theme(if app::dark() { style::DARK } else { style::LIGHT }));
+            extras::apply_theme();
         });
         mq.set_onchange(Some(f.as_ref().unchecked_ref()));
         f.forget();
@@ -52,5 +52,15 @@ pub fn start() {
             }
         }
     });
+    extras::apply_theme();
+    // hors connexion : l'interface et les données du réseau restent disponibles
+    if let Some(w) = web_sys::window() {
+        let secure = w.location().protocol().map(|p| p == "https:").unwrap_or(false) || w.location().hostname().map(|h| h == "localhost").unwrap_or(false);
+        if secure {
+            let o = web_sys::RegistrationOptions::new();
+            o.set_update_via_cache(web_sys::ServiceWorkerUpdateViaCache::None);
+            let _ = w.navigator().service_worker().register_with_options("sw.js", &o);
+        }
+    }
     wasm_bindgen_futures::spawn_local(app::boot());
 }

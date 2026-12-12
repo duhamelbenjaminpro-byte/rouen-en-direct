@@ -7,9 +7,16 @@ Application web personnelle : bus, TEOR et métro du réseau Astuce (Métropole 
 - Projet indépendant, non affilié au réseau Astuce ni à la Métropole.
 - Aucune donnée personnelle n'est collectée : lieux, trajets et réglages restent dans le navigateur de l'utilisateur.
 
+## Technique
+L'application est écrite entièrement en Rust (dossier `v2src/`), compilée en WebAssembly : interface Leptos, moteur de carte vectorielle WebGL2 maison (décodage des tuiles, triangulation, étiquettes), temps réel, calcul d'itinéraires RAPTOR, stockage chiffré. Aucun JavaScript écrit à la main : seuls restent le chargeur généré par `wasm-bindgen` (`pkg/rouen.js`) et le service worker (`sw.js`), que le navigateur impose.
+
+- Construire : `v2src/build.sh` (Rust stable, cible `wasm32-unknown-unknown`, `wasm-bindgen-cli` 0.2.130, `wasm-opt` facultatif).
+- Tests : `cargo test` dans `v2src/`, puis `python3 tests/run_rust.py` avec un serveur local (`python3 -m http.server 8766`).
+- L'ancienne version JavaScript reste disponible sur `classique.html` (tests : `python3 tests/run_all.py http://localhost:8766/classique.html`).
+
 ## Sécurité
-- Bibliothèques (Leaflet 1.9.4, MapLibre GL 4.7.1, maplibre-gl-leaflet 0.0.22) et polices (Inter, Inter Tight, SIL OFL) hébergées dans `vendor/` et `fonts/` : aucun CDN tiers, aucune requête vers Google.
-- Politique CSP stricte générée au build (scripts inline autorisés par empreinte SHA-256, connexions limitées aux services listés).
+- Polices (Inter, Inter Tight, SIL OFL) hébergées dans `fonts/` : aucun CDN tiers, aucune requête vers Google. La version Rust n'utilise aucune bibliothèque JavaScript ; `vendor/` ne sert qu'à l'ancienne version.
+- Politique CSP stricte : aucun script inline, `script-src 'self' 'wasm-unsafe-eval'`, connexions limitées aux services listés.
 - Aucune donnée personnelle envoyée à un serveur propre ; lieux, trajets et réglages restent dans le navigateur.
 - Lieux, trajets et destinations chiffrés au repos (AES-GCM 256, clé non exportable dans IndexedDB, validation des données relues).
 - Refus d'affichage dans une page tierce (protection anti-clickjacking côté client).

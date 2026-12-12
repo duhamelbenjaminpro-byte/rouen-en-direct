@@ -357,7 +357,8 @@ fn sheet_px(snap: u8) -> f64 {
 }
 
 fn sync_pad(snap: u8) {
-    let px = sheet_px(snap.min(1));
+    let wide = web_sys::window().and_then(|w| w.inner_width().ok()).and_then(|v| v.as_f64()).unwrap_or(390.0) >= 900.0;
+    let px = if wide { 0.0 } else { sheet_px(snap.min(1)) };
     map::run(move |e| {
         e.pad_bottom = px;
         e.pad_top = 72.0;
@@ -531,7 +532,7 @@ fn LinePane(v: LineView) -> impl IntoView {
         <div class="pane">
             <Back label="Toutes les lignes"/>
             <div class="hero">
-                <img class="illu" src=format!("img/{}.webp", v.kind_img) alt="" width="512" height="340"/>
+                <img class="illu" src=format!("img/hd/{}.webp", v.kind_img) alt="" width="512" height="340"/>
             </div>
             <div class="title">
                 <Badge name=v.name.clone() bg=v.bg.clone() fg=v.fg.clone()/>
@@ -572,7 +573,7 @@ fn VehPane(v: VehView) -> impl IntoView {
         <div class="pane">
             <Back label="Retour"/>
             <div class="hero">
-                <img class="illu" src=format!("img/{}.webp", v.img) alt="" width="512" height="340"/>
+                <img class="illu" src=format!("img/hd/{}.webp", v.img) alt="" width="512" height="340"/>
             </div>
             <div class="title">
                 <Badge name=v.badge.clone() bg=v.bg.clone() fg=v.fg.clone()/>
@@ -630,7 +631,7 @@ fn StopPane(v: StopView) -> impl IntoView {
         <div class="pane">
             <Back label="Retour"/>
             <div class="hero">
-                <img class="illu" src=format!("img/{}.webp", v.img) alt="" width="512" height="340"/>
+                <img class="illu" src=format!("img/hd/{}.webp", v.img) alt="" width="512" height="340"/>
             </div>
             <h2>{v.name.clone()}</h2>
             {v.access.then(|| view! { <p class="muted">"Arrêt accessible en fauteuil"</p> })}

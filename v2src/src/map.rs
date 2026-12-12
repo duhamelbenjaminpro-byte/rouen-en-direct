@@ -80,6 +80,10 @@ void main(){
   o = vec4(0.0);
 }"#;
 
+thread_local! {
+    pub static FT: std::cell::Cell<f64> = const { std::cell::Cell::new(0.0) };
+}
+
 pub const SPR_STRIDE: usize = 14;
 
 struct TileGpu {
@@ -1011,7 +1015,11 @@ pub fn start(canvas: HtmlCanvasElement, theme: Theme) -> Result<(), String> {
     let e2 = e.clone();
     *cb.borrow_mut() = Some(Closure::new(move |t: f64| {
         if let Ok(mut en) = e2.try_borrow_mut() {
+            let p0 = web_sys::window().and_then(|w| w.performance()).map(|p| p.now()).unwrap_or(0.0);
             en.frame(t);
+            let p1 = web_sys::window().and_then(|w| w.performance()).map(|p| p.now()).unwrap_or(0.0);
+            // durée de calcul d'une image (moyenne glissante, pour les tests de fluidité)
+            FT.with(|f| f.set(f.get() * 0.9 + (p1 - p0) * 0.1));
         }
         if let (Some(w), Some(f)) = (web_sys::window(), cb2.borrow().as_ref()) {
             let _ = w.request_animation_frame(f.as_ref().unchecked_ref());
