@@ -194,7 +194,7 @@ pub fn build(net: &Net, z: f64, shown: &dyn Fn(&str) -> bool, st: &Style) -> (Ve
 }
 
 /// Trait à jointures arrondies (éventail de triangles aux angles) pour des rubans propres.
-fn push_line(v: &mut Vec<f32>, col: &mut Vec<u8>, idx: &mut Vec<u32>, p: &[(f32, f32)], c: [u8; 4], _ref_per_px: f64) {
+pub fn push_line(v: &mut Vec<f32>, col: &mut Vec<u8>, idx: &mut Vec<u32>, p: &[(f32, f32)], c: [u8; 4], _ref_per_px: f64) {
     for w in p.windows(2) {
         let (a, b) = (w[0], w[1]);
         let (dx, dy) = (b.0 - a.0, b.1 - a.1);
@@ -229,4 +229,12 @@ fn push_line(v: &mut Vec<f32>, col: &mut Vec<u8>, idx: &mut Vec<u32>, p: &[(f32,
             idx.extend_from_slice(&[base, base + 1 + i, base + 1 + (i + 1) % n as u32]);
         }
     }
+}
+
+pub fn push_poly(v: &mut Vec<f32>, col: &mut Vec<u8>, idx: &mut Vec<u32>, p: &[(f32, f32)], c: [u8; 4]) {
+    push_line(v, col, idx, p, c, 0.0);
+}
+
+pub fn push_seg(v: &mut Vec<f32>, col: &mut Vec<u8>, idx: &mut Vec<u32>, a: (f32, f32), b: (f32, f32), c: [u8; 4]) {
+    push_line(v, col, idx, &[a, b], c, 0.0);
 }

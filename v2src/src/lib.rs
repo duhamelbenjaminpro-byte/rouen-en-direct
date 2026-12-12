@@ -6,10 +6,16 @@ pub mod gl;
 pub mod live;
 pub mod map;
 pub mod mvt;
+pub mod extras;
 pub mod net;
+pub mod panes;
+pub mod store;
+pub mod plan;
 pub mod ribbons;
+pub mod rt;
 pub mod style;
 pub mod tess;
+pub mod timetable;
 pub mod ui;
 
 use wasm_bindgen::prelude::*;

@@ -1,10 +1,11 @@
 //! État de l'appli : données du réseau, véhicules, sélection, position ; dessine ses calques sur la carte.
 
 use crate::camera::{merc, meters_per_unit};
-use crate::data::{badge_bg, css, dist, group, hex, kind, short_name, txt, Group, Kind, Net};
+use crate::data::{self, badge_bg, css, dist, group, hex, kind, short_name, txt, Group, Kind, Net};
 use crate::live::{self, Fleet};
 use crate::map::{self, to_ref, Engine, SPR_STRIDE};
 use crate::ribbons;
+use crate::rt::Rt;
 use crate::ui::{self, LineRow, StopView, VehView, View};
 use std::cell::RefCell;
 use wasm_bindgen::prelude::*;
@@ -24,10 +25,18 @@ pub struct Me {
 pub struct App {
     pub net: Net,
     pub fleet: Fleet,
+    pub rt: Rt,
+    /// sens choisi à chaque arrêt (par nom d'arrêt)
+    pub dir_sel: std::collections::HashMap<String, String>,
+    pub favs: Vec<String>,
+    pub fav_lines: Vec<String>,
     pub sel_line: Option<String>,
     pub sel_veh: Option<String>,
     pub sel_stop: Option<usize>,
     pub follow: bool,
+    /// suivi de ta position (guidage)
+    pub follow_me: bool,
+    pub sel_bike: Option<String>,
     pub me: Option<Me>,
     pub pos_ts: f64,
     pub pos_ok: f64,
@@ -92,12 +101,18 @@ pub async fn boot() {
     ui::set_lines(line_rows(&net));
     APP.with(|a| {
         *a.borrow_mut() = Some(App {
+            favs: load_list("rouen-favs").into_iter().filter(|n| net.by_name.contains_key(n)).take(8).collect(),
+            fav_lines: load_list("rouen-flines").into_iter().filter(|k| net.r.contains_key(k)).take(12).collect(),
             net,
             fleet: Fleet::default(),
+            rt: Rt::default(),
+            dir_sel: Default::default(),
             sel_line: None,
             sel_veh: None,
             sel_stop: None,
             follow: false,
+            follow_me: false,
+            sel_bike: None,
             me: None,
             pos_ts: 0.0,
             pos_ok: 0.0,
@@ -113,7 +128,27 @@ pub async fn boot() {
         e.on_tap = Some(Box::new(tap));
         e.dirty = true;
     });
+    wasm_bindgen_futures::spawn_local(async {
+        if let Ok(t) = crate::net::fetch_text("data/tt.json", false, 30000).await {
+            let tt = with(|a| crate::timetable::Tt::parse(&t, &a.net)).and_then(|r| r.ok());
+            if let Some(tt) = tt {
+                crate::timetable::TT.with(|x| *x.borrow_mut() = Some(std::rc::Rc::new(tt)));
+                with(refresh_sheet);
+            }
+        }
+    });
     wasm_bindgen_futures::spawn_local(poll_positions());
+    wasm_bindgen_futures::spawn_local(poll_trips());
+    wasm_bindgen_futures::spawn_local(poll_alerts());
+    wasm_bindgen_futures::spawn_local(async {
+        crate::store::load().await;
+        crate::ui::refresh_personal();
+        map::run(|e| e.dirty = true);
+    });
+    wasm_bindgen_futures::spawn_local(crate::extras::poll_free());
+    wasm_bindgen_futures::spawn_local(crate::extras::poll_bikes());
+    wasm_bindgen_futures::spawn_local(crate::extras::check_trips_loop());
+    with(refresh_sheet);
     if web_sys::window().and_then(|w| w.local_storage().ok().flatten()).and_then(|s| s.get_item("rouen-geo").ok().flatten()).as_deref() == Some("precise") {
         locate(false);
     }
@@ -171,6 +206,64 @@ async fn poll_positions() {
     }
 }
 
+async fn poll_trips() {
+    let mut fails = 0;
+    loop {
+        let mut d = 2000;
+        if !hidden() {
+            match crate::net::fetch_text(&format!("{BASE}trip-updates.json"), true, 15000).await {
+                Ok(t) => {
+                    let j: serde_json::Value = serde_json::from_str(&t).unwrap_or_default();
+                    let ts = j["header"]["timestamp"].as_f64().or_else(|| j["header"]["timestamp"].as_str().and_then(|x| x.parse().ok())).unwrap_or(0.0) * 1000.0;
+                    with(|a| {
+                        if ts != a.rt.ts {
+                            a.rt.ts = ts;
+                            a.rt.ingest_tu(&j, &a.net, wall());
+                            refresh_sheet(a);
+                        }
+                        a.rt.ok = wall();
+                        let w = a.rt.ts + 20000.0 - wall() - 1200.0;
+                        d = if w > 1500.0 { w.min(20000.0) as i32 } else { 1500 };
+                    });
+                    fails = 0;
+                }
+                Err(_) => {
+                    fails += 1;
+                    d = (3000.0 * 2f64.powi(fails)).min(120000.0) as i32;
+                }
+            }
+        }
+        sleep(d).await;
+    }
+}
+
+async fn poll_alerts() {
+    loop {
+        if let Ok(t) = crate::net::fetch_text(&format!("{BASE}service-alerts.json"), true, 15000).await {
+            let j: serde_json::Value = serde_json::from_str(&t).unwrap_or_default();
+            with(|a| {
+                a.rt.ingest_alerts(&j, &a.net);
+                refresh_sheet(a);
+            });
+        }
+        sleep(120_000).await;
+    }
+}
+
+pub fn load_list(k: &str) -> Vec<String> {
+    web_sys::window()
+        .and_then(|w| w.local_storage().ok().flatten())
+        .and_then(|s| s.get_item(k).ok().flatten())
+        .and_then(|t| serde_json::from_str::<Vec<String>>(&t).ok())
+        .unwrap_or_default()
+}
+
+pub fn save_list(k: &str, v: &[String]) {
+    if let Some(s) = web_sys::window().and_then(|w| w.local_storage().ok().flatten()) {
+        let _ = s.set_item(k, &serde_json::to_string(v).unwrap_or_default());
+    }
+}
+
 fn status() {
     let online = web_sys::window().map(|w| w.navigator().on_line()).unwrap_or(true);
     with(|a| {
@@ -200,14 +293,15 @@ fn frame(e: &mut Engine, t: f64) -> bool {
     let st = with(|a| {
         let dt = if a.last_t > 0.0 { (t - a.last_t).min(200.0) } else { 16.0 };
         a.last_t = t;
-        let moved = a.fleet.step(&a.net, wall(), dt, reduce_motion());
+        let moved = a.fleet.step(&a.net, &a.rt, wall(), dt, reduce_motion());
         // réseau : reconstruit quand le zoom ou la sélection change, une fois le geste fini
         let z = (e.cam.zoom * 2.0).round() / 2.0;
-        let key = format!("{z}|{:?}|{}", a.sel_line, theme_dark);
+        let c = crate::extras::cfg();
+        let key = format!("{z}|{:?}|{}|{}|{:?}|{}", a.sel_line, theme_dark, c.only_fav, c.hide, a.fav_lines.len());
         if key != a.rib_key && !e.animating() {
             a.rib_key = key;
             let stl = ribbons::Style { dim: a.sel_stop.is_some(), focus: a.sel_line.clone() };
-            let (v, c, i, hw) = ribbons::build(&a.net, z, &|_| true, &stl);
+            let (v, c, i, hw) = ribbons::build(&a.net, z, &|k| a.sel_line.as_deref() == Some(k) || crate::extras::line_shown(k, &a.fav_lines), &stl);
             let land = e.theme.land;
             e.set_overlay(0, &v, &c, &i, hw, Some([land[0] as f32 / 255.0, land[1] as f32 / 255.0, land[2] as f32 / 255.0, 1.0]));
         }
@@ -224,6 +318,33 @@ fn frame(e: &mut Engine, t: f64) -> bool {
                 }
             }
         }
+        // guidage : la carte suit ta position, orientée dans ton sens de marche
+        if a.follow_me && !e.animating() {
+            if let Some(m) = a.me {
+                let (x, y) = merc(m.lat, m.lon);
+                let nav3d = crate::extras::cfg().nav3d;
+                let want_pitch = if nav3d { 52.0 } else { 0.0 };
+                let want_bear = if nav3d { m.hd.unwrap_or(e.cam.bearing) } else { 0.0 };
+                let mut db = (want_bear - e.cam.bearing + 540.0) % 360.0 - 180.0;
+                if db.abs() < 0.5 {
+                    db = 0.0;
+                }
+                let k = (dt / 300.0).min(1.0);
+                let target_y = e.cam.h * 0.62 - (e.pad_bottom - e.pad_top) / 4.0;
+                if db != 0.0 || (e.cam.pitch - want_pitch).abs() > 0.3 || e.cam.zoom < 16.5 {
+                    e.cam.bearing = (e.cam.bearing + db * k + 360.0) % 360.0;
+                    e.cam.pitch += (want_pitch - e.cam.pitch) * k;
+                    e.cam.zoom += (17.2_f64.max(e.cam.zoom.min(18.0)) - e.cam.zoom) * k;
+                    e.dirty = true;
+                }
+                if let Some((sx, sy)) = e.cam.project(x, y, 0.0) {
+                    if (sx - e.cam.w / 2.0).abs() + (sy - target_y).abs() > 1.0 {
+                        e.cam.pin(x, y, e.cam.w / 2.0, target_y);
+                        e.dirty = true;
+                    }
+                }
+            }
+        }
         if wall() - a.last_status > 1000.0 {
             a.last_status = wall();
             busy = true;
@@ -234,6 +355,9 @@ fn frame(e: &mut Engine, t: f64) -> bool {
     if busy {
         status();
         with(refresh_sheet_light);
+        if crate::extras::nav_on() {
+            ui::set_nav(crate::extras::nav_tick());
+        }
     }
     st.unwrap_or(false)
 }
@@ -298,6 +422,42 @@ fn build_sprites(a: &mut App, e: &mut Engine) {
             }
             a.stop_boxes.push(b);
             push(&mut screen, (lx as f32, ly as f32), (sl.w, sl.h), 0.0, sl.uv, [1.0; 4], 0.0);
+        }
+    }
+    // vélos Lovélo
+    if crate::extras::cfg().bikes && z >= 13.0 {
+        crate::extras::BK.with(|bk| {
+            for b in bk.borrow().values() {
+                let Some(n) = b.bikes else { continue };
+                let Some(p) = e.px(b.lat, b.lon) else { continue };
+                if !inview(p, 20.0) || p.1 > h - e.pad_bottom + 10.0 {
+                    continue;
+                }
+                let empty = !b.ok || n == 0;
+                let bg = if empty { "#8a94a3" } else { "#16884f" };
+                let label = if b.ok { format!("🚲 {n}") } else { "🚲 ×".into() };
+                if let Some(sl) = e.atlas.badge(&label, bg, "#ffffff", ring) {
+                    push(&mut screen, (p.0 as f32, p.1 as f32), (sl.w, sl.h), 0.0, sl.uv, [1.0; 4], 0.0);
+                }
+            }
+        });
+    }
+    // lieux enregistrés et destination de l'itinéraire
+    crate::store::P.with(|pp| {
+        for pl in pp.borrow().places.iter() {
+            let Some(p) = e.px(pl.lat, pl.lon) else { continue };
+            if !inview(p, 20.0) {
+                continue;
+            }
+            let ic = if crate::store::is_home(pl) { "⌂".to_string() } else { pl.name.chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or_default() };
+            if let Some(sl) = e.atlas.badge(&ic, if dark { "#e9edf2" } else { "#1b2330" }, if dark { "#11151a" } else { "#ffffff" }, ring) {
+                push(&mut screen, (p.0 as f32, p.1 as f32), (sl.w, sl.h), 0.0, sl.uv, [1.0; 4], 0.0);
+            }
+        }
+    });
+    if let Some(dst) = crate::plan::ST.with(|s| s.borrow().to.clone()).filter(|d| !d.me) {
+        if let Some(p) = e.px(dst.lat, dst.lon) {
+            push(&mut screen, (p.0 as f32, p.1 as f32), (22.0, 22.0), 0.0, [0.0; 4], premul([0xd9, 0x3a, 0x2f], 1.0), 2.0);
         }
     }
     // véhicules : silhouette vue du dessus (tourne avec le cap), pastille de ligne toujours droite
@@ -409,14 +569,39 @@ fn tap(e: &mut Engine, x: f64, y: f64) {
                 return Some(Pick::Stop(i));
             }
         }
-        Some(Pick::None)
+        let mut bp: Option<(f64, Pick)> = None;
+        if crate::extras::cfg().bikes && e.cam.zoom >= 13.0 {
+            crate::extras::BK.with(|bk| {
+                for b in bk.borrow().values() {
+                    if let Some(p) = e.px(b.lat, b.lon) {
+                        let d = (p.0 - x).hypot(p.1 - y);
+                        if d < 22.0 && bp.as_ref().map_or(true, |o| d < o.0) {
+                            bp = Some((d, Pick::Bike(b.id.clone())));
+                        }
+                    }
+                }
+            });
+        }
+        crate::store::P.with(|pp| {
+            for pl in pp.borrow().places.iter() {
+                if let Some(p) = e.px(pl.lat, pl.lon) {
+                    let d = (p.0 - x).hypot(p.1 - y);
+                    if d < 20.0 && bp.as_ref().map_or(true, |o| d < o.0) {
+                        bp = Some((d, Pick::Place(pl.name.clone(), pl.lat, pl.lon)));
+                    }
+                }
+            }
+        });
+        Some(bp.map(|b| b.1).unwrap_or(Pick::None))
     })
     .flatten();
     match hit {
         Some(Pick::Veh(id)) => select_vehicle(&id, false),
         Some(Pick::Stop(i)) => select_stop(i),
+        Some(Pick::Bike(id)) => select_bike(&id),
+        Some(Pick::Place(name, lat, lon)) => go_to(crate::plan::Pt { label: name, lat, lon, me: false }),
         _ => {
-            if with(|a| a.sel_veh.is_some() || a.sel_stop.is_some()).unwrap_or(false) {
+            if with(|a| a.sel_veh.is_some() || a.sel_stop.is_some() || a.sel_bike.is_some()).unwrap_or(false) {
                 back();
             }
         }
@@ -427,6 +612,8 @@ fn tap(e: &mut Engine, x: f64, y: f64) {
 enum Pick {
     Veh(String),
     Stop(usize),
+    Bike(String),
+    Place(String, f64, f64),
     None,
 }
 
@@ -517,9 +704,10 @@ pub fn set_follow(on: bool) {
 
 pub fn back() {
     with(|a| {
-        if a.sel_veh.is_some() || a.sel_stop.is_some() {
+        if a.sel_veh.is_some() || a.sel_stop.is_some() || a.sel_bike.is_some() {
             a.sel_veh = None;
             a.sel_stop = None;
+            a.sel_bike = None;
             a.follow = false;
         } else {
             a.sel_line = None;
@@ -541,7 +729,7 @@ fn ago(ts: f64) -> String {
     }
 }
 
-fn clean_head(h: &str) -> String {
+pub fn clean_head(h: &str) -> String {
     // retire la commune en capitales à la fin (« Stade Diochon PETIT-QUEVILLY » → « Stade Diochon »)
     let words: Vec<&str> = h.split(' ').collect();
     let mut end = words.len();
@@ -557,12 +745,98 @@ fn clean_head(h: &str) -> String {
 }
 
 fn refresh_sheet_light(a: &mut App) {
-    if a.sel_veh.is_some() {
+    if a.sel_veh.is_some() || a.sel_stop.is_some() || a.sel_bike.is_some() || a.me.is_some() || !a.favs.is_empty() {
         refresh_sheet(a);
     }
 }
 
+/// Heure locale « HH:MM »
+pub fn hm(t: f64) -> String {
+    let d = js_sys::Date::new(&t.into());
+    format!("{:02}:{:02}", d.get_hours(), d.get_minutes())
+}
+
+/// Minutes avant un passage (« <1 » dans la minute)
+pub fn mins(t: f64) -> String {
+    let d = t - wall();
+    let m = (d / 60000.0).round();
+    if m < 1.0 {
+        if d > -60000.0 { "<1".into() } else { "0".into() }
+    } else {
+        format!("{m}")
+    }
+}
+
+fn in_min(t: f64) -> String {
+    let m = ((t - wall()) / 60000.0).round();
+    if m <= 0.0 {
+        if t - wall() > -60000.0 { "maintenant".into() } else { "passé".into() }
+    } else {
+        format!("dans {m} min")
+    }
+}
+
+fn delay_txt(d: Option<f64>) -> Option<(String, &'static str)> {
+    let m = (d? / 60.0).round();
+    Some(if m >= 1.0 {
+        (format!("+{m} min"), "late")
+    } else if m <= -1.0 {
+        (format!("{} min d'avance", -m), "early")
+    } else {
+        ("à l'heure".into(), "ok")
+    })
+}
+
+fn badge_of(r: &data::Route) -> (String, String, String) {
+    (r.n.clone(), css(badge_bg(r)), css(txt(r)))
+}
+
+fn alert_views(a: &App, rks: &[String], stops: &[usize]) -> Vec<ui::AlertView> {
+    a.rt.alerts_for(rks, stops, wall())
+        .into_iter()
+        .take(8)
+        .map(|x| ui::AlertView {
+            eff: x.eff.to_string(),
+            head: x.head.clone(),
+            desc: x.desc.clone(),
+            url: x.url.clone(),
+            until: x.per.first().filter(|p| p.1 > 0.0).map(|p| {
+                let d = js_sys::Date::new(&p.1.into());
+                format!("Jusqu'au {:02}/{:02}", d.get_date(), d.get_month() + 1)
+            }).unwrap_or_default(),
+        })
+        .collect()
+}
+
+/// Prochains départs à un arrêt, un par ligne et direction.
+fn next_deps(a: &App, i: usize, n: usize) -> Vec<ui::MiniDep> {
+    let gr = a.net.stop_group(i);
+    let mut seen = std::collections::HashSet::new();
+    let mut out = vec![];
+    for (t, x, _) in a.rt.board(&gr, wall()) {
+        if !seen.insert(format!("{}|{}", t.rk, t.head)) {
+            continue;
+        }
+        let Some(r) = a.net.r.get(&t.rk) else { continue };
+        let (n0, bg, fg) = badge_of(r);
+        out.push(ui::MiniDep { badge: n0, bg, fg, head: clean_head(&t.head), mins: mins(x.d) });
+        if out.len() >= n {
+            break;
+        }
+    }
+    out
+}
+
 pub fn refresh_sheet(a: &mut App) {
+    let now = wall();
+    if let Some(id) = a.sel_bike.clone() {
+        let b = crate::extras::BK.with(|bk| bk.borrow().get(&id).cloned());
+        if let Some(b) = b {
+            ui::set_view(ui::View::Bike(ui::BikeView { name: b.name, bikes: b.bikes.unwrap_or(0), docks: b.docks, ok: b.ok, uri: b.uri, lat: b.lat, lon: b.lon }));
+            return;
+        }
+        a.sel_bike = None;
+    }
     let net = &a.net;
     let view = if let Some(o) = a.sel_veh.as_ref().and_then(|id| a.fleet.v.get(id)) {
         let r = o.v.rk.as_ref().and_then(|k| net.r.get(k));
@@ -573,6 +847,10 @@ pub fn refresh_sheet(a: &mut App) {
             (_, Some(s)) => format!("Prochain arrêt : {s}"),
             _ => String::new(),
         };
+        let next: Vec<ui::NextStop> = a.rt.trips.get(&o.v.tk).map(|t| {
+            t.s.iter().filter(|x| x.a > now - 30000.0).take(10).map(|x| ui::NextStop { i: x.i, name: net.s[x.i].0.clone(), hm: hm(x.a), inmin: in_min(x.a) }).collect()
+        }).unwrap_or_default();
+        let disr = o.v.rk.as_deref().map(|rk| a.rt.disrupted(rk, now)).unwrap_or(false);
         View::Veh(VehView {
             id: o.v.id.clone(),
             line: r.map(|r| r.n.clone()).unwrap_or_else(|| "Ligne inconnue".into()),
@@ -591,40 +869,157 @@ pub fn refresh_sheet(a: &mut App) {
                 _ => "bus",
             },
             follow: a.follow,
-            stale: o.v.ts > 0.0 && wall() - o.v.ts > 300_000.0,
+            stale: o.v.ts > 0.0 && now - o.v.ts > 300_000.0,
+            nogps: o.v.ts > 0.0 && now - o.v.ts > 180_000.0,
+            disrupted: disr,
+            next,
+            rt_ready: a.rt.ok > 0.0,
+            alerts: o.v.rk.as_ref().map(|rk| alert_views(a, &[rk.clone()], &[])).unwrap_or_default(),
+            lat: o.disp.0,
+            lon: o.disp.1,
         })
     } else if let Some(i) = a.sel_stop {
         let gr = net.stop_group(i);
         let set: std::collections::HashSet<usize> = gr.iter().copied().collect();
-        let mut lines: Vec<LineRow> = line_rows(net).into_iter().filter(|l| net.r[&l.key].st.iter().any(|s| set.contains(s))).collect();
-        lines.dedup_by(|x, y| x.key == y.key);
+        let lines: Vec<LineRow> = line_rows(net).into_iter().filter(|l| net.r[&l.key].st.iter().any(|s| set.contains(s))).collect();
         let kinds: Vec<Kind> = lines.iter().map(|l| kind(net.r.get(&l.key))).collect();
         let img = if kinds.iter().any(|k| matches!(k, Kind::Metro | Kind::Teor)) { "station-tram" } else { "abribus" };
-        let near: Vec<(String, String, String, String)> = a
-            .fleet
-            .v
-            .values()
-            .filter(|o| o.v.stop.map(|s| set.contains(&s)).unwrap_or(false))
-            .filter_map(|o| {
-                let r = net.r.get(o.v.rk.as_ref()?)?;
-                Some((short_name(r), css(badge_bg(r)), css(txt(r)), if o.v.status == "STOPPED_AT" { format!("À quai · {}", clean_head(&o.v.head)) } else { format!("En approche · {}", clean_head(&o.v.head)) }))
+        let name = net.s[i].0.clone();
+        let board = a.rt.board(&gr, now);
+        let mut dirs: Vec<String> = vec![];
+        for (t, _, _) in &board {
+            let h = clean_head(&t.head);
+            if !h.is_empty() && !dirs.contains(&h) {
+                dirs.push(h);
+            }
+        }
+        let dsel = a.dir_sel.get(&name).filter(|d| dirs.contains(d)).cloned();
+        let deps: Vec<ui::Dep> = board
+            .into_iter()
+            .filter(|(t, _, _)| dsel.as_ref().map(|d| &clean_head(&t.head) == d).unwrap_or(true))
+            .take(14)
+            .filter_map(|(t, x, q)| {
+                let r = net.r.get(&t.rk)?;
+                let (n0, bg, fg) = badge_of(r);
+                let veh = a.fleet.v.values().find(|o| o.v.tk == t.tk);
+                Some(ui::Dep {
+                    badge: n0,
+                    bg,
+                    fg,
+                    head: if t.head.is_empty() { r.l.clone() } else { clean_head(&t.head) },
+                    mins: mins(x.d),
+                    hm: hm(x.d),
+                    delay: delay_txt(x.dl),
+                    live: veh.map(|o| o.v.num.clone()),
+                    acc: veh.map(|o| o.v.acc).unwrap_or(false),
+                    quay: q,
+                })
             })
             .collect();
-        View::Stop(StopView { name: net.s[i].0.clone(), lines, img, access: gr.iter().any(|g| net.wa.contains(g)), near })
+        let rks: Vec<String> = lines.iter().map(|l| l.key.clone()).collect();
+        View::Stop(StopView {
+            i,
+            fav: a.favs.contains(&name),
+            name,
+            lines,
+            img,
+            access: gr.iter().any(|g| net.wa.contains(g)),
+            dirs: if dirs.len() >= 2 { dirs } else { vec![] },
+            dir_sel: dsel,
+            deps,
+            rt_ready: a.rt.ok > 0.0,
+            alerts: alert_views(a, &rks, &gr),
+            sched: crate::timetable::next_sched(net, &gr, now, 4),
+        })
     } else if let Some(k) = a.sel_line.as_ref() {
         let r = &net.r[k];
-        let n = a.fleet.v.values().filter(|o| o.v.rk.as_deref() == Some(k.as_str())).count();
         let mut vs: Vec<(String, String, String)> = a.fleet.v.values().filter(|o| o.v.rk.as_deref() == Some(k.as_str())).map(|o| (o.v.id.clone(), clean_head(&o.v.head), o.v.stop.map(|i| net.s[i].0.clone()).unwrap_or_default())).collect();
-        vs.sort();
-        View::Line(ui::LineView { key: k.clone(), name: r.n.clone(), label: r.l.replace(" <> ", " ↔ "), bg: css(badge_bg(r)), fg: css(txt(r)), count: n, vehicles: vs, kind_img: match kind(Some(r)) {
-            Kind::Metro => "tram",
-            Kind::Teor => "teor",
-            _ => "bus",
-        } })
+        vs.sort_by(|x, y| x.1.cmp(&y.1).then(x.2.cmp(&y.2)));
+        View::Line(ui::LineView {
+            key: k.clone(),
+            name: r.n.clone(),
+            label: r.l.replace(" <> ", " ↔ "),
+            bg: css(badge_bg(r)),
+            fg: css(txt(r)),
+            count: vs.len(),
+            vehicles: vs,
+            kind_img: match kind(Some(r)) {
+                Kind::Metro => "tram",
+                Kind::Teor => "teor",
+                _ => "bus",
+            },
+            fav: a.fav_lines.contains(k),
+            alerts: alert_views(a, &[k.clone()], &[]),
+        })
     } else {
-        View::Home
+        // accueil : arrêt le plus proche avec des passages, favoris
+        let near = a.me.and_then(|m| {
+            let mut c: Vec<(f64, usize)> = net.s.iter().enumerate().map(|(i, s)| (dist(m.lat, m.lon, s.1, s.2), i)).filter(|x| x.0 < 600.0).collect();
+            c.sort_by(|x, y| x.0.partial_cmp(&y.0).unwrap_or(std::cmp::Ordering::Equal));
+            let mut seen = std::collections::HashSet::new();
+            for (d, i) in c {
+                if !seen.insert(net.s[i].0.clone()) {
+                    continue;
+                }
+                let dp = next_deps(a, i, 3);
+                if !dp.is_empty() {
+                    return Some(ui::NearView { i, name: net.s[i].0.clone(), walk: ((d * 1.3 / 1.25) / 60.0).round().max(1.0) as u32, deps: dp });
+                }
+                if seen.len() > 6 {
+                    break;
+                }
+            }
+            None
+        });
+        let favs: Vec<ui::FavStop> = a.favs.iter().filter_map(|n| {
+            let i = *net.by_name.get(n)?.first()?;
+            Some(ui::FavStop { i, name: n.clone(), deps: next_deps(a, i, 3) })
+        }).collect();
+        let counts = |k: &str| a.fleet.v.values().filter(|o| o.v.rk.as_deref() == Some(k)).count();
+        let fav_lines: Vec<(LineRow, usize)> = line_rows(net).into_iter().filter(|l| a.fav_lines.contains(&l.key)).map(|l| { let c = counts(&l.key); (l, c) }).collect();
+        View::Home(ui::HomeView { near, favs, fav_lines, rt_ready: a.rt.ok > 0.0 })
     };
     ui::set_view(view);
+}
+
+pub fn set_dir(name: &str, dir: Option<String>) {
+    with(|a| {
+        match dir {
+            Some(d) => {
+                a.dir_sel.insert(name.to_string(), d);
+            }
+            None => {
+                a.dir_sel.remove(name);
+            }
+        }
+        refresh_sheet(a);
+    });
+}
+
+pub fn toggle_fav_stop(name: &str) {
+    with(|a| {
+        if let Some(p) = a.favs.iter().position(|x| x == name) {
+            a.favs.remove(p);
+        } else if a.favs.len() < 8 {
+            a.favs.push(name.to_string());
+        } else {
+            ui::toast("8 arrêts favoris au maximum");
+        }
+        save_list("rouen-favs", &a.favs);
+        refresh_sheet(a);
+    });
+}
+
+pub fn toggle_fav_line(k: &str) {
+    with(|a| {
+        if let Some(p) = a.fav_lines.iter().position(|x| x == k) {
+            a.fav_lines.remove(p);
+        } else if a.fav_lines.len() < 12 {
+            a.fav_lines.push(k.to_string());
+        }
+        save_list("rouen-flines", &a.fav_lines);
+        refresh_sheet(a);
+    });
 }
 
 // ---------- position ----------
@@ -654,6 +1049,10 @@ pub fn locate(fly: bool) {
         });
         if let Some(s) = web_sys::window().and_then(|w| w.local_storage().ok().flatten()) {
             let _ = s.set_item("rouen-geo", "precise");
+        }
+        // un itinéraire attendait ta position
+        if crate::plan::waiting_for_me() {
+            crate::plan::compute();
         }
         if first.get() {
             first.set(false);
@@ -736,4 +1135,42 @@ pub fn debug_view(lat: f64, lon: f64, zoom: f64, bearing: f64, pitch: f64) {
         e.cam.pitch = pitch;
         e.dirty = true;
     });
+}
+
+/// « Y aller » depuis une fiche d'arrêt : ouvre l'itinéraire vers cet arrêt.
+pub fn route_to_stop(i: usize) {
+    let p = with(|a| (a.net.s[i].0.clone(), a.net.s[i].1, a.net.s[i].2));
+    if let Some((name, lat, lon)) = p {
+        go_to(crate::plan::Pt { label: name, lat, lon, me: false });
+    }
+}
+
+/// Ouvre l'onglet Itinéraire vers un point, depuis ta position.
+pub fn go_to(p: crate::plan::Pt) {
+    with(|a| {
+        a.sel_veh = None;
+        a.sel_stop = None;
+        a.sel_bike = None;
+        a.sel_line = None;
+        a.follow = false;
+        refresh_sheet(a);
+    });
+    crate::plan::ST.with(|s| s.borrow_mut().from = crate::plan::Pt::me());
+    ui::open_tab(ui::Tab::Route);
+    crate::plan::set_dest(p);
+    map::run(|e| e.dirty = true);
+}
+
+pub fn select_bike(id: &str) {
+    with(|a| {
+        a.sel_veh = None;
+        a.sel_stop = None;
+        a.sel_bike = Some(id.to_string());
+        refresh_sheet(a);
+    });
+}
+
+pub fn set_follow_me(on: bool) {
+    with(|a| a.follow_me = on);
+    map::run(|e| e.dirty = true);
 }

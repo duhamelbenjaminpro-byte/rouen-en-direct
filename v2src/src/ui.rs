@@ -18,6 +18,23 @@ pub struct LineRow {
 }
 
 #[derive(Clone, PartialEq, Debug)]
+pub struct AlertView {
+    pub eff: String,
+    pub head: String,
+    pub desc: String,
+    pub url: String,
+    pub until: String,
+}
+
+#[derive(Clone, PartialEq, Debug)]
+pub struct NextStop {
+    pub i: usize,
+    pub name: String,
+    pub hm: String,
+    pub inmin: String,
+}
+
+#[derive(Clone, PartialEq, Debug)]
 pub struct VehView {
     pub id: String,
     pub line: String,
@@ -33,6 +50,13 @@ pub struct VehView {
     pub img: &'static str,
     pub follow: bool,
     pub stale: bool,
+    pub nogps: bool,
+    pub disrupted: bool,
+    pub next: Vec<NextStop>,
+    pub rt_ready: bool,
+    pub alerts: Vec<AlertView>,
+    pub lat: f64,
+    pub lon: f64,
 }
 
 #[derive(Clone, PartialEq, Debug)]
@@ -45,27 +69,158 @@ pub struct LineView {
     pub count: usize,
     pub vehicles: Vec<(String, String, String)>,
     pub kind_img: &'static str,
+    pub fav: bool,
+    pub alerts: Vec<AlertView>,
+}
+
+#[derive(Clone, PartialEq, Debug)]
+pub struct Dep {
+    pub badge: String,
+    pub bg: String,
+    pub fg: String,
+    pub head: String,
+    pub mins: String,
+    pub hm: String,
+    pub delay: Option<(String, &'static str)>,
+    pub live: Option<String>,
+    pub acc: bool,
+    pub quay: usize,
 }
 
 #[derive(Clone, PartialEq, Debug)]
 pub struct StopView {
+    pub i: usize,
     pub name: String,
     pub lines: Vec<LineRow>,
     pub img: &'static str,
     pub access: bool,
-    pub near: Vec<(String, String, String, String)>,
+    pub fav: bool,
+    pub dirs: Vec<String>,
+    pub dir_sel: Option<String>,
+    pub deps: Vec<Dep>,
+    pub rt_ready: bool,
+    pub alerts: Vec<AlertView>,
+    pub sched: Vec<crate::timetable::Sched>,
+}
+
+#[derive(Clone, PartialEq, Debug)]
+pub struct MiniDep {
+    pub badge: String,
+    pub bg: String,
+    pub fg: String,
+    pub head: String,
+    pub mins: String,
+}
+
+#[derive(Clone, PartialEq, Debug)]
+pub struct NearView {
+    pub i: usize,
+    pub name: String,
+    pub walk: u32,
+    pub deps: Vec<MiniDep>,
+}
+
+#[derive(Clone, PartialEq, Debug)]
+pub struct FavStop {
+    pub i: usize,
+    pub name: String,
+    pub deps: Vec<MiniDep>,
+}
+
+#[derive(Clone, PartialEq, Debug, Default)]
+pub struct HomeView {
+    pub near: Option<NearView>,
+    pub favs: Vec<FavStop>,
+    pub fav_lines: Vec<(LineRow, usize)>,
+    pub rt_ready: bool,
+}
+
+#[derive(Clone, PartialEq, Debug)]
+pub struct BikeView {
+    pub name: String,
+    pub bikes: u32,
+    pub docks: u32,
+    pub ok: bool,
+    pub uri: String,
+    pub lat: f64,
+    pub lon: f64,
+}
+
+#[derive(Clone, PartialEq, Debug)]
+pub enum Chip {
+    Walk(u32),
+    Line(String, String, String),
+}
+
+#[derive(Clone, PartialEq, Debug)]
+pub struct Step {
+    pub kind: &'static str,
+    pub title: String,
+    pub sub: String,
+    pub time: String,
+    pub badge: String,
+    pub bg: String,
+    pub fg: String,
+}
+
+#[derive(Clone, PartialEq, Debug)]
+pub struct JourneyView {
+    pub i: usize,
+    pub walk_only: bool,
+    pub leave: String,
+    pub leave_hm: String,
+    pub arr: String,
+    pub dur: String,
+    pub tight: bool,
+    pub chips: Vec<Chip>,
+    pub steps: Vec<Step>,
+    pub sel: bool,
+}
+
+#[derive(Clone, PartialEq, Debug)]
+pub struct PlanView {
+    pub from: String,
+    pub to: String,
+    pub when: crate::plan::When,
+    pub res: Vec<JourneyView>,
+    pub has_to: bool,
+    pub computed: bool,
+}
+
+impl Default for PlanView {
+    fn default() -> Self {
+        PlanView { from: "Ma position".into(), to: String::new(), when: crate::plan::When::Now, res: vec![], has_to: false, computed: false }
+    }
+}
+
+#[derive(Clone, PartialEq, Debug)]
+pub struct NavView {
+    pub text: String,
+    pub dist: String,
+    pub arr: String,
+    pub step: usize,
+    pub total: usize,
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Tab {
+    Lines,
+    Route,
+    Trips,
+    More,
 }
 
 #[derive(Clone, PartialEq, Debug)]
 pub enum View {
-    Home,
+    Bike(BikeView),
+    Home(HomeView),
     Line(LineView),
     Veh(VehView),
     Stop(StopView),
 }
 
 #[derive(Clone, Copy)]
-struct Ui {
+pub(crate) struct Ui {
     status: RwSignal<(String, String)>,
     view: RwSignal<View>,
     lines: RwSignal<Vec<LineRow>>,
@@ -73,13 +228,19 @@ struct Ui {
     /// position de la feuille : 0 repliée, 1 mi-hauteur, 2 haute
     snap: RwSignal<u8>,
     query: RwSignal<String>,
+    pub tab: RwSignal<Tab>,
+    pub plan: RwSignal<PlanView>,
+    pub free: RwSignal<crate::extras::Free>,
+    pub nav: RwSignal<Option<NavView>>,
+    /// incrémenté quand lieux, trajets ou réglages changent
+    pub rev: RwSignal<u32>,
 }
 
 thread_local! {
     static UI: RefCell<Option<Ui>> = const { RefCell::new(None) };
 }
 
-fn ui() -> Option<Ui> {
+pub(crate) fn ui() -> Option<Ui> {
     UI.with(|u| *u.borrow())
 }
 
@@ -94,14 +255,59 @@ pub fn set_status(t: &str, k: &str) {
 
 pub fn set_view(v: View) {
     if let Some(u) = ui() {
-        let was_home = matches!(u.view.get_untracked(), View::Home);
+        let was_home = matches!(u.view.get_untracked(), View::Home(_));
         if u.view.get_untracked() != v {
-            let opening = was_home && !matches!(v, View::Home);
+            let opening = was_home && !matches!(v, View::Home(_));
             u.view.set(v);
             if opening && u.snap.get_untracked() == 0 {
                 u.snap.set(1);
             }
         }
+    }
+}
+
+pub fn open_tab(t: Tab) {
+    if let Some(u) = ui() {
+        u.tab.set(t);
+        if u.snap.get_untracked() == 0 {
+            u.snap.set(1);
+        }
+    }
+}
+
+pub fn set_plan(p: PlanView) {
+    if let Some(u) = ui() {
+        if u.plan.get_untracked() != p {
+            u.plan.set(p);
+        }
+    }
+}
+
+pub fn set_free(f: crate::extras::Free) {
+    if let Some(u) = ui() {
+        if u.free.get_untracked() != f {
+            u.free.set(f);
+        }
+    }
+}
+
+pub fn set_nav(n: Option<NavView>) {
+    if let Some(u) = ui() {
+        if u.nav.get_untracked() != n {
+            u.nav.set(n);
+        }
+    }
+}
+
+pub fn refresh_personal() {
+    if let Some(u) = ui() {
+        u.rev.update(|x| *x += 1);
+    }
+}
+
+pub fn set_snap(n: u8) {
+    if let Some(u) = ui() {
+        u.snap.set(n.min(2));
     }
 }
 
@@ -160,12 +366,51 @@ fn sync_pad(snap: u8) {
 }
 
 #[component]
-fn Badge(name: String, bg: String, fg: String) -> impl IntoView {
+pub fn Badge(name: String, bg: String, fg: String) -> impl IntoView {
     view! { <span class="badge" style=format!("--bg:{bg};--fg:{fg}")>{name}</span> }
 }
 
 #[component]
-fn Home(lines: RwSignal<Vec<LineRow>>) -> impl IntoView {
+fn Alerts(list: Vec<AlertView>) -> impl IntoView {
+    (!list.is_empty()).then(|| {
+        let n = list.len();
+        view! {
+            <section class="alerts">
+                <h3>{format!("Infos trafic · {n}")}</h3>
+                {list
+                    .into_iter()
+                    .map(|a| {
+                        view! {
+                            <details class="al">
+                                <summary>
+                                    <span class="eff">{a.eff.clone()}</span>
+                                    <span class="ah">{a.head.clone()}</span>
+                                    {(!a.until.is_empty()).then(|| view! { <small>{a.until.clone()}</small> })}
+                                </summary>
+                                {(!a.desc.is_empty()).then(|| view! { <p>{a.desc.clone()}</p> })}
+                                {(!a.url.is_empty()).then(|| view! { <a href=a.url.clone() target="_blank" rel="noopener">"Voir sur myastuce.fr"</a> })}
+                            </details>
+                        }
+                    })
+                    .collect_view()}
+            </section>
+        }
+    })
+}
+
+#[component]
+fn Mini(d: MiniDep) -> impl IntoView {
+    view! {
+        <span class="md">
+            <Badge name=d.badge bg=d.bg fg=d.fg/>
+            <span class="mh">{d.head}</span>
+            <b class="mm">{d.mins}<i>" min"</i></b>
+        </span>
+    }
+}
+
+#[component]
+fn Home(lines: RwSignal<Vec<LineRow>>, h: HomeView) -> impl IntoView {
     let groups = move || {
         let l = lines.get();
         let mut out: Vec<(Group, Vec<LineRow>)> = vec![];
@@ -177,9 +422,51 @@ fn Home(lines: RwSignal<Vec<LineRow>>) -> impl IntoView {
         }
         out
     };
+    let near = h.near.clone();
+    let favs = h.favs.clone();
+    let fl = h.fav_lines.clone();
     view! {
         <div class="pane">
-            <h2>"Lignes"</h2>
+            {near.map(|n| {
+                let i = n.i;
+                view! {
+                    <section>
+                        <h2>"Autour de toi"</h2>
+                        <button class="card" on:click=move |_| app::select_stop(i)>
+                            <span class="ct">{n.name.clone()}<small>{format!(" · {} min à pied", n.walk)}</small></span>
+                            {n.deps.into_iter().map(|d| view! { <Mini d=d/> }).collect_view()}
+                        </button>
+                    </section>
+                }
+            })}
+            {(!fl.is_empty()).then(|| view! {
+                <section>
+                    <h3>"Mes lignes"</h3>
+                    <div class="chips">
+                        {fl.into_iter().map(|(r, c)| {
+                            let k = r.key.clone();
+                            view! { <button class="chipbtn" class:off=c == 0 on:click=move |_| app::select_line(&k)><Badge name=r.name.clone() bg=r.bg.clone() fg=r.fg.clone()/>{(c > 0).then(|| view! { <small>{c}</small> })}</button> }
+                        }).collect_view()}
+                    </div>
+                </section>
+            })}
+            {(!favs.is_empty()).then(|| view! {
+                <section>
+                    <h3>"Mes arrêts"</h3>
+                    {favs.into_iter().map(|f| {
+                        let i = f.i;
+                        let empty = f.deps.is_empty();
+                        view! {
+                            <button class="card" on:click=move |_| app::select_stop(i)>
+                                <span class="ct">{f.name.clone()}</span>
+                                {f.deps.into_iter().map(|d| view! { <Mini d=d/> }).collect_view()}
+                                {empty.then(|| view! { <span class="muted">"Aucun passage prévu prochainement"</span> })}
+                            </button>
+                        }
+                    }).collect_view()}
+                </section>
+            })}
+            <h2 class="sp">"Lignes"</h2>
             {move || {
                 groups()
                     .into_iter()
@@ -213,11 +500,21 @@ fn Home(lines: RwSignal<Vec<LineRow>>) -> impl IntoView {
 }
 
 #[component]
-fn Back(label: &'static str) -> impl IntoView {
+pub fn Back(label: &'static str) -> impl IntoView {
     view! {
         <button class="back" on:click=move |_| app::back()>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
             {label}
+        </button>
+    }
+}
+
+#[component]
+fn Star(on: bool, label: &'static str, f: Box<dyn Fn() + 'static>) -> impl IntoView {
+    view! {
+        <button class="star" class:on=on aria-pressed=on.to_string() on:click=move |_| f()>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" fill=if on { "currentColor" } else { "none" } stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+            {if on { "Favori" } else { label }}
         </button>
     }
 }
@@ -229,6 +526,7 @@ fn LinePane(v: LineView) -> impl IntoView {
         1 => "1 véhicule en service".to_string(),
         n => format!("{n} véhicules en service"),
     };
+    let k = v.key.clone();
     view! {
         <div class="pane">
             <Back label="Toutes les lignes"/>
@@ -239,7 +537,11 @@ fn LinePane(v: LineView) -> impl IntoView {
                 <Badge name=v.name.clone() bg=v.bg.clone() fg=v.fg.clone()/>
                 <h2>{v.label.clone()}</h2>
             </div>
-            <p class="muted">{count}</p>
+            <div class="acts">
+                <Star on=v.fav label="Ajouter à mes lignes" f=Box::new(move || app::toggle_fav_line(&k))/>
+            </div>
+            <Alerts list=v.alerts.clone()/>
+            <h3>{count}</h3>
             <ul class="rows">
                 {v.vehicles
                     .into_iter()
@@ -265,6 +567,7 @@ fn LinePane(v: LineView) -> impl IntoView {
 #[component]
 fn VehPane(v: VehView) -> impl IntoView {
     let follow = v.follow;
+    let gm = format!("https://www.google.com/maps/search/?api=1&query={:.5},{:.5}", v.lat, v.lon);
     view! {
         <div class="pane">
             <Back label="Retour"/>
@@ -277,11 +580,15 @@ fn VehPane(v: VehView) -> impl IntoView {
             </div>
             <p class="muted">{format!("Véhicule n° {}", v.num)}{if v.seen.is_empty() { String::new() } else { format!(" · position {}", v.seen) }}</p>
             {(!v.at.is_empty()).then(|| view! { <p class="line">{v.at.clone()}</p> })}
-            {v.stale.then(|| view! { <p class="warn">"Position ancienne : le véhicule ne transmet plus."</p> })}
-            <dl class="facts">
-                {(!v.occ.is_empty()).then(|| view! { <div><dt>"Affluence"</dt><dd>{v.occ.clone()}</dd></div> })}
-                <div><dt>"Accessible en fauteuil"</dt><dd>{if v.acc { "Oui" } else { "Non signalé" }}</dd></div>
-            </dl>
+            {if v.stale {
+                Some(view! { <p class="warn">"Position ancienne : le véhicule ne transmet plus."</p> }.into_any())
+            } else if v.nogps {
+                Some(view! { <p class="warn">"Pas de signal GPS récent : le véhicule est montré là où il a été vu pour la dernière fois."</p> }.into_any())
+            } else if v.disrupted {
+                Some(view! { <p class="warn">"Ligne perturbée : position GPS réelle, sans estimation d'après les horaires."</p> }.into_any())
+            } else {
+                None
+            }}
             <label class="switch">
                 <span>"Suivre sur la carte"</span>
                 <input type="checkbox" role="switch" prop:checked=follow on:change=move |ev| {
@@ -290,12 +597,35 @@ fn VehPane(v: VehView) -> impl IntoView {
                 }/>
                 <i aria-hidden="true"></i>
             </label>
+            <dl class="facts">
+                {(!v.occ.is_empty()).then(|| view! { <div><dt>"Affluence"</dt><dd>{v.occ.clone()}</dd></div> })}
+                <div><dt>"Accessible en fauteuil"</dt><dd>{if v.acc { "Oui" } else { "Non signalé" }}</dd></div>
+            </dl>
+            <h3>"Prochains arrêts"</h3>
+            {if v.next.is_empty() {
+                view! { <p class="muted">{if v.rt_ready { "Pas d'horaires temps réel pour cette course." } else { "Horaires temps réel en chargement…" }}</p> }.into_any()
+            } else {
+                view! {
+                    <ol class="tl">
+                        {v.next.into_iter().map(|x| {
+                            let i = x.i;
+                            view! { <li><button class="eta" on:click=move |_| app::select_stop(i)><span class="en">{x.name}</span><span class="et">{x.hm}<small>{x.inmin}</small></span></button></li> }
+                        }).collect_view()}
+                    </ol>
+                }.into_any()
+            }}
+            <Alerts list=v.alerts.clone()/>
+            <a class="link" href=gm target="_blank" rel="noopener">"Ouvrir dans Google Maps"</a>
         </div>
     }
 }
 
 #[component]
 fn StopPane(v: StopView) -> impl IntoView {
+    let name = v.name.clone();
+    let n2 = v.name.clone();
+    let dsel = v.dir_sel.clone();
+    let dirs = v.dirs.clone();
     view! {
         <div class="pane">
             <Back label="Retour"/>
@@ -313,17 +643,54 @@ fn StopPane(v: StopView) -> impl IntoView {
                     })
                     .collect_view()}
             </div>
-            <h3>"En ce moment"</h3>
-            {if v.near.is_empty() {
-                view! { <p class="muted">"Aucun véhicule à quai ou en approche."</p> }.into_any()
-            } else {
+            <div class="acts">
+                <Star on=v.fav label="Ajouter aux favoris" f=Box::new(move || app::toggle_fav_stop(&name))/>
+                <button class="pill" on:click=move |_| app::route_to_stop(v.i)>"Y aller"</button>
+            </div>
+            <h3>"Prochains passages"</h3>
+            {(!dirs.is_empty()).then(|| {
+                let all = dsel.is_none();
+                let n3 = n2.clone();
                 view! {
-                    <ul class="rows">
-                        {v.near.into_iter().map(|(n, bg, fg, t)| view! { <li class="row static"><Badge name=n bg=bg fg=fg/><span class="lbl">{t}</span></li> }).collect_view()}
-                    </ul>
+                    <div class="seg" role="group" aria-label="Sens">
+                        <button class:on=all aria-pressed=all.to_string() on:click=move |_| app::set_dir(&n3, None)>"Tous"</button>
+                        {dirs.into_iter().map(|d| {
+                            let on = dsel.as_deref() == Some(d.as_str());
+                            let (n4, d2) = (n2.clone(), d.clone());
+                            view! { <button class:on=on aria-pressed=on.to_string() on:click=move |_| app::set_dir(&n4, Some(d2.clone()))>{format!("→ {d}")}</button> }
+                        }).collect_view()}
+                    </div>
                 }
-                    .into_any()
+            })}
+            {if !v.deps.is_empty() {
+                view! {
+                    <ul class="rows deps">
+                        {v.deps.into_iter().map(|d| view! {
+                            <li class="row static">
+                                <Badge name=d.badge bg=d.bg fg=d.fg/>
+                                <span class="lbl">
+                                    <b>{d.head}</b>
+                                    <small>
+                                        {match d.live { Some(n) => format!("n° {n} en direct{}", if d.acc { " · accessible" } else { "" }), None => "horaire prévu".to_string() }}
+                                        {d.delay.map(|(t, k)| view! { <span class=format!("dl {k}")>{format!(" · {t}")}</span> })}
+                                    </small>
+                                </span>
+                                <span class="mn"><b>{d.mins}</b><i>"min"</i><small>{d.hm}</small></span>
+                            </li>
+                        }).collect_view()}
+                    </ul>
+                }.into_any()
+            } else if !v.sched.is_empty() {
+                view! {
+                    <p class="muted">"Pas de passage en temps réel pour l'instant. Prochains départs prévus :"</p>
+                    <ul class="rows">
+                        {v.sched.into_iter().map(|x| view! { <li class="row static"><Badge name=x.badge bg=x.bg fg=x.fg/><span class="lbl">{x.head}</span><b>{x.when}</b></li> }).collect_view()}
+                    </ul>
+                }.into_any()
+            } else {
+                view! { <p class="muted">{if v.rt_ready { "Aucun passage prévu prochainement." } else { "Horaires temps réel en chargement…" }}</p> }.into_any()
             }}
+            <Alerts list=v.alerts.clone()/>
         </div>
     }
 }
@@ -395,14 +762,26 @@ fn Search(q: RwSignal<String>, lines: RwSignal<Vec<LineRow>>) -> impl IntoView {
 pub fn App() -> impl IntoView {
     let u = Ui {
         status: RwSignal::new(("Connexion…".to_string(), "".to_string())),
-        view: RwSignal::new(View::Home),
+        view: RwSignal::new(View::Home(HomeView::default())),
         lines: RwSignal::new(vec![]),
         toast: RwSignal::new(None),
         snap: RwSignal::new(0),
         query: RwSignal::new(String::new()),
+        tab: RwSignal::new(Tab::Lines),
+        plan: RwSignal::new(PlanView::default()),
+        free: RwSignal::new(crate::extras::free()),
+        nav: RwSignal::new(None),
+        rev: RwSignal::new(0),
     };
     UI.with(|x| *x.borrow_mut() = Some(u));
     Effect::new(move |_| sync_pad(u.snap.get()));
+    let kind = Memo::new(move |_| match u.view.get() {
+        View::Home(_) => 0u8,
+        View::Line(_) => 1,
+        View::Veh(_) => 2,
+        View::Stop(_) => 3,
+        View::Bike(_) => 4,
+    });
     // glisser la poignée de la feuille
     let drag: RwSignal<Option<(f64, f64)>> = RwSignal::new(None);
     let offset = RwSignal::new(0.0f64);
@@ -456,14 +835,29 @@ pub fn App() -> impl IntoView {
         <section class="sheet glass" style=sheet_style aria-label="Panneau">
             <div class="handle" on:pointerdown=down on:pointermove=mv on:pointerup=up on:pointercancel=up role="button" aria-label="Agrandir ou réduire le panneau"><i></i></div>
             <div class="scroll">
-                {move || match u.view.get() {
-                    View::Home => view! { <Home lines=u.lines/> }.into_any(),
-                    View::Line(v) => view! { <LinePane v=v/> }.into_any(),
-                    View::Veh(v) => view! { <VehPane v=v/> }.into_any(),
-                    View::Stop(v) => view! { <StopPane v=v/> }.into_any(),
+                {move || match kind.get() {
+                    // l'accueil et ses onglets ne sont pas reconstruits à chaque rafraîchissement :
+                    // un champ en cours de saisie garde son texte et le focus
+                    0 => view! {
+                        <crate::panes::Tabs tab=u.tab free=u.free/>
+                        {move || match u.tab.get() {
+                            Tab::Lines => view! { {move || match u.view.get() { View::Home(h) => view! { <Home lines=u.lines h=h/> }.into_any(), _ => ().into_any() }} }.into_any(),
+                            Tab::Route => view! { <crate::panes::RoutePane/> }.into_any(),
+                            Tab::Trips => view! { <crate::panes::TripsPane/> }.into_any(),
+                            Tab::More => view! { <crate::panes::MorePane/> }.into_any(),
+                        }}
+                    }.into_any(),
+                    _ => view! { {move || match u.view.get() {
+                        View::Bike(b) => view! { <crate::panes::BikePane b=b/> }.into_any(),
+                        View::Line(v) => view! { <LinePane v=v/> }.into_any(),
+                        View::Veh(v) => view! { <VehPane v=v/> }.into_any(),
+                        View::Stop(v) => view! { <StopPane v=v/> }.into_any(),
+                        View::Home(_) => ().into_any(),
+                    }} }.into_any(),
                 }}
             </div>
         </section>
+        <crate::panes::NavBanner nav=u.nav/>
         <Show when=move || u.toast.get().is_some()>
             <div class="toast glass" role="status">{move || u.toast.get().unwrap_or_default()}</div>
         </Show>
