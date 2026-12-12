@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://tiles.openfreemap.org https://gtfs.bus-tracker.fr https://api.open-meteo.com https://data.atmo-france.org https://gbfs.urbansharing.com https://routing.openstreetmap.de https://data.geopf.fr; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#0f1114" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#edf0f3" media="(prefers-color-scheme: light)">
+<title>Rouen en direct</title>
+<link rel="stylesheet" href="../fonts/fonts.css">
+<link rel="stylesheet" href="app.css">
+<link rel="modulepreload" href="pkg/rouen.js">
+</head>
+<body>
+<canvas id="map" aria-label="Carte du réseau"></canvas>
+<div id="app"></div>
+<script type="module" src="pkg/rouen.js"></script>
+</body>
+</html>

@@ -1,0 +1,50 @@
+pub mod app;
+pub mod atlas;
+pub mod camera;
+pub mod data;
+pub mod gl;
+pub mod live;
+pub mod map;
+pub mod mvt;
+pub mod net;
+pub mod ribbons;
+pub mod style;
+pub mod tess;
+pub mod ui;
+
+use wasm_bindgen::prelude::*;
+use wasm_bindgen::JsCast;
+
+#[wasm_bindgen(start)]
+pub fn start() {
+    console_error_panic_hook::set_once();
+    let Some(doc) = web_sys::window().and_then(|w| w.document()) else { return };
+    if let Some(root) = doc.get_element_by_id("app").and_then(|e| e.dyn_into::<web_sys::HtmlElement>().ok()) {
+        leptos::mount::mount_to(root, ui::App).forget();
+    }
+    let Some(canvas) = doc.get_element_by_id("map").and_then(|e| e.dyn_into::<web_sys::HtmlCanvasElement>().ok()) else { return };
+    if let Err(e) = map::start(canvas, if app::dark() { style::DARK } else { style::LIGHT }) {
+        ui::set_status("Carte indisponible sur cet appareil", "err");
+        web_sys::console::error_1(&e.into());
+        return;
+    }
+    // thème clair / sombre suivi en direct
+    if let Some(mq) = web_sys::window().and_then(|w| w.match_media("(prefers-color-scheme: dark)").ok().flatten()) {
+        let f = Closure::<dyn FnMut()>::new(move || {
+            map::run(move |e| e.set_theme(if app::dark() { style::DARK } else { style::LIGHT }));
+        });
+        mq.set_onchange(Some(f.as_ref().unchecked_ref()));
+        f.forget();
+    }
+    wasm_bindgen_futures::spawn_local(async {
+        if let Ok(t) = net::fetch_text("https://tiles.openfreemap.org/planet", false, 15000).await {
+            if let Ok(j) = serde_json::from_str::<serde_json::Value>(&t) {
+                if let Some(u) = j["tiles"][0].as_str().filter(|u| u.starts_with("https://tiles.openfreemap.org/")) {
+                    let u = u.to_string();
+                    map::run(move |e| e.tile_url = Some(u));
+                }
+            }
+        }
+    });
+    wasm_bindgen_futures::spawn_local(app::boot());
+}
