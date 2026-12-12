@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-+CyBarr/8lriadYis/YaqumXkBfu3VHinde/B62mAgk=' 'sha256-fgbN947FJIXQSmrIJFrQarPo0crTsIQYVTdID5ZLf0E='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com https://api.open-meteo.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q0AZFo2kXawaNWFdpI+7k3GFpjfEV6PnJuJiA+Ej4eM=' 'sha256-ku0y4x8kUrse6nUK3/oQXiek8vQkID4/kUlJvf5Uwos=' 'sha256-fgbN947FJIXQSmrIJFrQarPo0crTsIQYVTdID5ZLf0E='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com; font-src 'self'; connect-src 'self' https://gtfs.bus-tracker.fr https://tiles.openfreemap.org https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://data.geopf.fr https://data.atmo-france.org https://gbfs.urbansharing.com https://api.open-meteo.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script>if(window.top!==window.self){document.documentElement.style.display='none';try{window.top.location.replace(window.location.href)}catch(e){}}
 try{var c=JSON.parse(localStorage.getItem('rouen-cfg')||'{}');if(c.theme==='dark'||c.theme==='light')document.documentElement.dataset.theme=c.theme}catch(e){}</script>
@@ -425,24 +425,19 @@ input.sw:focus-visible{outline:2px solid #2f6bff;outline-offset:2px}
 .me i{display:none;position:absolute;left:50%;top:-13px;margin-left:-6px;border:6px solid transparent;border-bottom:9px solid #2f6bff;border-top:0;transform-origin:6px 22px}
 /* ta position en relief : bille de verre posée sur la carte (ombre portée, reflet qui suit l'inclinaison du téléphone),
    faisceau de direction qui s'élargit quand la boussole doute, flèche facettée pendant un guidage */
-.me3{position:relative;width:26px;height:26px;--lx:34%;--ly:28%;--hd:0deg;--sp:28deg}
-.me3>*{position:absolute;pointer-events:none}
-.me3 .sh{left:2px;top:8px;width:30px;height:22px;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.5),rgba(0,0,0,0));transform:translate(calc((34% - var(--lx)) * .12),calc((28% - var(--ly)) * .12))}
-.me3 .cone{left:50%;top:50%;width:150px;height:150px;margin:-75px 0 0 -75px;border-radius:50%;opacity:0;transition:opacity .4s;
- background:conic-gradient(from calc(var(--hd) - var(--sp)),rgba(47,107,255,0) 0deg,rgba(47,107,255,.6) var(--sp),rgba(47,107,255,0) calc(var(--sp) * 2),transparent 0);
- -webkit-mask:radial-gradient(closest-side,#000 12%,rgba(0,0,0,.5) 45%,transparent 100%);mask:radial-gradient(closest-side,#000 12%,rgba(0,0,0,.5) 45%,transparent 100%)}
-.me3.hd .cone{opacity:1}
-.me3 .orb{inset:0;border-radius:50%;background:radial-gradient(circle at var(--lx) var(--ly),#fff 0,rgba(255,255,255,.9) 10%,rgba(228,236,255,.62) 38%,rgba(160,180,230,.5) 74%,rgba(95,118,180,.62) 100%);
- box-shadow:inset 0 -2px 3px rgba(20,40,110,.4),inset 0 1.5px 1px rgba(255,255,255,.95),0 0 0 .5px rgba(255,255,255,.8),0 2px 5px rgba(0,0,0,.35)}
-.me3 .core{inset:6px;border-radius:50%;background:radial-gradient(circle at var(--lx) var(--ly),#a8c4ff 0,#3a78ff 42%,#1a44b8 100%);box-shadow:0 1px 2px rgba(10,30,90,.5),inset 0 -1px 2px rgba(0,0,0,.25);transition:filter .6s}
-.me3 .spec{width:8px;height:4.5px;left:calc(var(--lx) - 4px);top:calc(var(--ly) - 3px);border-radius:50%;background:rgba(255,255,255,.95);filter:blur(.5px);transform:rotate(-32deg)}
-.me3 .arw{display:none;left:50%;top:50%;width:30px;height:30px;margin:-15px 0 0 -15px;transform:rotate(var(--hd));filter:drop-shadow(0 2.5px 1.5px rgba(0,0,0,.45))}
-.nav3d .leaflet-map-pane>.leaflet-pane:not(.leaflet-tile-pane){visibility:hidden}
-.me3.n3pk,.navOn .me3.n3pk{width:58px;height:58px;z-index:150}.n3pk .orb{opacity:.92}.n3pk .arw{display:block;width:50px;height:50px;margin:-25px 0 0 -25px;transform:none}.n3pk .sh{left:6px;top:18px;width:60px;height:40px}
-.navOn .me3{width:34px;height:34px}.navOn .me3 .core,.navOn .me3 .spec{display:none}.navOn .me3 .arw{display:block}.navOn .me3 .orb{opacity:.9}
-.me3.old .core,.me3.old .arw{filter:grayscale(1) brightness(1.15)}.me3.old .cone{opacity:0}
-.me3.seek::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:2px solid rgba(47,107,255,.55);animation:mePulse 1.6s cubic-bezier(.2,.7,.3,1) infinite}
-@keyframes mePulse{from{transform:scale(.8);opacity:1}to{transform:scale(2.6);opacity:0}}
+.meI{position:relative;width:46px;height:46px;pointer-events:none}
+.meI img{position:absolute;left:50%;top:50%;-webkit-user-drag:none;user-select:none;filter:drop-shadow(0 3px 3px rgba(0,0,0,.28))}
+.meI .mpin{width:44px;transform:translate(-46.5%,-67.8%);filter:none}
+.meI .marw{width:46px;display:none;transform-origin:44.8% 43.2%;transform:translate(-44.8%,-43.2%) rotate(var(--r,0deg))}
+.meI.hd .marw{display:block}.meI.hd .mpin{display:none}
+.meI.n3{z-index:150}.meI.n3 .marw{width:58px}
+.navOn .meI .marw{width:52px}
+.meI.old img{filter:grayscale(.7) drop-shadow(0 3px 3px rgba(0,0,0,.28));opacity:.75}
+.meI.seek img{opacity:.7}
+.bus.vim{filter:drop-shadow(0 3px 3px rgba(0,0,0,.3))}
+.bus.vim .vimg{position:absolute;inset:0;width:100%;height:100%;transform:scaleX(-1);-webkit-user-drag:none}
+.bus.vim.l .vimg{transform:none}
+.bus.vim b,.bus.vim.l b{top:auto;bottom:-6px;left:50%;width:auto;height:auto;transform:translateX(-50%);padding:2px 6px;border-radius:7px;background:var(--c);border:1.5px solid #fff;font-size:12px;box-shadow:0 1px 3px rgba(0,0,0,.3)}
 .ctl button.on{color:#2f6bff}
 .leaflet-container{font-family:Inter,system-ui,sans-serif;background:#e9ebee}
 .leaflet-tooltip{font-weight:600;border-radius:8px;border:0;box-shadow:0 2px 10px rgba(0,0,0,.18)}
@@ -681,7 +676,7 @@ try{const c=document.createElement('canvas'),gl=c.getContext('webgl2')||c.getCon
     /* verre liquide : la carte ne garde pas son image (ce qui coûterait à chaque image sur un téléphone) ;
        quand le verre en a besoin, on recopie l'image juste après qu'elle est dessinée */
     {const shot=document.createElement('canvas');let want=false;gm.on('render',()=>{if(!want)return;want=false;try{const c=gm.getCanvas();if(shot.width!==c.width||shot.height!==c.height){shot.width=c.width;shot.height=c.height}const x=shot.getContext('2d');x.clearRect(0,0,shot.width,shot.height);x.drawImage(c,0,0);c.__lgShot=shot;window.LG&&LG.poke&&LG.poke()}catch(e){}});
-      window.mapShot=()=>{want=true;gm.triggerRepaint()};gm.on('idle',()=>{window.lgIdle&&lgIdle()})}/* motif absent du style (ex. « wood-pattern ») : image vide plutôt qu'un avertissement */gm.on('styleimagemissing',e=>{try{if(!gm.hasImage(e.id))gm.addImage(e.id,{width:1,height:1,data:new Uint8Array(4)})}catch(x){}});const hideL=()=>{try{for(const l of gm.getStyle().layers)if(/shield|poi|housenumber|aeroway|ferry/.test(l.id))gm.setLayoutProperty(l.id,'visibility','none')}catch(e){}};gm.on('load',hideL);gm.on('style.load',hideL)}}catch(e){vec=false}
+      window.mapShot=()=>{want=true;gm.triggerRepaint()};gm.on('idle',()=>{window.lgIdle&&lgIdle()})}/* motif absent du style (ex. « wood-pattern ») : image vide plutôt qu'un avertissement */gm.on('styleimagemissing',e=>{try{if(!gm.hasImage(e.id))gm.addImage(e.id,{width:1,height:1,data:new Uint8Array(4)})}catch(x){}});const hideL=()=>{try{for(const l of gm.getStyle().layers)if(/shield|poi|housenumber|aeroway|ferry/.test(l.id))gm.setLayoutProperty(l.id,'visibility','none')}catch(e){}};gm.on('load',hideL);gm.on('style.load',()=>{hideL();window.glImgs&&glImgs()})}}catch(e){vec=false}
 if(!vec){const esri=n=>`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_${dark?'Dark':'Light'}_Gray_${n}/MapServer/tile/{z}/{y}/{x}`;
   L.tileLayer(esri('Base'),{maxZoom:19,maxNativeZoom:16,detectRetina:true,attribution:'&copy; Esri, HERE, Garmin, OpenStreetMap'}).addTo(map);
   map.createPane('labels').style.zIndex=380;map.getPane('labels').style.pointerEvents='none';
@@ -772,6 +767,8 @@ const BR={GB:{n:'Georges Braque',s:'Braque'},TP:{n:'Technopôle',s:'Techno'}};
 const WA=new Set(D.wa||[]);const accStop=gr=>gr.some(i=>WA.has(i));
 const brOfShape=i=>(D.mb&&D.mb[i]&&BR[D.mb[i]])?D.mb[i]:'';
 const brOf=v=>v&&v.rk==='90'&&v.shape>=0?brOfShape(v.shape):'';
+/* véhicules dessinés du kit (vue de près) : fichier, largeur par rapport au pictogramme, rapport largeur/hauteur ; l'avant regarde à gauche */
+const VIMG={bus:['bus',1.45,1.29],mini:['bus',1.3,1.29],teor:['teor',1.7,1.41],metro:['tram',2,1.5]};
 function kindOf(r){if(!r)return 'bus';if(r.t===1)return 'metro';if(r.t===4)return 'boat';if(/^T\d$/.test(r.n))return 'teor';if(/^Filo|^Astuce Pro$/.test(r.n)||r.n==='51')return 'mini';return 'bus'}
 function paint(o){
   const hs=(cfg.hideHS&&!o.v.rev||!lineShown(o.v.rk))&&onBoard!==o.v.id&&selVeh!==o.v.id;if(hs!==o.hs){o.hs=hs;o.m.setOpacity(hs?0:1)}
@@ -783,9 +780,9 @@ function paint(o){
     {const el=o.m.getElement();if(el){const v2=pe?'none':'';if(el.style.pointerEvents!==v2)el.style.pointerEvents=v2}}
     o.m.setZIndexOffset(st==='dim'?0:1000);return}
   const b=baseW(),w0=st==='sel'?Math.max(58,b+16):st==='line'?Math.max(40,b+8):st==='dim'?Math.max(18,Math.round(b*.65)):b;
-  const r=R[v.rk],K=KIND[kindOf(r)],h=Math.round(w0*.625),w=Math.round(h*K.r),br=brOf(v),ob=onBoard===v.id,ik=[tier,st,w,!!o.left,v.stale,v.rk,br,ob,o.hd!=null].join('|');
+  const r=R[v.rk],kd=kindOf(r),K=KIND[kd],IM=tier==='f'&&st!=='dim'&&VIMG[kd],h=IM?Math.round(w0*IM[1]/IM[2]):Math.round(w0*.625),w=IM?Math.round(w0*IM[1]):Math.round(h*K.r),br=brOf(v),ob=onBoard===v.id,ik=[tier,st,w,!!o.left,v.stale,v.rk,br,ob,o.hd!=null,!!IM].join('|');
   if(ik!==o.ik){const [tx,tw,ty,th]=K.t,lbl=st!=='dim';
-    o.m.setIcon(L.divIcon({className:'vi',iconSize:[w,h],iconAnchor:[w/2,h/2],html:`<div class="bus ${st}${ob?' ob':''}${o.left?' l':''}${v.stale?' stale':''}" style="${cv(r)};--w:${w}px;--h:${h}px;--tx:${tx}%;--txl:${100-tx-tw}%;--tw:${tw}%;--ty:${ty}%;--th:${th}%">${K.svg}${lbl?`<b>${esc(br?BR[br].s:shortName(r))}</b>`:''}${lbl&&tier==='f'&&o.hd!=null?`<i class="dir" style="--hd:${Math.round(o.hd)}deg"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3 20 20 12 16 4 20z"/></svg></i>`:''}${ob?`<span class="tag tme">Toi · n° ${esc(v.num)}</span>`:st==='sel'?`<span class="tag">n° ${esc(v.num)}</span>`:''}</div>`}));o.ik=ik}
+    o.m.setIcon(L.divIcon({className:'vi',iconSize:[w,h],iconAnchor:[w/2,h/2],html:`<div class="bus${IM?' vim':''} ${st}${ob?' ob':''}${o.left?' l':''}${v.stale?' stale':''}" style="${cv(r)};--w:${w}px;--h:${h}px;--tx:${tx}%;--txl:${100-tx-tw}%;--tw:${tw}%;--ty:${ty}%;--th:${th}%">${IM?`<img class="vimg" src="img/${IM[0]}.webp" alt="">`:K.svg}${lbl?`<b>${esc(br?BR[br].s:shortName(r))}</b>`:''}${lbl&&tier==='f'&&o.hd!=null?`<i class="dir" style="--hd:${Math.round(o.hd)}deg"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3 20 20 12 16 4 20z"/></svg></i>`:''}${ob?`<span class="tag tme">Toi · n° ${esc(v.num)}</span>`:st==='sel'?`<span class="tag">n° ${esc(v.num)}</span>`:''}</div>`}));o.ik=ik}
   {const el=o.m.getElement();if(el){const v2=pe?'none':'';if(el.style.pointerEvents!==v2)el.style.pointerEvents=v2}}
   o.m.setZIndexOffset(ob?3500:st==='sel'?3000:st==='line'?2000:st==='dim'?0:1000);
 }
@@ -1089,25 +1086,25 @@ addEventListener('popstate',()=>{if(histIgnore){histIgnore=false;return}goBack()
 
 /* ---------- trajet ---------- */
 let manual=false,meAcc=null,me=null,meWatch=null,meAccV=0;
+/* ta position : le pin du kit à l'arrêt, la flèche de navigation dès qu'on connaît ta direction (la flèche est dessinée pointée à 56° à gauche) */
+const ME_HTML='<div class="meI seek"><img class="mpin" src="img/pin-position.webp" alt=""><img class="marw" src="img/fleche-nav.webp" alt=""></div>';
 function drawMe(lat,lon,acc,hd){
   if(!meMark){meAcc=L.circle([lat,lon],{radius:acc||30,color:'#2f6bff',weight:1,opacity:.35,fillColor:'#2f6bff',fillOpacity:.1,interactive:false}).addTo(map);
-    meMark=L.marker([lat,lon],{pane:mePane(),icon:L.divIcon({className:'vi',html:'<div class="me3 seek"><span class="cone"></span><span class="sh"></span><span class="orb"></span><span class="core"></span><span class="spec"></span><svg class="arw" viewBox="0 0 30 30"><path d="M15 4 L24.5 25 L15 19.5 L5.5 25 Z" fill="#fff" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><path d="M15 4 L24.5 25 L15 19.5 Z" fill="#1d47c4"/><path d="M15 4 L5.5 25 L15 19.5 Z" fill="#6a97ff"/></svg></div>',iconSize:[26,26],iconAnchor:[13,13]}),zIndexOffset:4000,keyboard:false,interactive:false}).addTo(map);meLook()}
+    meMark=L.marker([lat,lon],{pane:mePane(),icon:L.divIcon({className:'vi',html:ME_HTML,iconSize:[46,46],iconAnchor:[23,23]}),zIndexOffset:4000,keyboard:false,interactive:false}).addTo(map);meLook()}
   else{meMark.setLatLng([lat,lon]);meAcc.setLatLng([lat,lon]).setRadius(acc||30)}
   const hide=!!onBoard;meAcc.setStyle({opacity:hide?0:.35,fillOpacity:hide?0:.1});meMark.setOpacity(hide?0:1);
   meFix=Date.now();meGps=hd==null||isNaN(hd)?null:hd;meLook()}
 /* direction : celle du GPS quand on avance, sinon la boussole du téléphone ; reflet : suit l'inclinaison */
-let meFix=0,meGps=null,meCmp=null,meCmpAcc=40,meTilt=null;
-function meLook(){const el=meMark&&meMark.getElement();const b=el&&el.querySelector('.me3');if(!b)return;
-  const hd=meGps!=null?meGps:meCmp;b.classList.toggle('hd',hd!=null);if(hd!=null){b.style.setProperty('--hd',Math.round(hd)+'deg');b.style.setProperty('--sp',(meGps!=null?20:Math.max(18,Math.min(55,meCmpAcc)))+'deg')}
-  b.classList.toggle('seek',!meFix);b.classList.toggle('old',meFix&&Date.now()-meFix>30000);
-  if(meTilt){b.style.setProperty('--lx',meTilt[0]+'%');b.style.setProperty('--ly',meTilt[1]+'%')}}
+let meFix=0,meGps=null,meCmp=null,meCmpAcc=40;
+function meLook(){const hd=meGps!=null?meGps:meCmp,old=meFix&&Date.now()-meFix>30000;
+  const set=(el,br)=>{const b=el&&el.querySelector('.meI');if(!b)return;b.classList.toggle('hd',hd!=null);b.classList.toggle('seek',!meFix);b.classList.toggle('old',!!old);
+    if(hd!=null){const r=Math.round(hd-br+56)+'deg';if(b.style.getPropertyValue('--r')!==r)b.style.setProperty('--r',r)}};
+  set(meMark&&meMark.getElement(),0);try{if(N3.on&&N3G.mk)set(N3G.mk.getElement(),GMX.getBearing())}catch(e){}}
 setInterval(()=>{if(meMark)meLook()},5000);
 {let raf=0;const ori=e=>{
     /* boussole (Android : orientation absolue) */
     if(e.absolute&&e.alpha!=null){const so=(screen.orientation&&screen.orientation.angle)||0;meCmp=(360-e.alpha+so)%360;meCmpAcc=30}
     else if(e.webkitCompassHeading!=null){meCmp=e.webkitCompassHeading;meCmpAcc=e.webkitCompassAccuracy>0?e.webkitCompassAccuracy:30}
-    /* la lumière glisse sur la bille quand on penche le téléphone */
-    if(e.beta!=null&&e.gamma!=null)meTilt=[Math.round(34-Math.max(-20,Math.min(20,e.gamma))*.6),Math.round(28-Math.max(-20,Math.min(20,e.beta-40))*.5)];
     if(!raf&&meMark)raf=requestAnimationFrame(()=>{raf=0;meLook();if(N3.on&&meGps==null)n3Cam(true)})};
   addEventListener('deviceorientationabsolute',ori);addEventListener('deviceorientation',e=>{if(!e.absolute||e.webkitCompassHeading!=null)ori(e)})}
 function setOrigin(lat,lon,label,isManual){origin={lat,lon,label};if(isManual){manual=true;if(!me)drawMe(lat,lon,15,null)}$('orig').textContent=label;render()}
@@ -1762,83 +1759,24 @@ function n3Route(){const g=GMX,fc=n3Feats(),sig=fc.features.length+':'+(fc.featu
     g.addLayer({id:'n3-pt',type:'circle',source:'n3',filter:['==',['geometry-type'],'Point'],paint:{'circle-radius':7,'circle-color':'#ffffff','circle-stroke-color':'#0b0d10','circle-stroke-width':3,'circle-pitch-alignment':'map'}})}}
 function n3Bld(v){const g=GMX;try{if(!g.getLayer('n3-bld')){const first=(g.getStyle().layers.find(l=>l.type==='symbol')||{}).id;
     g.addLayer({id:'n3-bld',type:'fill-extrusion',source:'openmaptiles','source-layer':'building',minzoom:14.5,layout:{visibility:'none'},paint:{'fill-extrusion-color':dark?'#2a2e36':'#d6dae1','fill-extrusion-height':['coalesce',['get','render_height'],8],'fill-extrusion-base':['coalesce',['get','render_min_height'],0],'fill-extrusion-opacity':dark?.88:.8,'fill-extrusion-vertical-gradient':true}},first)}
-  g.setLayoutProperty('n3-bld','visibility',v?'visible':'none');for(const id of ['n3-case','n3-line','n3-walk','n3-pt','n3pk-sh'])if(g.getLayer(id))g.setLayoutProperty(id,'visibility',v?'visible':'none')}catch(e){}}
-function n3Enter(){if(N3.on||!n3Can())return;N3.on=true;clearInterval(N3G.iv);N3G.iv=setInterval(()=>{if(!N3.on){clearInterval(N3G.iv);return}if(Date.now()-N3G.vt>1500){N3G.vt=Date.now();n3Veh()}GMX.triggerRepaint()},85);document.body.classList.add('nav3d');n3Route();n3Bld(true);
-  n3Puck()}
-function n3Exit(){if(!N3.on)return;N3.on=false;document.body.classList.remove('nav3d');n3Bld(false);
+  g.setLayoutProperty('n3-bld','visibility',v?'visible':'none');for(const id of ['n3-case','n3-line','n3-walk','n3-pt'])if(g.getLayer(id))g.setLayoutProperty(id,'visibility',v?'visible':'none')}catch(e){}}
+function n3Enter(){if(N3.on||!n3Can())return;N3.on=true;clearInterval(N3G.iv);N3G.iv=setInterval(()=>{if(!N3.on){clearInterval(N3G.iv);return}if(Date.now()-N3G.vt>1500){N3G.vt=Date.now();n3Veh()}glVeh();meLook()},250);document.body.classList.add('nav3d');n3Route();n3Bld(true);
+  n3Puck();glTop()}
+function n3Exit(){if(!N3.on)return;N3.on=false;document.body.classList.remove('nav3d');n3Bld(false);if(N3G.mk)N3G.mk.remove();clearInterval(N3G.iv);glVeh();
   const g=GMX;try{const c=g.getCenter(),z=g.getZoom()+1;g.jumpTo({pitch:0,bearing:0});map.setView([c.lat,c.lng],Math.min(18,Math.round(z)),{animate:false});VLX&&VLX._update&&VLX._update()}catch(e){}}
-/* ---------- scène 3D du guidage : ta position et les bus en vrai volume (WebGL, couche personnalisée MapLibre) ----------
-   Bille de verre (reflet, liseré lumineux, transparence) portant une flèche facettée ; bus en relief à la couleur de leur ligne,
-   orientés dans leur sens de marche. Taille gardée lisible quel que soit le zoom ; position et cap glissent d'une image à l'autre. */
-const N3G={lay:null,tgt:null,cur:null,hd:0,hdT:0,veh:[],vt:0};window.N3G=N3G;
-function n3Mesh(){const P=[],N=[],add=(a,b,c,n)=>{P.push(...a,...b,...c);N.push(...n,...n,...n)},
-    nrm=(a,b,c)=>{const u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],v=[c[0]-a[0],c[1]-a[1],c[2]-a[2]],n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],l=Math.hypot(...n)||1;return n.map(x=>x/l)},
-    tri=(a,b,c)=>add(a,b,c,nrm(a,b,c)),quad=(a,b,c,d)=>{tri(a,b,c);tri(a,c,d)};
-  /* bille : demi-ellipsoïde aplatie, normales lisses */
-  const B={p:[],n:[]},SEG=48,RING=14,HZ=.3;
-  const pt=(i,j)=>{const th=i/SEG*2*Math.PI,ph=j/RING*Math.PI/2,x=Math.cos(th)*Math.cos(ph),y=Math.sin(th)*Math.cos(ph),z=Math.sin(ph);return [[x,y,z*HZ],[x,y,z/HZ].map((v,k,a)=>v/Math.hypot(...a))]};
-  for(let j=0;j<RING;j++)for(let i=0;i<SEG;i++){const q=[pt(i,j),pt(i+1,j),pt(i+1,j+1),pt(i,j+1)];for(const k of [0,1,2,0,2,3]){B.p.push(...q[k][0]);B.n.push(...q[k][1])}}
-  /* flèche : chevron à arête centrale (deux pentes), posée sur la bille */
-  const z0=HZ+.01,h1=.08,h2=.22,T=[0,.66],RW=[.47,-.5],NT=[0,-.2],LW=[-.47,-.5],
-    b=p=>[p[0],p[1],z0],tw=p=>[p[0],p[1],z0+h1],tr=p=>[p[0],p[1],z0+h2];
-  tri(tr(T),tr(NT),tw(LW));tri(tr(T),tw(RW),tr(NT));
-  quad(b(T),b(RW),tw(RW),tr(T));quad(b(RW),b(NT),tr(NT),tw(RW));quad(b(NT),b(LW),tw(LW),tr(NT));quad(b(LW),b(T),tr(T),tw(LW));
-  const A={p:P.slice(),n:N.slice()};P.length=0;N.length=0;
-  /* liseré blanc sous la flèche */
-  const s=1.16,zr=z0-.015,hr=.05,sc=p=>[p[0]*s,p[1]*s-.02],bb=p=>[...sc(p),zr],tt=p=>[...sc(p),zr+hr];
-  tri(tt(T),tt(NT),tt(LW));tri(tt(T),tt(RW),tt(NT));quad(bb(T),bb(RW),tt(RW),tt(T));quad(bb(RW),bb(NT),tt(NT),tt(RW));quad(bb(NT),bb(LW),tt(LW),tt(NT));quad(bb(LW),bb(T),tt(T),tt(LW));
-  const Rm={p:P.slice(),n:N.slice()};P.length=0;N.length=0;
-  /* bus : caisse, bandeau vitré, toit chanfreiné (longueur 1 = x, avant vers +y) */
-  const box=(x0,x1,y0,y1,za,zb,ins=0)=>{const a=[[x0,y0],[x1,y0],[x1,y1],[x0,y1]],t=[[x0+ins,y0+ins],[x1-ins,y0+ins],[x1-ins,y1-ins],[x0+ins,y1-ins]];
-    for(let k=0;k<4;k++){const m=(k+1)%4;quad([...a[k],za],[...a[m],za],[...t[m],zb],[...t[k],zb])}quad([...t[0],zb],[...t[1],zb],[...t[2],zb],[...t[3],zb])};
-  box(-.5,.5,-.5,.5,0,.5);const body={p:P.slice(),n:N.slice()};P.length=0;N.length=0;
-  box(-.47,.47,-.48,.48,.5,.82);const glass={p:P.slice(),n:N.slice()};P.length=0;N.length=0;
-  box(-.5,.5,-.5,.5,.82,1,.06);const roof={p:P.slice(),n:N.slice()};
-  return {B,A,Rm,body,glass,roof}}
-function n3Layer(){if(N3G.lay)return N3G.lay;
-  const VS=`attribute vec3 p;attribute vec3 n;uniform mat4 m;uniform vec3 o;uniform vec3 sz;uniform vec2 cs;varying vec3 vn;varying vec3 vp;
-    void main(){vec3 q=p*sz;vec2 r=vec2(q.x*cs.x+q.y*cs.y,-q.x*cs.y+q.y*cs.x);vec3 nn=vec3(n.x*cs.x+n.y*cs.y,-n.x*cs.y+n.y*cs.x,n.z);
-      vn=normalize(vec3(nn.x/sz.x,nn.y/sz.y,nn.z/sz.z));vp=q;gl_Position=m*vec4(o+vec3(r.x,-r.y,q.z),1.0);}`;
-  const FS=`precision mediump float;varying vec3 vn;varying vec3 vp;uniform vec3 col;uniform float glass;uniform float alpha;uniform vec3 eye;
-    void main(){vec3 N=normalize(vn);vec3 L=normalize(vec3(-.7,.25,.8));vec3 V=normalize(eye);vec3 H=normalize(L+V);
-      float d=max(dot(N,L),0.);float sp=pow(max(dot(N,H),0.),glass>.5?90.:40.);float fr=pow(1.-max(dot(N,V),0.),2.2);
-      if(glass>.5){vec3 c=mix(col,vec3(1.),.35+fr*.6)+sp*1.2;float a=clamp(.3+fr*.6+sp,0.,.95)*alpha;gl_FragColor=vec4(min(c,vec3(1.))*a,a);}
-      else{vec3 c=col*(.5+.55*d)+sp*.45+fr*.12;gl_FragColor=vec4(min(c,vec3(1.))*alpha,alpha);}}`;
-  let gl0,prog,buf={},loc={};
-  const lay={id:'n3gl',type:'custom',renderingMode:'3d',
-    onAdd(map,gl){gl0=gl;const sh=(t,s)=>{const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);return x};prog=gl.createProgram();gl.attachShader(prog,sh(gl.VERTEX_SHADER,VS));gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(prog);
-      for(const k of ['m','o','sz','cs','col','glass','alpha','eye'])loc[k]=gl.getUniformLocation(prog,k);loc.p=gl.getAttribLocation(prog,'p');loc.n=gl.getAttribLocation(prog,'n');
-      const M=n3Mesh();for(const k in M){const b={c:M[k].p.length/3};b.p=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b.p);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(M[k].p),gl.STATIC_DRAW);b.n=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b.n);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(M[k].n),gl.STATIC_DRAW);buf[k]=b}},
-    render(gl,matrix){if(!N3.on)return;const map=GMX;gl.useProgram(prog);const MM=new Float32Array(16);gl.uniform3f(loc.o,0,0,0);
-      const z=map.getZoom(),br=map.getBearing()*Math.PI/180,pi=map.getPitch()*Math.PI/180;gl.uniform3f(loc.eye,-Math.sin(br)*Math.sin(pi),-Math.cos(br)*Math.sin(pi),Math.cos(pi));
-      gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
-      const draw=(k,lat,lon,hd,sx,sy,szz,col,glass,a,dw)=>{const mc=maplibregl.MercatorCoordinate.fromLngLat([lon,lat],0),u=mc.meterInMercatorCoordinateUnits(),h=hd*Math.PI/180;
-        /* translation faite ici en double précision : en float32 dans le shader, la position tremble par marches d'un mètre */for(let i=0;i<4;i++){MM[i]=matrix[i];MM[4+i]=matrix[4+i];MM[8+i]=matrix[8+i];MM[12+i]=matrix[i]*mc.x+matrix[4+i]*mc.y+matrix[8+i]*mc.z+matrix[12+i]}gl.uniformMatrix4fv(loc.m,false,MM);gl.uniform3f(loc.sz,sx*u,sy*u,szz*u);gl.uniform2f(loc.cs,Math.cos(h),Math.sin(h));gl.uniform3fv(loc.col,col);gl.uniform1f(loc.glass,glass);gl.uniform1f(loc.alpha,a);gl.depthMask(dw);
-        const b=buf[k];gl.bindBuffer(gl.ARRAY_BUFFER,b.p);gl.enableVertexAttribArray(loc.p);gl.vertexAttribPointer(loc.p,3,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ARRAY_BUFFER,b.n);gl.enableVertexAttribArray(loc.n);gl.vertexAttribPointer(loc.n,3,gl.FLOAT,false,0,0);gl.drawArrays(gl.TRIANGLES,0,b.c)};
-      const mpp=lat=>78271.517*Math.cos(lat*Math.PI/180)/Math.pow(2,z);
-      /* bus (opaques d'abord) */
-      for(const b of N3G.veh){const d=b.o.disp;if(!d)continue;const hd=b.o.hd==null?0:b.o.hd,L=Math.max(b.len,b.px*mpp(d[0])),W=L*(b.len>20?.13:.22),Hh=L*(b.len>20?.12:.25);
-        draw('body',d[0],d[1],hd,W,L,Hh,b.col,0,1,true);draw('glass',d[0],d[1],hd,W,L,Hh,[.08,.1,.14],0,1,true);draw('roof',d[0],d[1],hd,W,L,Hh,b.roof,0,1,true)}
-      /* toi : flèche + liseré, puis la bille de verre par-dessus (transparente, n'écrit pas la profondeur) */
-      const c=N3G.cur;if(c){const R=22*mpp(c[0]);draw('Rm',c[0],c[1],N3G.hd,R,R,R,[1,1,1],0,1,true);draw('A',c[0],c[1],N3G.hd,R,R,R,[.2,.45,1],0,1,true);draw('B',c[0],c[1],N3G.hd,R,R,R,dark?[.3,.48,1]:[.62,.74,1],1,1,false)}
-      gl.depthMask(true);
-      /* glisse : position et cap rejoignent la cible en douceur */
-      let moving=false;if(N3G.tgt){if(!c)N3G.cur=N3G.tgt.slice();else{const dy=N3G.tgt[0]-c[0],dx=N3G.tgt[1]-c[1];if(Math.abs(dy)+Math.abs(dx)>1e-7){c[0]+=dy*.12;c[1]+=dx*.12;moving=true}}}
-      const dh=((N3G.hdT-N3G.hd+540)%360)-180;if(Math.abs(dh)>.3){N3G.hd=(N3G.hd+dh*.12+360)%360;moving=true}
-      if(moving)map.triggerRepaint()}};
-  N3G.lay=lay;return lay}
-function n3Veh(){const out=[],hx=c=>{const v=parseInt(String(c||'777').replace('#',''),16);return [(v>>16&255)/255,(v>>8&255)/255,(v&255)/255]};
-  V.forEach(o=>{const el=o.m&&o.m.getElement&&o.m.getElement();if(!el||!o.m._map||!o.disp)return;const bx=el.firstElementChild;if(bx&&(bx.classList.contains('dim')||getComputedStyle(bx).display==='none'))return;
-    if(me&&dist(o.disp[0],o.disp[1],me[0],me[1])>2500)return;const r=R[o.v.rk];const col=hx(r&&r.c);
-    const len=r&&r.t===1?30:(/^T\d$/.test(r&&r.n||'')?18:12);out.push({o,col,roof:col.map(x=>x*.18+.8),len,px:len>20?52:34})});
-  N3G.veh=out}
-function n3Puck(){const g=GMX;if(!g||!me)return;N3G.tgt=[me[0],me[1]];N3G.hdT=N3.b||0;if(!N3G.cur){N3G.cur=[me[0],me[1]];N3G.hd=N3G.hdT}
-  try{if(!g.getLayer('n3gl'))g.addLayer(n3Layer());else if(g.getStyle().layers.slice(-1)[0].id!=='n3gl')g.moveLayer('n3gl');
-    const sh={type:'FeatureCollection',features:[{type:'Feature',properties:{},geometry:{type:'Point',coordinates:[me[1],me[0]]}}]};
-    if(g.getSource('n3pk'))g.getSource('n3pk').setData(sh);else{g.addSource('n3pk',{type:'geojson',data:sh});
-      g.addLayer({id:'n3pk-sh',type:'circle',source:'n3pk',paint:{'circle-radius':['interpolate',['linear'],['zoom'],14,22,19,26],'circle-blur':1,'circle-color':'#000','circle-opacity':dark?.55:.3,'circle-pitch-alignment':'map','circle-translate':[3,6]}},'n3gl')}
-    g.setLayoutProperty('n3pk-sh','visibility','visible')}catch(e){}
-  if(Date.now()-N3G.vt>1500){N3G.vt=Date.now();n3Veh()}g.triggerRepaint()}
+/* ---------- scène 3D du guidage : ta flèche et les véhicules en images du kit, posés dans la perspective ----------
+   Les véhicules restent face à l'écran ; ils regardent à gauche ou à droite selon leur sens de marche à l'écran. */
+const N3G={mk:null,veh:[],vt:0,iv:0};window.N3G=N3G;
+function n3Veh(){const out=[];V.forEach(o=>{const el=o.m&&o.m.getElement&&o.m.getElement();if(!el||!o.m._map||!o.disp)return;const bx=el.firstElementChild;if(bx&&(bx.classList.contains('dim')||getComputedStyle(bx).display==='none'))return;
+    if(me&&dist(o.disp[0],o.disp[1],me[0],me[1])>2500)return;const r=R[o.v.rk],k=kindOf(r),m=k==='metro'?'tram':k==='teor'?'teor':'bus';
+    out.push({o,m,s:m==='tram'?.56:m==='teor'?.44:.36,n:shortName(r),c:'#'+String(r&&r.c||'777').replace('#','')})});N3G.veh=out}
+function n3VehFC(){if(!N3.on)return {type:'FeatureCollection',features:[]};const br=GMX.getBearing();
+  return {type:'FeatureCollection',features:N3G.veh.filter(b=>b.o.disp).map(b=>{const a=((b.o.hd==null?270:b.o.hd)-br)*Math.PI/180;
+    return {type:'Feature',properties:{i:'k-'+b.m+(Math.sin(a)>0?'-r':''),s:b.s,n:b.n,c:b.c},geometry:{type:'Point',coordinates:[b.o.disp[1],b.o.disp[0]]}}})}}
+function n3Puck(){const g=GMX;if(!g||!me||!window.maplibregl)return;
+  if(!N3G.mk){const el=document.createElement('div');el.innerHTML=ME_HTML;el.firstElementChild.classList.add('n3');N3G.mk=new maplibregl.Marker({element:el,pitchAlignment:'viewport',rotationAlignment:'viewport'});el.style.zIndex='150'}
+  N3G.mk.setLngLat([me[1],me[0]]);if(!N3G.mk._map)N3G.mk.addTo(g);meLook();
+  if(Date.now()-N3G.vt>1500){N3G.vt=Date.now();n3Veh()}glVeh()}
 function n3Cam(anim){if(!N3.on||!me)return;const now=Date.now();if(anim&&now-N3.t<700)return;N3.t=now;const s=NAV&&NAV.steps[NAV.i],ride=s&&s.k==='ride';
   const hd=meGps!=null?meGps:meCmp!=null?meCmp:N3.b;N3.b=hd;N3.z=ride?15.6:17.4;n3Puck();
   GMX.easeTo({center:[me[1],me[0]],zoom:ride?15.6:17.4,pitch:ride?52:62,bearing:hd,offset:[0,Math.round(innerHeight*.2)],duration:anim?1000:0,essential:true})}
@@ -2263,12 +2201,41 @@ async function bkLoad(){const now=Date.now();try{
   if(now-bkInfoAt>6*3600000){const j=await (await fetch(GBFS+'station_information.json')).json();(j&&j.data&&Array.isArray(j.data.stations)?j.data.stations:[]).forEach(s=>{if(!isFinite(+s.lat)||!isFinite(+s.lon))return;const o=BK.get(String(s.station_id))||{};Object.assign(o,{id:String(s.station_id),name:tcase(String(s.name||'').replace(/^\d+\s*-\s*/,'')),lat:+s.lat,lon:+s.lon,cap:+s.capacity||0,uri:s.rental_uris&&s.rental_uris.android&&/^lovelolibreservice:\/\//.test(s.rental_uris.android)?s.rental_uris.android:''});BK.set(o.id,o)});bkInfoAt=now}
   if(now-bkStAt>45000){const j=await (await fetch(GBFS+'station_status.json')).json();(j&&j.data&&Array.isArray(j.data.stations)?j.data.stations:[]).forEach(s=>{const o=BK.get(String(s.station_id));if(!o)return;o.bikes=+s.num_bikes_available||0;o.docks=+s.num_docks_available||0;o.ok=!!(s.is_installed&&s.is_renting);o.ret=!!s.is_returning});bkStAt=now}
   }catch(e){}if(cfg.bikes)bkDraw()}
-function bkDraw(){bkLayer.clearLayers();if(map.getZoom()<13)return;BK.forEach(s=>{if(s.bikes==null)return;const e=!s.ok||!s.bikes;
+function bkDraw(){glSrc('k-bk',bkFC());bkLayer.clearLayers();if(map.getZoom()<13)return;BK.forEach(s=>{if(s.bikes==null)return;const e=!s.ok||!s.bikes;
   L.marker([s.lat,s.lon],{pane:'bikeP',keyboard:false,title:'Lovélo '+s.name,icon:L.divIcon({className:'vi',iconSize:[34,22],iconAnchor:[17,11],html:`<div class="bkm${e?' e':''}"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="17" r="3.5"/><circle cx="18.5" cy="17" r="3.5"/><path d="M5.5 17 9 9h6l3.5 8M9 9 7.5 6H5.5M15 9l-3 8h-6.5"/></svg></i><b>${s.ok?s.bikes:'×'}</b></div>`})})
    .bindPopup(()=>`<div class="bkp"><b>Lovélo · ${esc(s.name)}</b><span>${s.ok?`<em>${s.bikes}</em> vélo${s.bikes>1?'s':''} · <em>${s.docks}</em> place${s.docks>1?'s':''} libre${s.docks>1?'s':''}`:'Station hors service'}</span><span class="note">Mis à jour ${ago(bkStAt)} · 30 premières minutes incluses avec l'abonnement Lovélo</span><div class="acts">${s.uri?`<a class="btn sm on" href="${esc(s.uri)}">Ouvrir Lovélo</a>`:''}<button class="btn sm" type="button" data-bkgo="${esc(s.id)}">Y aller</button></div></div>`,{closeButton:false,className:'bkpop'}).addTo(bkLayer)})}
 function bkToggle(on){cfg.bikes=on;saveCfg();$('bikeb').classList.toggle('on',on);$('bikeb').setAttribute('aria-pressed',String(on));clearInterval(bkT);
-  if(on){bkLayer.addTo(map);bkLoad();bkT=setInterval(()=>{if(!document.hidden)bkLoad()},60000)}else{map.removeLayer(bkLayer)}compute&&mode==='route'&&compute()}
+  if(on){bkLayer.addTo(map);bkLoad();bkT=setInterval(()=>{if(!document.hidden)bkLoad()},60000)}else{map.removeLayer(bkLayer);glSrc('k-bk',bkFC())}compute&&mode==='route'&&compute()}
 $('bikeb').addEventListener('click',()=>{bkToggle(!cfg.bikes);toast(cfg.bikes?'Vélos Lovélo affichés · nombre de vélos disponibles':'Vélos Lovélo masqués','',2000)});
+/* ---------- images du kit posées dans la carte (fond MapLibre) : monuments, arrêts, stations vélo, véhicules en guidage 3D ----------
+   Elles grandissent avec le zoom et restent face à l'écran quand la carte s'incline. */
+const KLM=[['cathedrale',49.4402,1.0948,1.3],['gros-horloge',49.4413,1.0904,.95],['kindarena',49.4478,1.0634,1.15],['pont-flaubert',49.4436,1.0642,1.35],['pont-routier',49.4372,1.0858,1.15]];
+const KIMG=new Map(),FC=f=>({type:'FeatureCollection',features:f}),PT=(lo,la,pr)=>({type:'Feature',properties:pr,geometry:{type:'Point',coordinates:[lo,la]}});
+function glAddImg(g,id,file,flip){const add=d=>{try{if(!g.hasImage(id))g.addImage(id,d,{pixelRatio:2})}catch(e){}};
+  if(KIMG.has(id)){add(KIMG.get(id));return Promise.resolve()}
+  return new Promise(res=>{const im=new Image();im.onload=()=>{try{const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;const x=c.getContext('2d');if(flip){x.translate(c.width,0);x.scale(-1,1)}x.drawImage(im,0,0);const d=x.getImageData(0,0,c.width,c.height);KIMG.set(id,d);add(d)}catch(e){}res()};im.onerror=()=>res();im.src='img/'+file+'.webp'})}
+const stFC=()=>FC(SG.map(g=>PT(g.lo,g.la,{i:g.k==='b'?'k-abribus':'k-quai'})));
+const bkFC=()=>FC(cfg.bikes?[...BK.values()].filter(s=>s.bikes!=null).map(s=>PT(s.lon,s.lat,{i:'k-velo'})):[]);
+function glSrc(id,fc){const g=window.GMX;try{if(g&&g.getSource(id))g.getSource(id).setData(fc)}catch(e){}}
+function glVeh(){glSrc('n3v',n3VehFC())}
+function glTop(){const g=window.GMX;try{for(const id of ['k-lm','k-st','k-bk','n3v'])if(g.getLayer(id))g.moveLayer(id)}catch(e){}}
+let glBusy=false;
+function glImgs(){const g=window.GMX;if(!g||!g.style||!g.style._loaded||glBusy)return;glBusy=true;
+  const L0=[...KLM.map(l=>glAddImg(g,'k-'+l[0],l[0])),glAddImg(g,'k-abribus','abribus'),glAddImg(g,'k-quai','station-tram'),glAddImg(g,'k-velo','station-cyclic')];
+  for(const n of ['bus','teor','tram'])L0.push(glAddImg(g,'k-'+n,n),glAddImg(g,'k-'+n+'-r',n,true));
+  Promise.all(L0).then(()=>{glBusy=false;try{
+    const src=(id,fc)=>{if(g.getSource(id))g.getSource(id).setData(fc);else g.addSource(id,{type:'geojson',data:fc})};
+    src('k-lm',FC(KLM.map(l=>PT(l[2],l[1],{i:'k-'+l[0],s:l[3]}))));src('k-st',stFC());src('k-bk',bkFC());src('n3v',n3VehFC());
+    const base={'icon-image':['get','i'],'icon-anchor':'bottom','icon-allow-overlap':true,'icon-ignore-placement':true,'icon-pitch-alignment':'viewport','icon-rotation-alignment':'viewport','symbol-z-order':'viewport-y'};
+    const lay=(id,minzoom,size,extra)=>{if(!g.getLayer(id))g.addLayer({id,type:'symbol',source:id,minzoom,layout:Object.assign({},base,{'icon-size':size},extra||{}),paint:extra&&extra.__p||{}})};
+    lay('k-lm',11.5,['interpolate',['linear'],['zoom'],11.5,['*',.3,['get','s']],14,['*',.62,['get','s']],16,['*',1.05,['get','s']],18,['*',1.7,['get','s']]]);
+    lay('k-st',15,['interpolate',['linear'],['zoom'],15,.28,16,.5,17,.75,18.5,1.1]);
+    lay('k-bk',15,['interpolate',['linear'],['zoom'],15,.28,16,.5,17,.75,18.5,1.1]);
+    if(!g.getLayer('n3v'))g.addLayer({id:'n3v',type:'symbol',source:'n3v',layout:Object.assign({},base,{'icon-size':['interpolate',['linear'],['zoom'],13.5,['*',.45,['get','s']],16.4,['get','s'],18,['*',1.5,['get','s']]],
+      'text-field':['get','n'],'text-font':['Noto Sans Bold'],'text-size':12,'text-anchor':'top','text-offset':[0,.2],'text-allow-overlap':true,'text-ignore-placement':true,'text-pitch-alignment':'viewport'}),
+      paint:{'text-color':'#ffffff','text-halo-color':['get','c'],'text-halo-width':2.5}});
+    glTop()}catch(e){}})}
+window.glImgs=glImgs;glImgs();
 document.addEventListener('click',e=>{const b=e.target.closest('[data-bkgo]');if(!b)return;const s=BK.get(b.dataset.bkgo);if(!s)return;map.closePopup();RB={lat:s.lat,lon:s.lon,label:'Lovélo '+s.name};openMode('route')});
 if(cfg.bikes)setTimeout(()=>bkToggle(true),1500);
 map.on('zoomend',()=>{if(cfg.bikes)bkDraw()});
