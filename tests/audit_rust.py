@@ -10,7 +10,7 @@ async def main():
         ctx=await b.new_context(viewport={'width':390,'height':844},locale='fr-FR',geolocation={'latitude':49.4431,'longitude':1.0993},permissions=['geolocation'])
         await ctx.add_init_script("localStorage.setItem('rouen-tour','1');localStorage.setItem('rouen-geo','precise')")
         pg=await ctx.new_page();errs=[]
-        pg.on('console',lambda m:errs.append(m.text[:200]) if m.type=='error' and 'GPU' not in m.text and 'Failed to load' not in m.text else None);pg.on('pageerror',lambda e:errs.append('ERR '+str(e)[:300]))
+        pg.on('console',lambda m:errs.append(m.text[:200]) if m.type=='error' and 'GPU' not in m.text and 'Failed to load' not in m.text and 'open-meteo' not in m.text else None);pg.on('pageerror',lambda e:errs.append('ERR '+str(e)[:300]))
         await pg.goto(sys.argv[1] if len(sys.argv)>1 else 'http://localhost:8766/index.html');await pg.wait_for_timeout(15000)
         K=json.loads(await pg.evaluate("import('./pkg/rouen.js').then(m=>m.debug_keys())"))
         print('lignes',len(K['lines']),'arrêts',len(K['stops']),'véhicules',len(K['veh']))
