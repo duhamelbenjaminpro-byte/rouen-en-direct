@@ -338,3 +338,6 @@ a.row{text-decoration:none;color:inherit}
 }
 /* suivi de ta position actif */
 .fab button.on{color:#fff;background:var(--btn)}
+/* onglet des réglages : icône seule */
+.tabs .gear{flex:0 0 44px;padding:0;display:grid;place-items:center}
+.tabs .gear svg{width:20px;height:20px}

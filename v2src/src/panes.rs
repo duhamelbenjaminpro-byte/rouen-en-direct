@@ -22,10 +22,13 @@ pub fn Tabs(tab: RwSignal<Tab>, free: RwSignal<Free>) -> impl IntoView {
             {item(Tab::Route, "Itinéraire")}
             {item(Tab::Trips, "Mes trajets")}
             {item(Tab::More, "Billets")}
+            <button role="tab" class="gear" aria-label="Réglages" class:on=move || tab.get() == Tab::Settings aria-selected=move || (tab.get() == Tab::Settings).to_string() on:click=move |_| tab.set(Tab::Settings)>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="15" cy="7" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="17" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+            </button>
         </div>
         {move || {
             let f = free.get();
-            (!f.today.is_empty() && tab.get() != Tab::More).then(|| {
+            (!f.today.is_empty() && tab.get() != Tab::More && tab.get() != Tab::Settings).then(|| {
                 let sure = f.today.iter().any(|x| x.1);
                 view! {
                     <button class="freebar" class:soft=!sure on:click=move |_| tab.set(Tab::More)>
@@ -561,22 +564,9 @@ fn sms(code: &str) -> String {
 }
 
 #[component]
-pub fn MorePane() -> impl IntoView {
+pub fn TicketsPane() -> impl IntoView {
     let u = ui::ui().expect("ui");
-    let rev = u.rev;
     let free = u.free;
-    let c = move || {
-        rev.get();
-        extras::cfg()
-    };
-    let set = move |f: Box<dyn FnOnce(&mut extras::Cfg)>| {
-        extras::set_cfg(f);
-        ui::refresh_personal();
-    };
-    let (spd, mrg) = plan::prefs();
-    let spd = RwSignal::new(spd);
-    let mrg = RwSignal::new(mrg);
-    let confirm = RwSignal::new(false);
     view! {
         <div class="pane">
             {move || {
@@ -600,6 +590,28 @@ pub fn MorePane() -> impl IntoView {
                 </ul>
                 <p class="muted">"Sans contact : pose ta carte bancaire, ton téléphone ou ta montre sur le valideur en montant. Le carnet de 10 voyages et les abonnements sont dans l'appli My Astuce."</p>
             </section>
+        </div>
+    }
+}
+
+#[component]
+pub fn SettingsPane() -> impl IntoView {
+    let u = ui::ui().expect("ui");
+    let rev = u.rev;
+    let c = move || {
+        rev.get();
+        extras::cfg()
+    };
+    let set = move |f: Box<dyn FnOnce(&mut extras::Cfg)>| {
+        extras::set_cfg(f);
+        ui::refresh_personal();
+    };
+    let (spd, mrg) = plan::prefs();
+    let spd = RwSignal::new(spd);
+    let mrg = RwSignal::new(mrg);
+    let confirm = RwSignal::new(false);
+    view! {
+        <div class="pane">
             <section>
                 <h2>"Réglages"</h2>
                 <div class="set">

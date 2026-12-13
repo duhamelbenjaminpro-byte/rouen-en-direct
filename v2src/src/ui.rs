@@ -230,6 +230,7 @@ pub enum Tab {
     Route,
     Trips,
     More,
+    Settings,
 }
 
 #[derive(Clone, PartialEq, Debug)]
@@ -938,7 +939,8 @@ pub fn App() -> impl IntoView {
                             Tab::Lines => view! { {move || match u.view.get() { View::Home(h) => view! { <Home lines=u.lines h=h/> }.into_any(), _ => ().into_any() }} }.into_any(),
                             Tab::Route => view! { <crate::panes::RoutePane/> }.into_any(),
                             Tab::Trips => view! { <crate::panes::TripsPane/> }.into_any(),
-                            Tab::More => view! { <crate::panes::MorePane/> }.into_any(),
+                            Tab::More => view! { <crate::panes::TicketsPane/> }.into_any(),
+                            Tab::Settings => view! { <crate::panes::SettingsPane/> }.into_any(),
                         }}
                     }.into_any(),
                     _ => view! { {move || match u.view.get() {

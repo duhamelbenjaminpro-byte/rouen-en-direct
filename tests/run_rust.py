@@ -177,14 +177,16 @@ async def main():
         ok('Lieux relus après rechargement', 'Bureau secret' in await pg.locator('.pane').inner_text())
 
         # 11-12. réglages et billets
-        await pg.get_by_role('tab', name='Billets').tap()
+        await pg.get_by_role('tab', name='Réglages').tap()
         await pg.wait_for_timeout(500)
         await pg.locator('.set .seg button', has_text='Sombre').tap()
         await pg.wait_for_timeout(500)
-        ok('Thème sombre depuis les réglages', await pg.evaluate("document.documentElement.dataset.theme") == 'dark')
+        ok('Thème sombre depuis l\'onglet Réglages', await pg.evaluate("document.documentElement.dataset.theme") == 'dark' and await pg.locator('a[href^="sms:"]').count() == 0)
         await pg.locator('.set .seg button', has_text='Auto').tap()
+        await pg.get_by_role('tab', name='Billets').tap()
+        await pg.wait_for_timeout(500)
         n_sms = await pg.locator('a[href^="sms:93000"]').count()
-        ok('Tickets par SMS au 93000', n_sms == 3)
+        ok('Onglet Billets : tickets par SMS au 93000, sans les réglages', n_sms == 3 and await pg.locator('.set').count() == 0)
 
         # 13. raccourci de l'icône
         await pg.goto(URL.split('?')[0] + '?go=route')
