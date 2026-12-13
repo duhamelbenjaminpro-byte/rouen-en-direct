@@ -248,6 +248,7 @@ pub fn save_trips() {
 
 /// Efface toutes les données de l'appli sur cet appareil.
 pub fn wipe() {
+    crate::learn::forget();
     if let Some(s) = ls() {
         let keys: Vec<String> = (0..s.length().unwrap_or(0)).filter_map(|i| s.key(i).ok().flatten()).filter(|k| k.starts_with("rouen-")).collect();
         for k in keys {

@@ -654,6 +654,7 @@ pub fn SettingsPane() -> impl IntoView {
                         </div>
                     })
                 }}
+                <LearnSettings rev=rev/>
                 <div class="set">
                     <span>"Visite guidée"</span>
                     <button class="mini" on:click=move |_| crate::more::tour_go(0)>"Revoir"</button>
@@ -758,5 +759,36 @@ pub fn TourOverlay(tour: RwSignal<Option<usize>>) -> impl IntoView {
                 </div>
             }
         })}
+    }
+}
+
+// ---------- apprentissage des positions ----------
+
+#[component]
+fn LearnSettings(rev: RwSignal<u32>) -> impl IntoView {
+    let tick = RwSignal::new(0u32);
+    let h = set_interval_with_handle(move || { tick.try_update(|x| *x += 1); }, std::time::Duration::from_secs(5)).ok();
+    on_cleanup(move || {
+        if let Some(h) = h {
+            h.clear()
+        }
+    });
+    view! {
+        <h2 class="sp">"Position des véhicules"</h2>
+        <label class="set switch">
+            <span>"Affiner par apprentissage"</span>
+            <input type="checkbox" prop:checked=move || { rev.get(); crate::learn::enabled() } on:change=move |ev| { crate::learn::set_enabled(event_target_checked(&ev)); ui::refresh_personal(); }/>
+            <i aria-hidden="true"></i>
+        </label>
+        <div class="set">
+            <span>{move || {
+                rev.get();
+                tick.get();
+                let (n, seg, _) = crate::learn::stats();
+                if n == 0 { "Rien d'appris pour l'instant".to_string() } else { format!("{n} mesures sur {seg} tronçons de 100 m") }
+            }}</span>
+            <button class="mini" on:click=move |_| { crate::learn::forget(); ui::refresh_personal(); ui::toast_with("Apprentissage oublié", crate::moments::Mk::Trash); }>"Oublier"</button>
+        </div>
+        <p class="muted">"Entre deux positions GPS publiées par le réseau (souvent vieilles de 30 à 60 s), l'appli place chaque bus d'après ses heures de passage prévues et la vitesse réelle apprise sur chaque tronçon, par type de jour et tranche horaire. Elle n'apprend que des positions GPS, jamais de ses propres estimations, ignore les lignes perturbées et les terminus, et oublie ce qui n'a pas été revu depuis 45 jours. Tout reste sur ton téléphone."</p>
     }
 }

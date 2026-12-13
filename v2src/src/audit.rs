@@ -255,3 +255,30 @@ pub fn debug_keys() -> String {
     })
     .unwrap_or_default()
 }
+
+/// Précision de l'estimation des positions : écart (m) entre la position affichée au moment d'un relevé GPS
+/// et ce relevé, comparé à l'ancienne méthode (rester au relevé précédent).
+#[wasm_bindgen]
+pub fn debug_accuracy() -> String {
+    crate::live::ACC.with(|a| {
+        let a = a.borrow();
+        let q = |mut v: Vec<f64>, p: f64| -> f64 {
+            if v.is_empty() {
+                return f64::NAN;
+            }
+            v.sort_by(|x, y| x.partial_cmp(y).unwrap_or(std::cmp::Ordering::Equal));
+            (v[((v.len() - 1) as f64 * p).round() as usize] * 10.0).round() / 10.0
+        };
+        let names = ["retenu", "vitesse_obs", "horaires_brut", "appris", "ancien_melange", "fige"];
+        let mut out = serde_json::Map::new();
+        out.insert("n".into(), json!(a.len()));
+        let (n, seg, lines) = crate::learn::stats();
+        out.insert("apprentissage".into(), json!({"mesures": n, "troncons": seg, "lignes": lines}));
+        for (k, nm) in names.iter().enumerate() {
+            let e: Vec<f64> = a.iter().map(|x| x[k].abs()).collect();
+            let sg: Vec<f64> = a.iter().map(|x| x[k]).collect();
+            out.insert(nm.to_string(), json!([q(e.clone(), 0.5), q(e, 0.9), q(sg, 0.5)]));
+        }
+        serde_json::Value::Object(out).to_string()
+    })
+}

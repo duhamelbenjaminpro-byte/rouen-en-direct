@@ -4,6 +4,7 @@ pub mod atlas;
 pub mod camera;
 pub mod data;
 pub mod gl;
+pub mod learn;
 pub mod live;
 pub mod map;
 pub mod moments;

@@ -42,6 +42,20 @@ pub struct Veh {
     gl: Option<Glide>,
     g_d: Option<f64>,
     last_d: Option<f64>,
+    /// vitesse observée le long du tracé entre deux relevés (m/s, lissée)
+    vobs: Option<f64>,
+    /// estimations récentes (instant, distance le long du tracé) pour mesurer la précision au relevé suivant
+    hist: std::collections::VecDeque<(f64, [f64; NM])>,
+    /// ligne perturbée ou déviée au dernier calcul : rien n'est appris dessus
+    dis: bool,
+}
+
+/// modèles comparés : 0 retenu (affiché), 1 vitesse observée, 2 horaires + retard réel (brut), 3 vitesses apprises, 4 ancien mélange, 5 figé
+pub const NM: usize = 6;
+
+thread_local! {
+    /// écarts mesurés (estimation, ancienne méthode « rester au dernier relevé ») en mètres
+    pub static ACC: std::cell::RefCell<Vec<[f64; NM]>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
 fn occ(s: &str) -> &'static str {
@@ -136,15 +150,15 @@ pub struct Fleet {
     sd: HashMap<String, (f64, Vec<Option<f64>>)>,
 }
 
-/// Au-delà de 45 s sans relevé GPS, le véhicule est montré là où il a été vu (rien n'est inventé plus loin).
-const GPS_HOLD: f64 = 45000.0;
+/// Au-delà de 3 min sans relevé GPS, le véhicule est montré là où il a été vu (rien n'est inventé plus loin).
+const GPS_HOLD: f64 = 180_000.0;
 
 impl Fleet {
     pub fn ingest(&mut self, list: Vec<Info>, net: &Net, now: f64) {
         let mut seen = std::collections::HashSet::new();
         for v in list {
             seen.insert(v.id.clone());
-            let o = self.v.entry(v.id.clone()).or_insert_with(|| Veh { disp: (v.lat, v.lon), tgt: (v.lat, v.lon), hd: v.bear, hd_disp: v.bear, gl: None, g_d: None, last_d: None, v: Info { ts: -1.0, ..v.clone() } });
+            let o = self.v.entry(v.id.clone()).or_insert_with(|| Veh { disp: (v.lat, v.lon), tgt: (v.lat, v.lon), hd: v.bear, hd_disp: v.bear, gl: None, g_d: None, last_d: None, vobs: None, hist: Default::default(), dis: false, v: Info { ts: -1.0, ..v.clone() } });
             let new_fix = v.ts > 0.0 && o.v.ts != v.ts;
             let new_trip = o.v.tk != v.tk;
             if o.v.ts > 0.0 && new_fix {
@@ -172,8 +186,55 @@ impl Fleet {
             if let Some(sh) = v.shape {
                 if new_fix || o.g_d.is_none() {
                     let from = o.g_d.map(|d| d - 150.0).unwrap_or(0.0);
+                    let old = (o.g_d, o.v.ts, o.v.shape);
                     o.g_d = net.geo(sh).and_then(|g| g.proj(v.lat, v.lon, from)).filter(|p| p.1 < 80.0).map(|p| p.0);
-                    o.last_d = None;
+                    if let (Some(gd), (Some(od), ots, Some(osh))) = (o.g_d, old) {
+                        if osh == sh && !new_trip && ots > 0.0 {
+                            // vitesse réelle entre les deux relevés
+                            let dt = (v.ts - ots) / 1000.0;
+                            if (3.0..180.0).contains(&dt) && gd >= od - 15.0 {
+                                let sp = ((gd - od) / dt).clamp(0.0, 22.0);
+                                o.vobs = Some(o.vobs.map(|x| x * 0.5 + sp * 0.5).unwrap_or(sp));
+                                // apprentissage : uniquement sur relevés GPS bruts, jamais sur une ligne perturbée
+                                if !o.dis {
+                                    if let Some(len) = net.geo(sh).and_then(|g| g.cum.last().copied()) {
+                                        crate::learn::observe(sh, od, gd, dt, v.ts, len);
+                                    }
+                                }
+                            }
+                            // précision : ce qu'on affichait au moment du relevé, comparé au relevé
+                            if let Some(&(_, est)) = o.hist.iter().min_by(|a, b| (a.0 - v.ts).abs().partial_cmp(&(b.0 - v.ts).abs()).unwrap_or(std::cmp::Ordering::Equal)).filter(|h| (h.0 - v.ts).abs() < 1500.0) {
+                                ACC.with(|a| {
+                                    let mut a = a.borrow_mut();
+                                    if a.len() > 4000 {
+                                        a.drain(0..2000);
+                                    }
+                                    let mut e = [0.0; NM];
+                                    for (k, x) in est.iter().enumerate() {
+                                        e[k] = x - gd;
+                                    }
+                                    e[5] = od - gd;
+                                    a.push(e);
+                                    // écart systématique du modèle horaire brut (sans correction apprise : pas de boucle)
+                                    if !o.dis && est[2] != est[1] {
+                                        if let Some(rk) = v.rk.as_deref() {
+                                            crate::learn::observe_bias(rk, est[2] - gd, o.vobs.unwrap_or(5.0), v.ts);
+                                        }
+                                    }
+                                });
+                            }
+                        }
+                    }
+                    if new_trip {
+                        o.vobs = None;
+                        o.hist.clear();
+                    }
+                    // la position garde son avance tant que le nouveau relevé ne la contredit pas franchement
+                    if let (Some(l), Some(gd)) = (o.last_d, o.g_d) {
+                        if l < gd || l - gd > 250.0 || new_trip {
+                            o.last_d = None;
+                        }
+                    }
                 }
             }
             o.v = v;
@@ -182,63 +243,156 @@ impl Fleet {
         self.last_tgt = 0.0;
     }
 
-    /// Avance l'affichage d'une image ; renvoie vrai si quelque chose a bougé.
-    /// Position estimée entre deux relevés, d'après les horaires temps réel.
+    /// Position estimée maintenant, le long du tracé.
+    ///
+    /// Le flux publie des positions vieilles de 30 à 60 s. On reconstruit la marche du véhicule d'après
+    /// les heures de passage prévues en temps réel à ses prochains arrêts (vitesses entre arrêts, arrêts marqués),
+    /// décalée du retard qu'il avait réellement au dernier relevé. Sans horaires, sa vitesse observée prend le relais.
     fn estimate(o: &mut Veh, net: &Net, rt: &Rt, sd: &mut HashMap<String, (f64, Vec<Option<f64>>)>, now: f64) -> Option<(f64, f64)> {
+        o.dis = o.v.rk.as_deref().map(|r| rt.disrupted(r, now) || crate::more::detoured(r)).unwrap_or(true);
         let v = &o.v;
         let (sh, gd) = (v.shape?, o.g_d?);
-        if v.ts <= 0.0 || now - v.ts > GPS_HOLD || v.rk.as_deref().map(|r| rt.disrupted(r, now) || crate::more::detoured(r)).unwrap_or(true) {
+        if v.ts <= 0.0 || now - v.ts > GPS_HOLD || o.dis {
             return None;
         }
         let g = net.geo(sh)?;
-        let mut d: Option<f64> = None;
+        let len = *g.cum.last()?;
+        let el = ((now - v.ts) / 1000.0).max(0.0);
+        // courbe distance/temps d'après les passages prévus : (instant, distance)
+        let mut curve: Vec<(f64, f64)> = vec![];
         if let Some(tu) = rt.trips.get(&v.tk) {
-            if tu.s.len() > 1 {
-                let k = format!("{}|{}", v.tk, sh);
-                let fresh = sd.get(&k).map(|x| x.0 == rt.ts).unwrap_or(false);
-                if !fresh {
-                    let mut f = 0.0;
-                    let ds = tu.s.iter().map(|x| {
+            let k = format!("{}|{}", v.tk, sh);
+            if sd.get(&k).map(|x| x.0 != rt.ts).unwrap_or(true) {
+                let mut f = 0.0;
+                let ds = tu
+                    .s
+                    .iter()
+                    .map(|x| {
                         let st = &net.s[x.i];
                         g.proj(st.1, st.2, f).filter(|p| p.1 < 200.0).map(|p| {
                             f = p.0;
                             p.0
                         })
-                    }).collect();
-                    sd.insert(k.clone(), (rt.ts, ds));
+                    })
+                    .collect();
+                sd.insert(k.clone(), (rt.ts, ds));
+            }
+            let ds = &sd[&k].1;
+            let mut smax = f64::NEG_INFINITY;
+            for (x, dk) in tu.s.iter().zip(ds.iter()) {
+                let Some(dk) = *dk else { continue };
+                if dk < smax || !(x.a.is_finite() && x.d.is_finite()) {
+                    continue;
                 }
-                let ds = &sd[&k].1;
-                let s = &tu.s;
-                for kk in 0..s.len() {
-                    let Some(dk) = ds[kk] else { continue };
-                    if now < s[kk].a {
-                        let mut p = kk as isize - 1;
-                        while p >= 0 && ds[p as usize].is_none() {
-                            p -= 1;
-                        }
-                        if p < 0 {
-                            d = Some(dk);
-                            break;
-                        }
-                        let (pp, dp) = (p as usize, ds[p as usize].unwrap_or(dk));
-                        let fr = (now - s[pp].d) / (s[kk].a - s[pp].d).max(1.0);
-                        d = Some(if fr <= 0.0 { dp } else { dp + (dk - dp) * fr.min(1.0) });
-                        break;
-                    }
-                    d = Some(dk);
-                    if now <= s[kk].d {
-                        break;
-                    }
+                if curve.last().map(|l| x.a < l.0).unwrap_or(false) {
+                    continue;
                 }
+                smax = dk;
+                curve.push((x.a, dk));
+                curve.push((x.d.max(x.a), dk));
             }
         }
-        let el = ((now - v.ts) / 1000.0).max(0.0);
-        let cap = gd + if v.status == "STOPPED_AT" { 0.0 } else { (el * 6.0).max(20.0) };
-        let mut d = d.filter(|x| *x >= gd).unwrap_or(gd).min(cap);
+        let vfb = o.vobs.filter(|x| *x > 0.5).unwrap_or(0.0);
+        let meth: u8 = if curve.len() >= 2 { 1 } else { 0 };
+        let mut models = [gd; NM];
+        let mut vcurve: Option<f64> = None;
+        let mut d = if curve.len() >= 2 {
+            // vitesse avant le premier arrêt connu : celle du premier tronçon roulé, ou la vitesse observée
+            let v0 = curve
+                .windows(2)
+                .find(|w| w[1].1 > w[0].1 && w[1].0 > w[0].0)
+                .map(|w| (w[1].1 - w[0].1) / ((w[1].0 - w[0].0) / 1000.0))
+                .unwrap_or(if vfb > 0.0 { vfb } else { 7.0 })
+                .clamp(2.5, 18.0);
+            let at = |t: f64| -> f64 {
+                if t <= curve[0].0 {
+                    return curve[0].1 - v0 * (curve[0].0 - t) / 1000.0;
+                }
+                for w in curve.windows(2) {
+                    if t <= w[1].0 {
+                        let fr = if w[1].0 > w[0].0 { (t - w[0].0) / (w[1].0 - w[0].0) } else { 1.0 };
+                        return w[0].1 + (w[1].1 - w[0].1) * fr;
+                    }
+                }
+                curve[curve.len() - 1].1
+            };
+            // instant où la courbe passe à la position relevée (arrêt marqué : au plus près de l'heure du relevé)
+            let tau = if gd <= curve[0].1 {
+                curve[0].0 - (curve[0].1 - gd) / v0 * 1000.0
+            } else {
+                let mut t = curve[curve.len() - 1].0;
+                for w in curve.windows(2) {
+                    if gd <= w[1].1 + 0.5 {
+                        t = if w[1].1 - w[0].1 < 1.0 { v.ts.clamp(w[0].0, w[1].0) } else { w[0].0 + (w[1].0 - w[0].0) * (gd - w[0].1) / (w[1].1 - w[0].1) };
+                        break;
+                    }
+                }
+                t
+            };
+            // retard réel du véhicule sur ses horaires prévus, appliqué jusqu'à maintenant
+            let lag = (v.ts - tau).clamp(-180_000.0, 180_000.0);
+            models[2] = at(now - lag);
+            // correction apprise de l'écart systématique du modèle sur cette ligne
+            let b = v.rk.as_deref().map(|r| crate::learn::bias_s(r, now)).unwrap_or(0.0);
+            vcurve = curve.windows(2).find(|w| w[1].1 > gd && w[1].0 > w[0].0).map(|w| (w[1].1 - w[0].1) / ((w[1].0 - w[0].0) / 1000.0)).filter(|x| (0.5..20.0).contains(x));
+            at(now - lag - b * 1000.0)
+        } else {
+            gd + vfb * el.min(90.0)
+        };
+        models[1] = gd + (if vfb > 0.0 { vfb } else { 5.0 }) * el.min(90.0);
+        // vitesses apprises tronçon par tronçon depuis le dernier relevé (repli : vitesse observée, horaires, 5 m/s)
+        let kin = {
+            let mut dd = gd;
+            let mut rem = el.min(120.0);
+            let fb = if vfb > 0.0 { vfb } else { vcurve.unwrap_or(5.0) };
+            let mut known = 0;
+            for _ in 0..80 {
+                if rem <= 0.0 {
+                    break;
+                }
+                let sp = match crate::learn::speed(sh, dd, now) {
+                    Some(x) => {
+                        known += 1;
+                        x
+                    }
+                    None => fb,
+                };
+                let to_edge = 100.0 - dd.rem_euclid(100.0) + 0.01;
+                let t = to_edge / sp.max(0.3);
+                if t >= rem {
+                    dd += sp * rem;
+                    rem = 0.0;
+                } else {
+                    dd += to_edge;
+                    rem -= t;
+                }
+            }
+            (dd, known)
+        };
+        models[3] = kin.0;
+        models[4] = if meth == 1 { (models[2] + models[1]) / 2.0 } else { models[1] };
+        if meth == 0 {
+            models[2] = models[1];
+        }
+        // retenu : moitié horaires (corrigés), moitié marche réelle (apprise si connue, sinon observée)
+        let real = if kin.1 > 0 { kin.0 } else { models[1] };
+        d = if meth == 1 { 0.5 * d + 0.5 * real } else { real };
+        models[0] = d;
+        for m in models.iter_mut() {
+            *m = m.max(gd).min(gd + 20.0 * el).min(len);
+        }
+        // garde-fous : jamais en arrière du relevé, jamais plus vite que 20 m/s, pas au-delà du terminus
+        d = d.max(gd).min(gd + 20.0 * el).min(len);
+        // la précision se mesure sur le modèle lui-même, pas sur l'affichage retenu
+        o.hist.push_back((now, models));
+        // affichage : jamais de recul visible ; si le modèle est revenu en arrière, le véhicule attend qu'il le rattrape
         if let Some(l) = o.last_d {
             d = d.max(l);
         }
         o.last_d = Some(d);
+        while o.hist.front().map(|h| now - h.0 > 120_000.0).unwrap_or(false) {
+            o.hist.pop_front();
+        }
         if let Some(h) = g.heading(d) {
             o.hd = Some(h);
         }
