@@ -985,7 +985,9 @@ pub fn refresh_sheet(a: &mut App) {
         let next: Vec<ui::NextStop> = a.rt.trips.get(&o.v.tk).map(|t| {
             t.s.iter().filter(|x| x.a > now - 30000.0).take(10).map(|x| ui::NextStop { i: x.i, name: net.s[x.i].0.clone(), hm: hm(x.a), inmin: in_min(x.a) }).collect()
         }).unwrap_or_default();
-        let disr = o.v.rk.as_deref().map(|rk| a.rt.disrupted(rk, now) || crate::more::vehicle_detoured(rk, &o.v.tk)).unwrap_or(false);
+        // course déviée avec tracé officiel : elle avance sur ce tracé (ce n'est pas « sans estimation »)
+        let on_detour = o.on_det;
+        let disr = !on_detour && crate::detour::geo(&o.v.tk).is_none() && o.v.rk.as_deref().map(|rk| a.rt.disrupted(rk, now) || crate::more::guessed(rk)).unwrap_or(false);
         // perle entre l'arrêt quitté et le prochain (arrondie pour ne pas reconstruire la fiche à chaque image)
         let bead = a.rt.trips.get(&o.v.tk).and_then(|t| {
             let k = t.s.iter().position(|x| x.a > now - 30000.0)?;
@@ -1015,6 +1017,7 @@ pub fn refresh_sheet(a: &mut App) {
             stale: o.v.ts > 0.0 && now - o.v.ts > 300_000.0,
             nogps: o.v.ts > 0.0 && now - o.v.ts > 180_000.0,
             disrupted: disr,
+            on_detour,
             next,
             rt_ready: a.rt.ok > 0.0,
             alerts: o.v.rk.as_ref().map(|rk| alert_views(a, &[rk.clone()], &[])).unwrap_or_default(),

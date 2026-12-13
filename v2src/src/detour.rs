@@ -13,7 +13,7 @@ use std::rc::Rc;
 #[derive(Default)]
 struct Det {
     /// course → tracé de remplacement
-    trips: HashMap<String, Rc<Geo>>,
+    trips: HashMap<String, (Rc<Geo>, Rc<Vec<(f64, f64)>>)>,
     /// lignes ayant au moins une course déviée aujourd'hui
     routes: HashSet<String>,
     /// portions qui s'écartent du tracé habituel, pour la carte
@@ -25,6 +25,11 @@ thread_local! {
 }
 
 pub fn geo(tk: &str) -> Option<Rc<Geo>> {
+    D.with(|d| d.borrow().trips.get(tk).map(|t| t.0.clone()))
+}
+
+/// Tracé de déviation et portions (début, fin, en m le long de ce tracé) qui s'écartent du tracé habituel.
+pub fn trip(tk: &str) -> Option<(Rc<Geo>, Rc<Vec<(f64, f64)>>)> {
     D.with(|d| d.borrow().trips.get(tk).cloned())
 }
 
@@ -101,6 +106,7 @@ pub fn ingest(j: &Value, net: &Net) {
     let mut det = Det::default();
     let mut built: HashMap<&str, Rc<Geo>> = HashMap::new();
     let mut drawn: HashSet<(&str, usize)> = HashSet::new();
+    let mut spans: HashMap<(&str, usize), Rc<Vec<(f64, f64)>>> = HashMap::new();
     for e in ents {
         let tm = &e["tripModifications"];
         let Some(sel) = tm["selectedTrips"].as_array() else { continue };
@@ -150,7 +156,31 @@ pub fn ingest(j: &Value, net: &Net) {
                         }
                     }
                 }
-                det.trips.insert(tk, g.clone());
+                let sp = spans
+                    .entry((sid, shi))
+                    .or_insert_with(|| {
+                        let mut v = vec![];
+                        if let Some(base) = net.geo(shi) {
+                            let mut cur: Option<f64> = None;
+                            for (i, &p) in g.pts.iter().enumerate() {
+                                let far = off(base, p.0, p.1) > 40.0;
+                                match (far, cur) {
+                                    (true, None) => cur = Some(g.cum[i.saturating_sub(1)]),
+                                    (false, Some(a)) => {
+                                        v.push((a, g.cum[i]));
+                                        cur = None;
+                                    }
+                                    _ => {}
+                                }
+                            }
+                            if let Some(a) = cur {
+                                v.push((a, *g.cum.last().unwrap_or(&a)));
+                            }
+                        }
+                        Rc::new(v)
+                    })
+                    .clone();
+                det.trips.insert(tk, (g.clone(), sp));
             }
         }
     }

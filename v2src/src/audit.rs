@@ -294,7 +294,7 @@ pub fn debug_detours() -> String {
             .filter(|o| crate::detour::geo(&o.v.tk).is_some())
             .map(|o| {
                 let ligne = o.v.rk.as_ref().and_then(|k| a.net.r.get(k)).map(|r| r.n.clone()).unwrap_or_default();
-                json!({"id": o.v.id, "ligne": ligne, "age_s": ((wall() - o.v.ts) / 1000.0).round(), "avance_m": dist(o.v.lat, o.v.lon, o.disp.0, o.disp.1).round()})
+                json!({"id": o.v.id, "ligne": ligne, "age_s": ((wall() - o.v.ts) / 1000.0).round(), "avance_m": dist(o.v.lat, o.v.lon, o.disp.0, o.disp.1).round(), "sur_deviation": o.on_det})
             })
             .collect();
         json!({"portions": crate::detour::portions().iter().map(|p| p[p.len() / 2]).collect::<Vec<_>>(), "vehicules": v}).to_string()
@@ -306,4 +306,10 @@ pub fn debug_detours() -> String {
 #[wasm_bindgen]
 pub fn debug_jumps() -> String {
     crate::live::JUMPS.with(|j| json!(*j.borrow()).to_string())
+}
+
+/// Essai feux : erreurs au relevé avec le chemin parcouru.
+#[wasm_bindgen]
+pub fn debug_errs() -> String {
+    crate::live::ERRS.with(|r| json!(*r.borrow()).to_string())
 }

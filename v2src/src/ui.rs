@@ -54,6 +54,7 @@ pub struct VehView {
     pub stale: bool,
     pub nogps: bool,
     pub disrupted: bool,
+    pub on_detour: bool,
     pub next: Vec<NextStop>,
     pub rt_ready: bool,
     pub alerts: Vec<AlertView>,
@@ -714,6 +715,8 @@ fn VehPane(v: VehView) -> impl IntoView {
                 Some(view! { <p class="warn">"Position ancienne : le véhicule ne transmet plus."</p> }.into_any())
             } else if v.nogps {
                 Some(view! { <p class="warn">"Pas de signal GPS récent : le véhicule est montré là où il a été vu pour la dernière fois."</p> }.into_any())
+            } else if v.on_detour {
+                Some(view! { <p class="warn">"Course déviée : le véhicule suit le tracé de déviation publié par le réseau, en pointillés orange."</p> }.into_any())
             } else if v.disrupted {
                 Some(view! { <p class="warn">"Ligne perturbée : position GPS réelle, sans estimation d'après les horaires."</p> }.into_any())
             } else {

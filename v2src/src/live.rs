@@ -56,6 +56,8 @@ pub struct Veh {
     jpre: Option<(f64, f64)>,
     /// modèle au calcul précédent et instant de ce calcul (rattrapage en douceur)
     mprev: Option<(f64, f64)>,
+    /// avance en ce moment sur le tracé de déviation officiel
+    pub on_det: bool,
 }
 
 /// modèles comparés : 0 retenu (affiché), 1 vitesse observée, 2 horaires + retard réel (brut), 3 vitesses apprises + croisement, 4 vitesses apprises de la ligne seule, 5 figé
@@ -65,6 +67,8 @@ thread_local! {
     /// écarts mesurés (estimation, ancienne méthode « rester au dernier relevé ») en mètres
     pub static ACC: std::cell::RefCell<Vec<[f64; NM]>> = const { std::cell::RefCell::new(Vec::new()) };
     /// sauts visibles à l'arrivée d'un relevé : (ligne, saut du modèle, saut affiché, âge du relevé en s)
+    /// erreurs au relevé avec le chemin parcouru (essai feux) : (ligne, erreur retenu, distance parcourue, durée, points od→gd+60 m)
+    pub static ERRS: std::cell::RefCell<Vec<(String, f64, f64, f64, Vec<(f64, f64)>)>> = const { std::cell::RefCell::new(Vec::new()) };
     pub static JUMPS: std::cell::RefCell<Vec<(String, f64, f64, f64)>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
@@ -218,7 +222,7 @@ impl Fleet {
         let mut seen = std::collections::HashSet::new();
         for v in list {
             seen.insert(v.id.clone());
-            let o = self.v.entry(v.id.clone()).or_insert_with(|| Veh { disp: (v.lat, v.lon), tgt: (v.lat, v.lon), hd: v.bear, hd_disp: v.bear, gl: None, g_d: None, last_d: None, vobs: None, hist: Default::default(), dis: false, dk: None, dsp: None, dlast: None, jpre: None, mprev: None, v: Info { ts: -1.0, ..v.clone() } });
+            let o = self.v.entry(v.id.clone()).or_insert_with(|| Veh { disp: (v.lat, v.lon), tgt: (v.lat, v.lon), hd: v.bear, hd_disp: v.bear, gl: None, g_d: None, last_d: None, vobs: None, hist: Default::default(), dis: false, dk: None, dsp: None, dlast: None, jpre: None, mprev: None, on_det: false, v: Info { ts: -1.0, ..v.clone() } });
             let new_fix = v.ts > 0.0 && o.v.ts != v.ts;
             let new_trip = o.v.tk != v.tk;
             if o.v.ts > 0.0 && new_fix {
@@ -297,6 +301,22 @@ impl Fleet {
                                     }
                                     e[5] = od - gd;
                                     a.push(e);
+                                    if let Some(g) = net.geo(sh) {
+                                        let nm = v.rk.as_ref().and_then(|k| net.r.get(k)).map(|r| r.n.clone()).unwrap_or_default();
+                                        let mut pts = vec![];
+                                        let mut x = od.max(0.0);
+                                        while x <= gd + 60.0 && pts.len() < 150 {
+                                            let p = g.at(x);
+                                            pts.push(((p.0 * 1e5).round() / 1e5, (p.1 * 1e5).round() / 1e5));
+                                            x += 20.0;
+                                        }
+                                        ERRS.with(|r| {
+                                            let mut r = r.borrow_mut();
+                                            if r.len() < 4000 && !o.dis {
+                                                r.push((nm, est[0] - gd, gd - od, dt, pts));
+                                            }
+                                        });
+                                    }
                                     // écart systématique du modèle horaire brut (sans correction apprise : pas de boucle)
                                     if !o.dis && est[2] != est[1] {
                                         if let Some(rk) = v.rk.as_deref() {
@@ -332,12 +352,23 @@ impl Fleet {
     /// décalée du retard qu'il avait réellement au dernier relevé. Sans horaires, sa vitesse observée prend le relais.
     fn estimate(o: &mut Veh, net: &Net, rt: &Rt, sd: &mut HashMap<String, (f64, Vec<Option<f64>>)>, now: f64) -> Option<(f64, f64)> {
         o.dis = o.v.rk.as_deref().map(|r| rt.disrupted(r, now) || crate::more::vehicle_detoured(r, &o.v.tk)).unwrap_or(true);
-        if let Some(g) = crate::detour::geo(&o.v.tk) {
-            return Self::estimate_detour(o, &g, now);
+        // course déviée : tracé officiel à l'approche et dans la déviation (ou hors du tracé habituel) ; ailleurs, calcul normal
+        o.on_det = false;
+        if let Some((g, sp)) = crate::detour::trip(&o.v.tk) {
+            let near = g.proj(o.v.lat, o.v.lon, 0.0).map(|(x, _)| sp.iter().any(|&(a, b)| x > a - 400.0 && x < b + 50.0)).unwrap_or(false);
+            if near || o.g_d.is_none() {
+                o.on_det = true;
+                return Self::estimate_detour(o, &g, now);
+            }
+            o.dk = None;
+            o.dlast = None;
         }
         let v = &o.v;
         let (sh, gd) = (v.shape?, o.g_d?);
-        if v.ts <= 0.0 || now - v.ts > GPS_HOLD || o.dis {
+        // pas d'estimation sur une ligne perturbée, sauf pour une course à déviation officielle hors de sa déviation
+        // (là, le tracé habituel est sûr ; rien n'est appris pour autant)
+        let blocked = o.dis && !(crate::detour::geo(&v.tk).is_some() && !v.rk.as_deref().map(|r| rt.disrupted(r, now) || crate::more::guessed(r)).unwrap_or(false));
+        if v.ts <= 0.0 || now - v.ts > GPS_HOLD || blocked {
             return None;
         }
         let g = net.geo(sh)?;
