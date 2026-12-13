@@ -251,7 +251,7 @@ async fn poll_positions() {
     }
 }
 
-/// Flux officiel (fusionné avec bus-tracker) : lu juste après chaque régénération (toutes les 30 s).
+/// Flux officiel (fusionné avec bus-tracker) : lu au plus 3 s après chaque régénération.
 async fn poll_cityway() {
     let mut fails = 0;
     let mut last = 0.0;
@@ -279,8 +279,9 @@ async fn poll_cityway() {
                         }
                         a.pos_ok = wall();
                     });
-                    let w = last + 31_000.0 - wall();
-                    d = if w > 2000.0 { w.min(30_000.0) as i32 } else { 3000 };
+                    // régénéré toutes les 25 à 35 s, sans rythme fixe : on revient 24 s après, puis toutes les 3 s
+                    let w = last + 24_000.0 - wall();
+                    d = if w > 3000.0 { w.min(30_000.0) as i32 } else { 3000 };
                     map::run(move |e| e.dirty = true);
                 }
                 Err(_) => {
