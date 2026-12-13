@@ -269,11 +269,11 @@ pub fn debug_accuracy() -> String {
             v.sort_by(|x, y| x.partial_cmp(y).unwrap_or(std::cmp::Ordering::Equal));
             (v[((v.len() - 1) as f64 * p).round() as usize] * 10.0).round() / 10.0
         };
-        let names = ["retenu", "vitesse_obs", "horaires_brut", "appris", "ancien_melange", "fige"];
+        let names = ["retenu", "vitesse_obs", "horaires_brut", "appris_croise", "appris_ligne", "fige"];
         let mut out = serde_json::Map::new();
         out.insert("n".into(), json!(a.len()));
         let (n, seg, lines) = crate::learn::stats();
-        out.insert("apprentissage".into(), json!({"mesures": n, "troncons": seg, "lignes": lines}));
+        out.insert("apprentissage".into(), json!({"mesures": n, "troncons": seg, "cases_rue": lines}));
         for (k, nm) in names.iter().enumerate() {
             let e: Vec<f64> = a.iter().map(|x| x[k].abs()).collect();
             let sg: Vec<f64> = a.iter().map(|x| x[k]).collect();

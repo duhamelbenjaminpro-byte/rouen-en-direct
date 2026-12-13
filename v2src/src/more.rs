@@ -72,6 +72,11 @@ fn wx_at(t: f64) -> Option<Wx> {
     WX.with(|w| w.borrow().iter().find(|x| t >= x.t && t < x.t + 3_600_000.0).copied())
 }
 
+/// Il pleut à cet instant (prévision horaire, point fixe au centre de Rouen).
+pub fn raining(t: f64) -> bool {
+    wx_at(t).map(|w| w.p >= 0.3).unwrap_or(false)
+}
+
 /// Ralentissement de la marche : pluie, vent fort, risque de verglas.
 pub fn wx_slow(t: f64) -> f64 {
     wx_at(t).map(|w| (if w.p >= 0.3 { 0.85 } else { 1.0 }) * (if w.w >= 40.0 { 0.9 } else { 1.0 }) * (if w.c <= 1.0 { 0.9 } else { 1.0 })).unwrap_or(1.0)

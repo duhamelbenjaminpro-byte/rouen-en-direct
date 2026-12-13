@@ -15,6 +15,16 @@
 //!   au-delà de 22 m/s, ou sur des intervalles de moins de 5 s ou de plus de 2 min ;
 //! - un seul véhicule très lent ne fausse pas tout : moyenne glissante bornée, corrections plafonnées à ±45 s ;
 //! - données propres au téléphone, sans rien de personnel (vitesses de bus), jamais envoyées ; effaçables dans les réglages.
+//!
+//! Croisement entre lignes : la rue est découpée en cases (~60 m, par sens). Tous les bus qui y passent, toutes lignes
+//! confondues, donnent la circulation du moment (mémoire courte, ~10 min) et la circulation habituelle (mémoire longue).
+//! Biais : une ligne qui s'arrête dans la case roule moins vite qu'une ligne qui passe sans s'arrêter ; on n'utilise donc
+//! pas la vitesse brute des autres lignes quand la sienne est connue, seulement le rapport « maintenant / d'habitude »
+//! de la case, borné entre 0,5 et 1,5. Même principe pour la pluie : un coefficient global appris, rétréci vers 1.
+//!
+//! Voies réservées : le métro et les tronçons en site propre (OpenStreetMap, highway=busway) ne subissent pas la
+//! circulation. On ne leur applique pas la circulation du moment, et ils ne servent pas à la mesurer : un TEOR qui file
+//! sur sa voie à côté d'un bouchon ferait croire que la rue est fluide.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -39,10 +49,50 @@ impl Cell {
     }
 }
 
+/// Case de rue : moyenne pondérée qui s'efface avec le temps (demi-vie ~7 min).
+#[derive(Clone, Copy, Default)]
+struct Live {
+    s: f64,
+    w: f64,
+    t: f64,
+}
+
+thread_local! {
+    /// tronçons en site propre par tracé (OpenStreetMap, highway=busway) : la circulation ne s'y applique pas
+    static PROT: RefCell<HashMap<usize, Vec<(i64, i64)>>> = RefCell::new(HashMap::new());
+}
+
+pub async fn load_protected() {
+    let Ok(t) = crate::net::fetch_text("data/proteges.json", false, 15000).await else { return };
+    let v: serde_json::Value = serde_json::from_str(&t).unwrap_or_default();
+    let m: HashMap<usize, Vec<(i64, i64)>> = v["shapes"]
+        .as_object()
+        .map(|o| {
+            o.iter()
+                .filter_map(|(k, r)| {
+                    let rg = r.as_array()?.iter().filter_map(|x| Some((x.get(0)?.as_i64()?, x.get(1)?.as_i64()?))).collect();
+                    Some((k.parse().ok()?, rg))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    PROT.with(|p| *p.borrow_mut() = m);
+}
+
+/// Le bus roule-t-il ici sur une voie réservée ?
+pub fn protected(sh: usize, d: f64) -> bool {
+    let b = (d / BIN) as i64;
+    PROT.with(|p| p.borrow().get(&sh).map(|v| v.iter().any(|r| r.0 <= b && b <= r.1)).unwrap_or(false))
+}
+
 #[derive(Default)]
 struct Learn {
     speed: HashMap<String, Cell>,
     bias: HashMap<String, Cell>,
+    /// cases de rue : circulation habituelle (persistée) et du moment (mémoire courte)
+    street: HashMap<(i32, i32, u8), Cell>,
+    live: HashMap<(i32, i32, u8), Live>,
+    rain: Cell,
     samples: f64,
     dirty: bool,
     on: bool,
@@ -60,6 +110,81 @@ pub fn band(ts: f64) -> u8 {
     let h = d.get_hours();
     let per = if (5..9).contains(&h) { 0 } else if (9..16).contains(&h) { 1 } else if (16..19).contains(&h) { 2 } else { 3 };
     day * 4 + per
+}
+
+fn cell(lat: f64, lon: f64, hd: f64) -> (i32, i32, u8) {
+    ((lat * 1850.0).floor() as i32, (lon * 1250.0).floor() as i32, (((hd.rem_euclid(360.0)) + 22.5) / 45.0) as u8 % 8)
+}
+
+/// Passage d'un bus (n'importe quelle ligne) dans une case de rue, à une vitesse mesurée entre deux relevés GPS.
+pub fn street_add(lat: f64, lon: f64, hd: f64, sp: f64, ts: f64, raining: bool, expected: Option<f64>) {
+    let k = cell(lat, lon, hd);
+    L.with(|l| {
+        let mut l = l.borrow_mut();
+        if !l.on {
+            return;
+        }
+        l.street.entry(k).or_default().add(sp, ts);
+        let e = l.live.entry(k).or_default();
+        let decay = (-(ts - e.t).max(0.0) / 600_000.0).exp();
+        e.s = e.s * e.w * decay + sp;
+        e.w = e.w * decay + 1.0;
+        e.s /= e.w;
+        e.t = ts;
+        // pluie : rapport vitesse mesurée / vitesse apprise de la ligne, quand il pleut
+        if raining {
+            if let Some(x) = expected.filter(|x| *x > 1.0) {
+                let r = (sp / x).clamp(0.3, 2.0);
+                let now = ts;
+                l.rain.add(r, now);
+            }
+        }
+        if l.live.len() > 8000 {
+            let cut = ts - 1_800_000.0;
+            l.live.retain(|_, v| v.t > cut);
+        }
+        l.dirty = true;
+    });
+}
+
+/// Rapport circulation du moment / habituelle dans la case (1 si inconnu).
+pub fn street_ratio(lat: f64, lon: f64, hd: f64, now: f64) -> f64 {
+    let k = cell(lat, lon, hd);
+    L.with(|l| {
+        let l = l.borrow();
+        if !l.on {
+            return 1.0;
+        }
+        let (Some(h), Some(v)) = (l.street.get(&k), l.live.get(&k)) else { return 1.0 };
+        let w = v.w * (-(now - v.t).max(0.0) / 600_000.0).exp();
+        if h.n < 5.0 || w < 1.5 || h.m < 0.5 {
+            return 1.0;
+        }
+        let r = (v.s / h.m).clamp(0.5, 1.5);
+        // rétréci vers 1 selon la quantité de mesures récentes
+        1.0 + (r - 1.0) * (w / (w + 2.0))
+    })
+}
+
+/// Vitesse du moment dans la case, toutes lignes confondues (repli quand la ligne n'a rien appris ici).
+pub fn street_live(lat: f64, lon: f64, hd: f64, now: f64) -> Option<f64> {
+    let k = cell(lat, lon, hd);
+    L.with(|l| {
+        let l = l.borrow();
+        let v = l.live.get(&k)?;
+        let w = v.w * (-(now - v.t).max(0.0) / 600_000.0).exp();
+        (l.on && w >= 1.5).then_some(v.s.max(0.5))
+    })
+}
+
+pub fn rain_factor(raining: bool) -> f64 {
+    if !raining {
+        return 1.0;
+    }
+    L.with(|l| {
+        let r = l.borrow().rain;
+        1.0 + (r.m - 1.0) * (r.n / (r.n + 20.0))
+    })
 }
 
 pub fn enabled() -> bool {
@@ -150,7 +275,7 @@ pub fn bias_s(rk: &str, ts: f64) -> f64 {
 pub fn stats() -> (u64, usize, usize) {
     L.with(|l| {
         let l = l.borrow();
-        (l.samples as u64, l.speed.keys().filter(|k| k.ends_with("|a")).count(), l.bias.keys().filter(|k| k.ends_with("|a")).count())
+        (l.samples as u64, l.speed.keys().filter(|k| k.ends_with("|a")).count(), l.street.len())
     })
 }
 
@@ -184,6 +309,16 @@ pub fn load() {
         };
         l.speed = rd(&v["s"]);
         l.bias = rd(&v["b"]);
+        l.street = rd(&v["r"])
+            .into_iter()
+            .filter_map(|(k, c)| {
+                let mut it = k.split(',');
+                Some(((it.next()?.parse().ok()?, it.next()?.parse().ok()?, it.next()?.parse().ok()?), c))
+            })
+            .collect();
+        if let Some(a) = v["p"].as_array() {
+            l.rain = Cell { m: a.first().and_then(|x| x.as_f64()).unwrap_or(1.0), n: a.get(1).and_then(|x| x.as_f64()).unwrap_or(0.0).min(500.0), t: 0.0 };
+        }
         l.samples = v["n"].as_f64().unwrap_or(0.0);
     });
 }
@@ -210,7 +345,15 @@ pub fn save() {
         let enc = |m: &HashMap<String, Cell>| -> serde_json::Value {
             serde_json::Value::Object(m.iter().map(|(k, c)| (k.clone(), serde_json::json!([(c.m * 100.0).round() / 100.0, c.n, c.t.round()]))).collect())
         };
-        Some(serde_json::json!({"v": 1, "n": l.samples, "s": enc(&l.speed), "b": enc(&l.bias)}).to_string())
+        l.street.retain(|_, c| now - c.t < KEEP_MS);
+        if l.street.len() > MAX_KEYS {
+            let mut ts: Vec<f64> = l.street.values().map(|c| c.t).collect();
+            ts.sort_by(|a, b| b.partial_cmp(a).unwrap_or(std::cmp::Ordering::Equal));
+            let cut = ts[MAX_KEYS - 1];
+            l.street.retain(|_, c| c.t >= cut);
+        }
+        let st: HashMap<String, Cell> = l.street.iter().map(|(k, c)| (format!("{},{},{}", k.0, k.1, k.2), *c)).collect();
+        Some(serde_json::json!({"v": 1, "n": l.samples, "s": enc(&l.speed), "b": enc(&l.bias), "r": enc(&st), "p": [l.rain.m, l.rain.n]}).to_string())
     });
     if let (Some(j), Some(s)) = (json, ls()) {
         let _ = s.set_item("rouen-appris", &j);
@@ -233,6 +376,9 @@ pub fn forget() {
         let mut l = l.borrow_mut();
         l.speed.clear();
         l.bias.clear();
+        l.street.clear();
+        l.live.clear();
+        l.rain = Cell::default();
         l.samples = 0.0;
         l.dirty = false;
     });

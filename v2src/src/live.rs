@@ -50,7 +50,7 @@ pub struct Veh {
     dis: bool,
 }
 
-/// modèles comparés : 0 retenu (affiché), 1 vitesse observée, 2 horaires + retard réel (brut), 3 vitesses apprises, 4 ancien mélange, 5 figé
+/// modèles comparés : 0 retenu (affiché), 1 vitesse observée, 2 horaires + retard réel (brut), 3 vitesses apprises + croisement, 4 vitesses apprises de la ligne seule, 5 figé
 pub const NM: usize = 6;
 
 thread_local! {
@@ -199,6 +199,23 @@ impl Fleet {
                                 if !o.dis {
                                     if let Some(len) = net.geo(sh).and_then(|g| g.cum.last().copied()) {
                                         crate::learn::observe(sh, od, gd, dt, v.ts, len);
+                                        // croisement : la vitesse de ce bus renseigne la rue pour toutes les lignes
+                                        let rail = v.rk.as_ref().and_then(|k| net.r.get(k)).map(|r| r.t <= 2).unwrap_or(false);
+                                        if let (Some(g), false) = (net.geo(sh), rail) {
+                                            let raining = crate::more::raining(v.ts);
+                                            let mut x = od.max(0.0);
+                                            while x <= gd && x - od < 1500.0 {
+                                                if crate::learn::protected(sh, x) {
+                                                    x += 50.0;
+                                                    continue;
+                                                }
+                                                if let Some(h) = g.heading(x) {
+                                                    let p = g.at(x);
+                                                    crate::learn::street_add(p.0, p.1, h, sp, v.ts, raining, crate::learn::speed(sh, x, v.ts));
+                                                }
+                                                x += 50.0;
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -341,21 +358,34 @@ impl Fleet {
         };
         models[1] = gd + (if vfb > 0.0 { vfb } else { 5.0 }) * el.min(90.0);
         // vitesses apprises tronçon par tronçon depuis le dernier relevé (repli : vitesse observée, horaires, 5 m/s)
-        let kin = {
+        let kinf = |use_street: bool| {
             let mut dd = gd;
             let mut rem = el.min(120.0);
             let fb = if vfb > 0.0 { vfb } else { vcurve.unwrap_or(5.0) };
+            let rainf = crate::learn::rain_factor(crate::more::raining(now));
+            let rail = v.rk.as_ref().and_then(|k| net.r.get(k)).map(|r| r.t <= 2).unwrap_or(false);
             let mut known = 0;
             for _ in 0..80 {
                 if rem <= 0.0 {
                     break;
                 }
+                // vitesse apprise de la ligne × circulation du moment dans la rue × pluie ;
+                // sinon vitesse du moment des autres lignes, mêlée à celle de ce bus
+                let (pl, ph) = (g.at(dd), g.heading(dd).unwrap_or(0.0));
+                // voie réservée ou métro : la circulation des voitures ne compte pas
+                let use_street = use_street && !rail && !crate::learn::protected(sh, dd);
                 let sp = match crate::learn::speed(sh, dd, now) {
                     Some(x) => {
                         known += 1;
-                        x
+                        if use_street { x * crate::learn::street_ratio(pl.0, pl.1, ph, now) * rainf } else { x }
                     }
-                    None => fb,
+                    None => match if use_street { crate::learn::street_live(pl.0, pl.1, ph, now) } else { None } {
+                        Some(x) => {
+                            known += 1;
+                            0.5 * x + 0.5 * fb
+                        }
+                        None => fb,
+                    },
                 };
                 let to_edge = 100.0 - dd.rem_euclid(100.0) + 0.01;
                 let t = to_edge / sp.max(0.3);
@@ -369,8 +399,10 @@ impl Fleet {
             }
             (dd, known)
         };
+        let kin = kinf(true);
+        let kin_seul = kinf(false);
         models[3] = kin.0;
-        models[4] = if meth == 1 { (models[2] + models[1]) / 2.0 } else { models[1] };
+        models[4] = kin_seul.0;
         if meth == 0 {
             models[2] = models[1];
         }

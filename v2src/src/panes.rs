@@ -785,10 +785,10 @@ fn LearnSettings(rev: RwSignal<u32>) -> impl IntoView {
                 rev.get();
                 tick.get();
                 let (n, seg, _) = crate::learn::stats();
-                if n == 0 { "Rien d'appris pour l'instant".to_string() } else { format!("{n} mesures sur {seg} tronçons de 100 m") }
+                if n == 0 { "Rien d'appris pour l'instant".to_string() } else { format!("{n} mesures, {seg} tronçons, {} portions de rue", crate::learn::stats().2) }
             }}</span>
             <button class="mini" on:click=move |_| { crate::learn::forget(); ui::refresh_personal(); ui::toast_with("Apprentissage oublié", crate::moments::Mk::Trash); }>"Oublier"</button>
         </div>
-        <p class="muted">"Entre deux positions GPS publiées par le réseau (souvent vieilles de 30 à 60 s), l'appli place chaque bus d'après ses heures de passage prévues et la vitesse réelle apprise sur chaque tronçon, par type de jour et tranche horaire. Elle n'apprend que des positions GPS, jamais de ses propres estimations, ignore les lignes perturbées et les terminus, et oublie ce qui n'a pas été revu depuis 45 jours. Tout reste sur ton téléphone."</p>
+        <p class="muted">"Entre deux positions GPS publiées par le réseau (souvent vieilles de 30 à 60 s), l'appli place chaque bus d'après ses heures de passage prévues et la vitesse réelle apprise sur chaque tronçon, par type de jour et tranche horaire, corrigée par la circulation du moment mesurée sur les autres bus de la même rue et par la pluie. Sur les voies réservées aux bus et pour le métro, la circulation n'est pas prise en compte. Elle n'apprend que des positions GPS, jamais de ses propres estimations, ignore les lignes perturbées et les terminus, et oublie ce qui n'a pas été revu depuis 45 jours. Tout reste sur ton téléphone."</p>
     }
 }

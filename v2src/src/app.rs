@@ -165,6 +165,7 @@ pub async fn boot() {
     wasm_bindgen_futures::spawn_local(crate::extras::poll_free());
     wasm_bindgen_futures::spawn_local(crate::more::poll_weather());
     crate::learn::load();
+    wasm_bindgen_futures::spawn_local(crate::learn::load_protected());
     wasm_bindgen_futures::spawn_local(async {
         loop {
             sleep(60_000).await;
