@@ -308,8 +308,3 @@ pub fn debug_jumps() -> String {
     crate::live::JUMPS.with(|j| json!(*j.borrow()).to_string())
 }
 
-/// Essai feux : erreurs au relevé avec le chemin parcouru.
-#[wasm_bindgen]
-pub fn debug_errs() -> String {
-    crate::live::ERRS.with(|r| json!(*r.borrow()).to_string())
-}

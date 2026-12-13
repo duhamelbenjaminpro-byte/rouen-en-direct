@@ -67,8 +67,6 @@ thread_local! {
     /// écarts mesurés (estimation, ancienne méthode « rester au dernier relevé ») en mètres
     pub static ACC: std::cell::RefCell<Vec<[f64; NM]>> = const { std::cell::RefCell::new(Vec::new()) };
     /// sauts visibles à l'arrivée d'un relevé : (ligne, saut du modèle, saut affiché, âge du relevé en s)
-    /// erreurs au relevé avec le chemin parcouru (essai feux) : (ligne, erreur retenu, distance parcourue, durée, points od→gd+60 m)
-    pub static ERRS: std::cell::RefCell<Vec<(String, f64, f64, f64, Vec<(f64, f64)>)>> = const { std::cell::RefCell::new(Vec::new()) };
     pub static JUMPS: std::cell::RefCell<Vec<(String, f64, f64, f64)>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
@@ -301,22 +299,7 @@ impl Fleet {
                                     }
                                     e[5] = od - gd;
                                     a.push(e);
-                                    if let Some(g) = net.geo(sh) {
-                                        let nm = v.rk.as_ref().and_then(|k| net.r.get(k)).map(|r| r.n.clone()).unwrap_or_default();
-                                        let mut pts = vec![];
-                                        let mut x = od.max(0.0);
-                                        while x <= gd + 60.0 && pts.len() < 150 {
-                                            let p = g.at(x);
-                                            pts.push(((p.0 * 1e5).round() / 1e5, (p.1 * 1e5).round() / 1e5));
-                                            x += 20.0;
-                                        }
-                                        ERRS.with(|r| {
-                                            let mut r = r.borrow_mut();
-                                            if r.len() < 4000 && !o.dis {
-                                                r.push((nm, est[0] - gd, gd - od, dt, pts));
-                                            }
-                                        });
-                                    }
+
                                     // écart systématique du modèle horaire brut (sans correction apprise : pas de boucle)
                                     if !o.dis && est[2] != est[1] {
                                         if let Some(rk) = v.rk.as_deref() {
