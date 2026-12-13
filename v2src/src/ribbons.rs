@@ -102,7 +102,16 @@ pub fn build(net: &Net, z: f64, shown: &dyn Fn(&str) -> bool, st: &Style) -> (Ve
     let sc = 512.0 * 2f64.powf(z);
     let far = z + 1.0 < 13.5;
     let mut cache: HashMap<(i64, String), f64> = HashMap::new();
-    let shown_set: HashSet<&str> = net.r.keys().map(|k| k.as_str()).filter(|k| shown(k)).collect();
+    // vue d'ensemble : seules les lignes structurantes (métro, TEOR, Fast) ; les bus apparaissent en zoomant
+    let structuring = |k: &str| net.r.get(k).map(|r| matches!(group(r), Group::Metro | Group::Teor | Group::Fast)).unwrap_or(false);
+    let school = |k: &str| net.r.get(k).map(|r| group(r) == Group::School).unwrap_or(false);
+    let shown_set: HashSet<&str> = net
+        .r
+        .keys()
+        .map(|k| k.as_str())
+        .filter(|k| shown(k))
+        .filter(|k| st.focus.as_deref() == Some(*k) || structuring(k) || (z >= 12.8 && !school(k)) || z >= 14.5)
+        .collect();
     let mut slot = |b: i64, k: &str| -> f64 {
         if let Some(v) = cache.get(&(b, k.to_string())) {
             return *v;
@@ -137,6 +146,7 @@ pub fn build(net: &Net, z: f64, shown: &dyn Fn(&str) -> bool, st: &Style) -> (Ve
             Some(_) => 0.14,
             None if st.dim => 0.18,
             None if far && minor => 0.22,
+            None if minor && z < 14.0 => 0.45,
             None => 0.95,
         };
         let c = hex(&r.c);

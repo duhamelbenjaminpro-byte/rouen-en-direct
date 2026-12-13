@@ -41,6 +41,7 @@ pub struct App {
     pub favs: Vec<String>,
     pub fav_lines: Vec<String>,
     pub sel_line: Option<String>,
+    pub line_dir: usize,
     pub sel_veh: Option<String>,
     pub sel_stop: Option<usize>,
     pub follow: bool,
@@ -120,6 +121,7 @@ pub async fn boot() {
             rt: Rt::default(),
             dir_sel: Default::default(),
             sel_line: None,
+            line_dir: 0,
             sel_veh: None,
             sel_stop: None,
             follow: false,
@@ -301,7 +303,12 @@ fn status() {
                 let t = if age < 3600.0 { format!("{} min", (age / 60.0).round()) } else { format!("{} h", (age / 3600.0).round()) };
                 ui::set_status(&format!("Données d'il y a {t}"), "warn");
             } else {
-                ui::set_status(&format!("En direct · {age} s"), "ok");
+                // calme : « En direct » tant que tout va bien, l'âge seulement quand il commence à compter
+                if age <= 40.0 {
+                    ui::set_status("En direct", "ok");
+                } else {
+                    ui::set_status(&format!("Il y a {age} s"), "ok");
+                }
             }
         } else if a.pos_ok > 0.0 {
             ui::set_status("Reconnexion…", "err");
@@ -400,6 +407,7 @@ fn frame(e: &mut Engine, t: f64) -> bool {
                 }
             }
         }
+        ui::set_rotated(e.cam.bearing.abs() > 2.0 && (360.0 - e.cam.bearing).abs() > 2.0 || e.cam.pitch > 2.0);
         if wall() - a.last_status > 1000.0 {
             a.last_status = wall();
             busy = true;
@@ -531,6 +539,10 @@ fn build_sprites(a: &mut App, e: &mut Engine) {
         let r = o.v.rk.as_ref().and_then(|k| a.net.r.get(k));
         let is_sel = a.sel_veh.as_deref() == Some(o.v.id.as_str()) || board.as_deref() == Some(o.v.id.as_str());
         if !is_sel && o.v.rk.as_ref().map(|k| a.sel_line.as_ref() != Some(k) && !crate::extras::line_shown(k, &a.fav_lines)).unwrap_or(false) {
+            continue;
+        }
+        // vue d'ensemble : seulement les véhicules des lignes structurantes
+        if !is_sel && e.cam.zoom < 12.8 && r.map(|r| !matches!(group(r), Group::Metro | Group::Teor | Group::Fast)).unwrap_or(true) && a.sel_line.is_none() {
             continue;
         }
         let faded = a.sel_line.is_some() && o.v.rk != a.sel_line && !is_sel;
@@ -680,6 +692,7 @@ enum Pick {
 pub fn select_line(k: &str) {
     unfollow_me();
     with(|a| {
+        a.line_dir = 0;
         a.sel_line = Some(k.to_string());
         a.sel_veh = None;
         a.sel_stop = None;
@@ -1007,7 +1020,12 @@ pub fn refresh_sheet(a: &mut App) {
         let r = &net.r[k];
         let mut vs: Vec<(String, String, String)> = a.fleet.v.values().filter(|o| o.v.rk.as_deref() == Some(k.as_str())).map(|o| (o.v.id.clone(), clean_head(&o.v.head), o.v.stop.map(|i| net.s[i].0.clone()).unwrap_or_default())).collect();
         vs.sort_by(|x, y| x.1.cmp(&y.1).then(x.2.cmp(&y.2)));
+        // schéma de la ligne : le parcours le plus complet de chaque destination principale
+        let (dirs, stops) = line_diagram(a, k, now);
         View::Line(ui::LineView {
+            dir: a.line_dir.min(dirs.len().saturating_sub(1)),
+            dirs,
+            stops,
             hidden: crate::extras::cfg().hide.iter().any(|h| h == k),
             detour: crate::more::detoured(k),
             key: k.clone(),
@@ -1313,6 +1331,85 @@ fn unfollow_me() {
     if was {
         ui::set_following(false);
     }
+}
+
+/// Onglet choisi dans la barre : referme la fiche ouverte et ouvre le panneau.
+pub fn open_section(t: ui::Tab) {
+    let open = with(|a| a.sel_veh.is_some() || a.sel_stop.is_some() || a.sel_bike.is_some() || a.sel_line.is_some()).unwrap_or(false);
+    if open {
+        with(|a| {
+            a.sel_veh = None;
+            a.sel_stop = None;
+            a.sel_bike = None;
+            a.sel_line = None;
+            a.follow = false;
+            refresh_sheet(a);
+        });
+        map::run(|e| e.dirty = true);
+    }
+    ui::open_tab(t);
+}
+
+pub fn north_up() {
+    map::run(|e| {
+        let mut to = e.cam;
+        to.bearing = 0.0;
+        to.pitch = 0.0;
+        e.anim_to(to, 450.0);
+    });
+}
+
+pub fn zoom_by(dz: f64) {
+    map::run(move |e| {
+        let mut to = e.cam;
+        to.zoom = (to.zoom + dz).clamp(3.0, 19.5);
+        e.anim_to(to, 300.0);
+    });
+}
+
+pub fn set_line_dir(i: usize) {
+    with(|a| {
+        a.line_dir = i;
+        refresh_sheet(a);
+    });
+}
+
+fn line_diagram(a: &App, k: &str, _now: f64) -> (Vec<String>, Vec<ui::LineStop>) {
+    let Some(tt) = crate::timetable::get() else { return (vec![], vec![]) };
+    let net = &a.net;
+    // destinations classées par nombre de courses ; pour chacune, le parcours le plus long
+    let mut by_head: std::collections::HashMap<i64, (usize, usize)> = std::collections::HashMap::new();
+    for (pi, p) in tt.pat.iter().enumerate() {
+        if p.rk != k {
+            continue;
+        }
+        let e = by_head.entry(p.h).or_insert((pi, 0));
+        e.1 += p.trips.len();
+        if p.st.len() > tt.pat[e.0].st.len() {
+            e.0 = pi;
+        }
+    }
+    let mut heads: Vec<(i64, usize, usize)> = by_head.into_iter().map(|(h, (pi, n))| (h, pi, n)).collect();
+    heads.sort_by(|x, y| y.2.cmp(&x.2));
+    heads.truncate(4);
+    let dirs: Vec<String> = heads.iter().map(|(h, _, _)| clean_head(&if *h >= 0 { net.hd.get(*h as usize).cloned().unwrap_or_default() } else { String::new() })).collect();
+    let d = a.line_dir.min(heads.len().saturating_sub(1));
+    let Some(&(_, pi, _)) = heads.get(d) else { return (dirs, vec![]) };
+    let head = dirs.get(d).cloned().unwrap_or_default();
+    let p = &tt.pat[pi];
+    let mut stops: Vec<ui::LineStop> = p.st.iter().map(|&i| ui::LineStop { i, name: net.s[i].0.clone(), veh: vec![] }).collect();
+    for o in a.fleet.v.values().filter(|o| o.v.rk.as_deref() == Some(k)) {
+        if clean_head(&o.v.head) != head {
+            continue;
+        }
+        if let Some(si) = o.v.stop {
+            let nm = &net.s[si].0;
+            if let Some(ls) = stops.iter_mut().find(|x| &x.name == nm) {
+                ls.veh.push((o.v.id.clone(), o.v.num.clone()));
+            }
+        }
+    }
+    (dirs, stops)
 }
 
 pub fn set_follow_me(on: bool) {

@@ -387,10 +387,10 @@ pub const TOUR: [TourStep; 7] = [
     TourStep { sel: "", title: "Bienvenue", text: "Bus, TEOR et métro de Rouen en direct : les véhicules avancent sur la carte au fil des positions publiées par le réseau. Sept étapes, une minute.", open: false },
     TourStep { sel: "", title: "Les véhicules", text: "Chaque silhouette est un bus, un TEOR ou une rame de métro avec sa ligne. Touche-la pour voir ses prochains arrêts. Un toucher dans le vide de la carte revient en arrière.", open: false },
     TourStep { sel: ".search", title: "Rechercher", text: "Une ligne (T2, F1, 11…) ou un arrêt pour ses prochains passages. Les accents sont facultatifs.", open: false },
-    TourStep { sel: ".tabs", title: "Se déplacer", text: "Itinéraire porte à porte avec les horaires en direct, tes trajets habituels avec une alerte au moment de partir, et les billets.", open: true },
+    TourStep { sel: ".tabbar", title: "Se déplacer", text: "Itinéraire porte à porte avec les horaires en direct, tes trajets habituels avec une alerte au moment de partir, et les billets.", open: false },
     TourStep { sel: ".live", title: "En direct", text: "Le point vert indique que les données arrivent, avec l'âge de la dernière mise à jour.", open: false },
     TourStep { sel: ".fab button", title: "Ta position", text: "Sert aux arrêts proches, au temps de marche et à savoir quand tu es dans un bus. Elle n'est demandée qu'avec ton accord et reste sur ton téléphone.", open: false },
-    TourStep { sel: ".tabs .gear", title: "Réglages", text: "Le bouton à curseurs au bout des onglets : thème, vitesse de marche, lignes affichées sur la carte, vélos Lovélo. Tu peux y revoir cette visite.", open: true },
+    TourStep { sel: ".tabbar button:last-child", title: "Réglages", text: "Thème, vitesse de marche, lignes affichées sur la carte, vélos Lovélo. Tu peux y revoir cette visite.", open: false },
 ];
 
 pub fn tour_seen() -> bool {

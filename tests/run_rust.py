@@ -157,7 +157,7 @@ async def main():
         ok('« Arriver à 9 h » demain : arrivée à l\'heure', pl['res'] >= 1 and all(a[0] <= deadline + 1000 for a in pl['arr']), f"{pl['arr'][:1]}")
 
         # 10. lieux et trajets chiffrés
-        await pg.get_by_role('tab', name='Mes trajets').tap()
+        await pg.get_by_role('tab', name='Trajets').tap()
         await pg.wait_for_timeout(1200)
         await pg.get_by_text('Ajouter un lieu').tap()
         await pg.locator('.form input[type=text]').first.fill('Bureau secret')
@@ -172,7 +172,7 @@ async def main():
         await pg.reload()
         await pg.wait_for_timeout(6000)
         await pg.locator('.handle').tap()
-        await pg.get_by_role('tab', name='Mes trajets').tap()
+        await pg.get_by_role('tab', name='Trajets').tap()
         await pg.wait_for_timeout(1500)
         ok('Lieux relus après rechargement', 'Bureau secret' in await pg.locator('.pane').inner_text())
 
@@ -191,7 +191,7 @@ async def main():
         # 13. raccourci de l'icône
         await pg.goto(URL.split('?')[0] + '?go=route')
         await pg.wait_for_timeout(6000)
-        ok('Raccourci ?go=route ouvre l\'itinéraire', await pg.locator('.tabs button.on').inner_text() == 'Itinéraire' and '?go' not in pg.url)
+        ok('Raccourci ?go=route ouvre l\'itinéraire', await pg.locator('.tabbar button.on').inner_text() == 'Itinéraire' and '?go' not in pg.url)
 
         # 14. fluidité pendant un déplacement de la carte
         # la machine de test dessine sans carte graphique : on mesure le calcul de chaque image côté appli

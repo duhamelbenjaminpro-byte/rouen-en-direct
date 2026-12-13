@@ -9,30 +9,40 @@ use leptos::prelude::*;
 
 // ---------- onglets ----------
 
+/// Barre d'onglets permanente : en bas sur mobile, en tête du panneau sur ordinateur.
 #[component]
-pub fn Tabs(tab: RwSignal<Tab>, free: RwSignal<Free>) -> impl IntoView {
-    let item = move |t: Tab, label: &'static str| {
+pub fn TabBar(tab: RwSignal<Tab>) -> impl IntoView {
+    let item = move |t: Tab, label: &'static str, icon: &'static str| {
         view! {
-            <button role="tab" class:on=move || tab.get() == t aria-selected=move || (tab.get() == t).to_string() on:click=move |_| tab.set(t)>{label}</button>
+            <button role="tab" class:on=move || tab.get() == t aria-selected=move || (tab.get() == t).to_string() on:click=move |_| app::open_section(t)>
+                <svg viewBox="0 0 24 24" aria-hidden="true" inner_html=icon></svg>
+                <span>{label}</span>
+            </button>
         }
     };
     view! {
-        <div class="tabs seg" role="tablist" aria-label="Sections">
-            {item(Tab::Lines, "Lignes")}
-            {item(Tab::Route, "Itinéraire")}
-            {item(Tab::Trips, "Mes trajets")}
-            {item(Tab::More, "Billets")}
-            <button role="tab" class="gear" aria-label="Réglages" class:on=move || tab.get() == Tab::Settings aria-selected=move || (tab.get() == Tab::Settings).to_string() on:click=move |_| tab.set(Tab::Settings)>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="15" cy="7" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="17" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
-            </button>
-        </div>
+        <nav class="tabbar glass" role="tablist" aria-label="Sections">
+            {item(Tab::Lines, "Accueil", r#"<circle cx="7" cy="7" r="2.4"/><circle cx="17" cy="17" r="2.4"/><path d="M9.4 7H14a3 3 0 0 1 0 6h-4a3 3 0 0 0 0 6h4.6"/>"#)}
+            {item(Tab::Route, "Itinéraire", r#"<circle cx="6" cy="18" r="2.2"/><path d="M8 17c6-1 2-8 8-9"/><path d="M18 3.5a3.5 3.5 0 0 0-3.5 3.5c0 2.4 3.5 5.5 3.5 5.5s3.5-3.1 3.5-5.5A3.5 3.5 0 0 0 18 3.5z"/>"#)}
+            {item(Tab::Trips, "Trajets", r#"<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>"#)}
+            {item(Tab::More, "Billets", r#"<path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h13A1.5 1.5 0 0 1 20 7.5V10a2 2 0 0 0 0 4v2.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 16.5V14a2 2 0 0 0 0-4z"/><path d="M14 6v12" stroke-dasharray="1.6 2"/>"#)}
+            {item(Tab::Settings, "Réglages", r#"<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/>"#)}
+        </nav>
+    }
+}
+
+/// Bandeau de gratuité, sur l'accueil seulement.
+#[component]
+pub fn FreeBar(free: RwSignal<Free>) -> impl IntoView {
+    view! {
         {move || {
             let f = free.get();
-            (!f.today.is_empty() && tab.get() != Tab::More && tab.get() != Tab::Settings).then(|| {
+            (!f.today.is_empty()).then(|| {
                 let sure = f.today.iter().any(|x| x.1);
                 view! {
-                    <button class="freebar" class:soft=!sure on:click=move |_| tab.set(Tab::More)>
-                        {if sure { "Réseau gratuit aujourd'hui" } else { "Réseau gratuit aujourd'hui, en principe" }}
+                    <button class="freebar" class:soft=!sure on:click=move |_| app::open_section(Tab::More)>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h13A1.5 1.5 0 0 1 20 7.5V10a2 2 0 0 0 0 4v2.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 16.5V14a2 2 0 0 0 0-4z"/><path d="M9 12.2l2 2 4-4.4"/></svg>
+                        <span>{if sure { "Réseau gratuit aujourd'hui" } else { "Réseau gratuit aujourd'hui, en principe" }}</span>
                     </button>
                 }
             })
@@ -542,7 +552,7 @@ fn PlaceForm(p: Place, edit: RwSignal<Option<Place>>) -> impl IntoView {
         <div class="form">
             <label><span class="fl">"Nom"</span><input type="text" maxlength="60" placeholder="Domicile, Travail…" prop:value=move || name.get() on:input=move |ev| name.set(event_target_value(&ev))/></label>
             <Field label="Emplacement" value=pl on_pick=Callback::new(move |p: Pt| pt.set(Some(p)))/>
-            <label class="sw"><input type="checkbox" prop:checked=move || home.get() on:change=move |ev| home.set(event_target_checked(&ev))/><span>"C'est mon domicile"</span></label>
+            <label class="set switch"><span>"C'est mon domicile"</span><input type="checkbox" prop:checked=move || home.get() on:change=move |ev| home.set(event_target_checked(&ev))/><i aria-hidden="true"></i></label>
             <label><span class="fl">"Temps pour sortir (escaliers, ascenseur)"</span>
                 <select on:change=move |ev| exit.set(event_target_value(&ev).parse().unwrap_or(0.0))>
                     {[0.0, 1.0, 2.0, 3.0, 5.0, 10.0].into_iter().map(|v| view! { <option value=v.to_string() selected=move || exit.get() == v>{if v == 0.0 { "Aucun".to_string() } else { format!("{v} min") }}</option> }).collect_view()}
@@ -632,9 +642,9 @@ pub fn SettingsPane() -> impl IntoView {
                         {[0.0, 1.0, 2.0, 3.0, 5.0].into_iter().map(|v| view! { <option value=v.to_string() selected=move || mrg.get() == v>{format!("{v} min")}</option> }).collect_view()}
                     </select>
                 </label>
-                <label class="set sw"><span>"Vélos Lovélo sur la carte"</span><input type="checkbox" prop:checked=move || c().bikes on:change=move |ev| { let on = event_target_checked(&ev); set(Box::new(move |c| c.bikes = on)); }/></label>
-                <label class="set sw"><span>"Guidage en 3D"</span><input type="checkbox" prop:checked=move || c().nav3d on:change=move |ev| { let on = event_target_checked(&ev); set(Box::new(move |c| c.nav3d = on)); }/></label>
-                <label class="set sw"><span>"Seulement mes lignes favorites"</span><input type="checkbox" prop:checked=move || c().only_fav on:change=move |ev| { let on = event_target_checked(&ev); set(Box::new(move |c| c.only_fav = on)); }/></label>
+                <label class="set switch"><span>"Vélos Lovélo sur la carte"</span><input type="checkbox" prop:checked=move || c().bikes on:change=move |ev| { let on = event_target_checked(&ev); set(Box::new(move |c| c.bikes = on)); }/><i aria-hidden="true"></i></label>
+                <label class="set switch"><span>"Guidage en 3D"</span><input type="checkbox" prop:checked=move || c().nav3d on:change=move |ev| { let on = event_target_checked(&ev); set(Box::new(move |c| c.nav3d = on)); }/><i aria-hidden="true"></i></label>
+                <label class="set switch"><span>"Seulement mes lignes favorites"</span><input type="checkbox" prop:checked=move || c().only_fav on:change=move |ev| { let on = event_target_checked(&ev); set(Box::new(move |c| c.only_fav = on)); }/><i aria-hidden="true"></i></label>
                 {move || {
                     let n = c().hide.len();
                     (n > 0).then(|| view! {

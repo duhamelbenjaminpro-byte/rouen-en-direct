@@ -72,9 +72,20 @@ pub struct LineView {
     pub fg: String,
     pub count: usize,
     pub vehicles: Vec<(String, String, String)>,
+    /// schéma de ligne : destinations, sens choisi, arrêts dans l'ordre avec les véhicules qui s'y trouvent
+    pub dirs: Vec<String>,
+    pub dir: usize,
+    pub stops: Vec<LineStop>,
     pub kind_img: &'static str,
     pub fav: bool,
     pub alerts: Vec<AlertView>,
+}
+
+#[derive(Clone, PartialEq, Debug)]
+pub struct LineStop {
+    pub i: usize,
+    pub name: String,
+    pub veh: Vec<(String, String)>,
 }
 
 #[derive(Clone, PartialEq, Debug)]
@@ -260,6 +271,8 @@ pub(crate) struct Ui {
     pub rev: RwSignal<u32>,
     pub tour: RwSignal<Option<usize>>,
     pub following: RwSignal<bool>,
+    /// carte tournée ou inclinée : affiche la boussole
+    pub rotated: RwSignal<bool>,
 }
 
 thread_local! {
@@ -321,6 +334,14 @@ pub fn set_nav(n: Option<NavView>) {
     if let Some(u) = ui() {
         if u.nav.get_untracked() != n {
             u.nav.set(n);
+        }
+    }
+}
+
+pub fn set_rotated(on: bool) {
+    if let Some(u) = ui() {
+        if u.rotated.get_untracked() != on {
+            u.rotated.set(on);
         }
     }
 }
@@ -413,14 +434,25 @@ pub fn fold(s: &str) -> String {
 
 const SNAPS: [f64; 3] = [0.24, 0.5, 0.86];
 
+/// Hauteur de la barre d'onglets du bas (mobile) ; 0 sur ordinateur.
+pub fn tabbar_px() -> f64 {
+    let w = web_sys::window();
+    let wide = w.as_ref().and_then(|w| w.inner_width().ok()).and_then(|v| v.as_f64()).unwrap_or(390.0) >= 900.0;
+    if wide {
+        0.0
+    } else {
+        64.0
+    }
+}
+
 fn sheet_px(snap: u8) -> f64 {
-    let h = web_sys::window().and_then(|w| w.inner_height().ok()).and_then(|v| v.as_f64()).unwrap_or(844.0);
-    (h * SNAPS[snap as usize]).max(150.0)
+    let h = web_sys::window().and_then(|w| w.inner_height().ok()).and_then(|v| v.as_f64()).unwrap_or(844.0) - tabbar_px();
+    (h * SNAPS[snap as usize]).max(132.0)
 }
 
 fn sync_pad(snap: u8) {
     let wide = web_sys::window().and_then(|w| w.inner_width().ok()).and_then(|v| v.as_f64()).unwrap_or(390.0) >= 900.0;
-    let px = if wide { 0.0 } else { sheet_px(snap.min(1)) };
+    let px = if wide { 0.0 } else { sheet_px(snap.min(1)) + tabbar_px() };
     map::run(move |e| {
         e.pad_bottom = px;
         e.pad_top = 72.0;
@@ -587,11 +619,11 @@ pub fn Back(label: &'static str) -> impl IntoView {
 }
 
 #[component]
-fn Star(on: bool, label: &'static str, f: Box<dyn Fn() + 'static>) -> impl IntoView {
+fn Star(on: bool, label: &'static str, f: Box<dyn Fn() + 'static>, #[prop(optional)] icon: bool) -> impl IntoView {
     view! {
-        <button class="star" class:on=on class:pop=on && app::just_toggled() aria-pressed=on.to_string() on:click=move |_| f()>
+        <button class="star" class:icon=icon class:on=on class:pop=on && app::just_toggled() aria-pressed=on.to_string() aria-label=if icon { Some(if on { "Retirer des favoris" } else { label }) } else { None } on:click=move |_| f()>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path class="rays" d="M12 .8v1.6M12 21.6v1.6M.8 12h1.6M21.6 12h1.6M3.6 3.6l1.1 1.1M19.3 19.3l1.1 1.1M20.4 3.6l-1.1 1.1M4.7 19.3l-1.1 1.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" fill=if on { "currentColor" } else { "none" } stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
-            {if on { "Favori" } else { label }}
+            {(!icon).then(|| if on { "Favori" } else { label })}
         </button>
     }
 }
@@ -627,24 +659,35 @@ fn LinePane(v: LineView) -> impl IntoView {
             {v.detour.then(|| view! { <p class="warn">"Déviation probable : des bus de cette ligne passent hors de leur tracé habituel (pointillés orange sur la carte). Certains arrêts peuvent ne pas être desservis."</p> })}
             <Alerts list=v.alerts.clone()/>
             <h3>{count}</h3>
-            <ul class="rows">
-                {v.vehicles
-                    .into_iter()
-                    .map(|(id, head, stop)| {
-                        let id2 = id.clone();
-                        view! {
-                            <li>
-                                <button class="row" on:click=move |_| app::select_vehicle(&id2, true)>
-                                    <span class="lbl">
-                                        <b>{if head.is_empty() { "Destination inconnue".to_string() } else { format!("Vers {head}") }}</b>
-                                        <small>{if stop.is_empty() { String::new() } else { format!("Près de {stop}") }}</small>
-                                    </span>
-                                </button>
-                            </li>
-                        }
-                    })
-                    .collect_view()}
-            </ul>
+            {(v.dirs.len() >= 2).then(|| {
+                let dir = v.dir;
+                view! {
+                    <div class="seg scrollx" role="group" aria-label="Sens">
+                        {v.dirs.iter().enumerate().map(|(i, d)| view! {
+                            <button class:on=i == dir aria-pressed=(i == dir).to_string() on:click=move |_| app::set_line_dir(i)>{format!("Vers {d}")}</button>
+                        }).collect_view()}
+                    </div>
+                }
+            })}
+            <ol class="diagram" style=format!("--lc:{};--lf:{}", v.bg, v.fg)>
+                {v.stops.into_iter().map(|st| {
+                    let i = st.i;
+                    let has = !st.veh.is_empty();
+                    view! {
+                        <li class:has=has>
+                            <button class="stopname" on:click=move |_| app::select_stop(i)>{st.name.clone()}</button>
+                            {st.veh.into_iter().map(|(id, num)| {
+                                let id2 = id.clone();
+                                let lbl = format!("Véhicule n° {num}");
+                                view! { <button class="vbub" aria-label=lbl on:click=move |_| app::select_vehicle(&id2, true)>
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3.5" width="14" height="15" rx="3"/><path d="M5 11h14M8 18.5V21M16 18.5V21"/><circle cx="8.5" cy="14.8" r=".9"/><circle cx="15.5" cy="14.8" r=".9"/></svg>
+                                    {num}
+                                </button> }
+                            }).collect_view()}
+                        </li>
+                    }
+                }).collect_view()}
+            </ol>
         </div>
     }
 }
@@ -720,7 +763,10 @@ fn StopPane(v: StopView) -> impl IntoView {
             <div class="hero">
                 <img class="illu" src=format!("img/{}.webp", v.img) alt="" width="512" height="340"/>
             </div>
-            <h2>{v.name.clone()}</h2>
+            <div class="titlerow">
+                <h2>{v.name.clone()}</h2>
+                <Star icon=true on=v.fav label="Ajouter aux favoris" f=Box::new(move || app::toggle_fav_stop(&name))/>
+            </div>
             {v.access.then(|| view! { <p class="muted">"Arrêt accessible en fauteuil"</p> })}
             <div class="chips">
                 {v.lines
@@ -731,16 +777,16 @@ fn StopPane(v: StopView) -> impl IntoView {
                     })
                     .collect_view()}
             </div>
-            <div class="acts">
-                <Star on=v.fav label="Ajouter aux favoris" f=Box::new(move || app::toggle_fav_stop(&name))/>
-                <button class="pill" on:click=move |_| app::route_to_stop(v.i)>"Y aller"</button>
-            </div>
+            <button class="primary wide go" on:click=move |_| app::route_to_stop(v.i)>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="18" r="2.2"/><path d="M8 17c6-1 2-8 8-9"/><path d="M18 3.5a3.5 3.5 0 0 0-3.5 3.5c0 2.4 3.5 5.5 3.5 5.5s3.5-3.1 3.5-5.5A3.5 3.5 0 0 0 18 3.5z"/></svg>
+                "Y aller"
+            </button>
             <h3>"Prochains passages"</h3>
             {(!dirs.is_empty()).then(|| {
                 let all = dsel.is_none();
                 let n3 = n2.clone();
                 view! {
-                    <div class="seg" role="group" aria-label="Sens">
+                    <div class="seg scrollx" role="group" aria-label="Sens">
                         <button class:on=all aria-pressed=all.to_string() on:click=move |_| app::set_dir(&n3, None)>"Tous"</button>
                         {dirs.into_iter().map(|d| {
                             let on = dsel.as_deref() == Some(d.as_str());
@@ -764,7 +810,7 @@ fn StopPane(v: StopView) -> impl IntoView {
                                     </small>
                                 </span>
                                 {if d.frac < 1.0 {
-                                    view! { <span class="mn"><crate::moments::GoalRing frac=d.frac><b>{d.mins.clone()}</b></crate::moments::GoalRing><small>{d.hm.clone()}</small></span> }.into_any()
+                                    view! { <span class="mn"><crate::moments::GoalRing frac=d.frac><b>{d.mins.clone()}</b></crate::moments::GoalRing><small>{format!("min · {}", d.hm)}</small></span> }.into_any()
                                 } else {
                                     view! { <span class="mn"><b>{d.mins.clone()}</b><i>"min"</i><small>{d.hm.clone()}</small></span> }.into_any()
                                 }}
@@ -867,6 +913,7 @@ pub fn App() -> impl IntoView {
         rev: RwSignal::new(0),
         tour: RwSignal::new(None),
         following: RwSignal::new(false),
+        rotated: RwSignal::new(false),
     };
     UI.with(|x| *x.borrow_mut() = Some(u));
     Effect::new(move |_| sync_pad(u.snap.get()));
@@ -922,7 +969,16 @@ pub fn App() -> impl IntoView {
             </div>
             <Search q=u.query lines=u.lines/>
         </header>
-        <div class="fab" style=move || format!("bottom:{}px", sheet_px(u.snap.get().min(1)) + 14.0)>
+        <div class="fab" style=move || format!("bottom:calc({}px + env(safe-area-inset-bottom))", sheet_px(u.snap.get().min(1)) + tabbar_px() + 14.0)>
+            <Show when=move || u.rotated.get()>
+                <button class="glass round compass" aria-label="Remettre le nord en haut" on:click=move |_| app::north_up()>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l4 9h-8z" fill="var(--err)"/><path d="M12 21l-4-9h8z" fill="currentColor" opacity=".45"/></svg>
+                </button>
+            </Show>
+            <div class="zoombtns glass">
+                <button aria-label="Zoomer" on:click=move |_| app::zoom_by(1.0)><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+                <button aria-label="Dézoomer" on:click=move |_| app::zoom_by(-1.0)><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+            </div>
             <button class="glass round" class:on=move || u.following.get() aria-pressed=move || u.following.get().to_string() aria-label="Me localiser" on:click=move |_| app::locate(true)>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
             </button>
@@ -934,9 +990,8 @@ pub fn App() -> impl IntoView {
                     // l'accueil et ses onglets ne sont pas reconstruits à chaque rafraîchissement :
                     // un champ en cours de saisie garde son texte et le focus
                     0 => view! {
-                        <crate::panes::Tabs tab=u.tab free=u.free/>
                         {move || match u.tab.get() {
-                            Tab::Lines => view! { {move || match u.view.get() { View::Home(h) => view! { <Home lines=u.lines h=h/> }.into_any(), _ => ().into_any() }} }.into_any(),
+                            Tab::Lines => view! { <crate::panes::FreeBar free=u.free/> {move || match u.view.get() { View::Home(h) => view! { <Home lines=u.lines h=h/> }.into_any(), _ => ().into_any() }} }.into_any(),
                             Tab::Route => view! { <crate::panes::RoutePane/> }.into_any(),
                             Tab::Trips => view! { <crate::panes::TripsPane/> }.into_any(),
                             Tab::More => view! { <crate::panes::TicketsPane/> }.into_any(),
@@ -953,6 +1008,7 @@ pub fn App() -> impl IntoView {
                 }}
             </div>
         </section>
+        <crate::panes::TabBar tab=u.tab/>
         <crate::panes::NavBanner nav=u.nav/>
         <crate::panes::TourOverlay tour=u.tour/>
         <Show when=move || u.toast.get().is_some()>
