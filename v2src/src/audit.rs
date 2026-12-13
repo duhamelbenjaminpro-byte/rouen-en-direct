@@ -301,3 +301,9 @@ pub fn debug_detours() -> String {
     })
     .unwrap_or_default()
 }
+
+/// Sauts à l'arrivée d'un relevé, bruts : [[ligne, saut modèle, saut affiché, âge], ...]
+#[wasm_bindgen]
+pub fn debug_jumps() -> String {
+    crate::live::JUMPS.with(|j| json!(*j.borrow()).to_string())
+}

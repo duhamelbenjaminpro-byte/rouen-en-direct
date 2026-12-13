@@ -35,6 +35,7 @@ pub struct MeDisp {
 pub struct App {
     pub net: Net,
     pub fleet: Fleet,
+    pub merge: crate::live::Merge,
     pub rt: Rt,
     /// sens choisi à chaque arrêt (par nom d'arrêt)
     pub dir_sel: std::collections::HashMap<String, String>,
@@ -52,6 +53,7 @@ pub struct App {
     pub sel_bike: Option<String>,
     pub me: Option<Me>,
     pub pos_ts: f64,
+    pub bt_ts: f64,
     pub pos_ok: f64,
     pub fails: u32,
     rib_key: String,
@@ -118,6 +120,7 @@ pub async fn boot() {
             fav_lines: load_list("rouen-flines").into_iter().filter(|k| net.r.contains_key(k)).take(12).collect(),
             net,
             fleet: Fleet::default(),
+            merge: Default::default(),
             rt: Rt::default(),
             dir_sel: Default::default(),
             sel_line: None,
@@ -131,6 +134,7 @@ pub async fn boot() {
             sel_bike: None,
             me: None,
             pos_ts: 0.0,
+            bt_ts: 0.0,
             pos_ok: 0.0,
             fails: 0,
             rib_key: String::new(),
@@ -165,6 +169,7 @@ pub async fn boot() {
     wasm_bindgen_futures::spawn_local(crate::extras::poll_free());
     wasm_bindgen_futures::spawn_local(crate::more::poll_weather());
     wasm_bindgen_futures::spawn_local(crate::detour::poll());
+    wasm_bindgen_futures::spawn_local(poll_cityway());
     wasm_bindgen_futures::spawn_local(crate::traffic::poll());
     crate::learn::load();
     wasm_bindgen_futures::spawn_local(crate::learn::load_protected());
@@ -217,8 +222,10 @@ async fn poll_positions() {
                     let j: serde_json::Value = serde_json::from_str(&t).unwrap_or_default();
                     with(|a| {
                         let (ts, list) = live::parse(&j, &a.net);
-                        if ts != a.pos_ts {
-                            a.pos_ts = ts;
+                        if ts != a.bt_ts {
+                            a.bt_ts = ts;
+                            a.pos_ts = a.pos_ts.max(ts);
+                            let list = a.merge.set(0, list);
                             a.fleet.ingest(list, &a.net, wall());
                             ui::live_pulse();
                             crate::more::track_detours(a);
@@ -226,7 +233,7 @@ async fn poll_positions() {
                         }
                         a.pos_ok = wall();
                         a.fails = 0;
-                        let w = a.pos_ts + 10000.0 - wall() - 1200.0;
+                        let w = a.bt_ts + 10000.0 - wall() - 1200.0;
                         d = if w > 1500.0 { w.min(10000.0) as i32 } else { 1500 };
                     });
                     map::run(move |e| e.dirty = true);
@@ -239,6 +246,48 @@ async fn poll_positions() {
                 }
             }
             status();
+        }
+        sleep(d).await;
+    }
+}
+
+/// Flux officiel (fusionné avec bus-tracker) : lu juste après chaque régénération (toutes les 30 s).
+async fn poll_cityway() {
+    let mut fails = 0;
+    let mut last = 0.0;
+    loop {
+        let mut d = 5000;
+        if !hidden() {
+            let r = async {
+                let r = crate::net::fetch(crate::cityway::URL, true, 12000).await?;
+                let b = wasm_bindgen_futures::JsFuture::from(r.array_buffer().map_err(|_| "corps")?).await.map_err(|_| "corps")?;
+                Ok::<_, String>(js_sys::Uint8Array::new(&b).to_vec())
+            }
+            .await;
+            match r {
+                Ok(b) => {
+                    fails = 0;
+                    let j = crate::cityway::decode(&b);
+                    with(|a| {
+                        let (ts, list) = live::parse(&j, &a.net);
+                        if ts != last && !list.is_empty() {
+                            last = ts;
+                            a.pos_ts = a.pos_ts.max(ts);
+                            let list = a.merge.set(1, list);
+                            a.fleet.ingest(list, &a.net, wall());
+                            refresh_sheet(a);
+                        }
+                        a.pos_ok = wall();
+                    });
+                    let w = last + 31_000.0 - wall();
+                    d = if w > 2000.0 { w.min(30_000.0) as i32 } else { 3000 };
+                    map::run(move |e| e.dirty = true);
+                }
+                Err(_) => {
+                    fails += 1;
+                    d = (15_000.0 * 2f64.powi(fails.min(3))) as i32;
+                }
+            }
         }
         sleep(d).await;
     }

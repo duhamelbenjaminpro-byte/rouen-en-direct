@@ -52,6 +52,10 @@ pub struct Veh {
     dk: Option<(f64, f64)>,
     dsp: Option<f64>,
     dlast: Option<f64>,
+    /// avant un nouveau relevé : (dernier modèle, dernier affiché), pour mesurer le saut
+    jpre: Option<(f64, f64)>,
+    /// modèle au calcul précédent et instant de ce calcul (rattrapage en douceur)
+    mprev: Option<(f64, f64)>,
 }
 
 /// modèles comparés : 0 retenu (affiché), 1 vitesse observée, 2 horaires + retard réel (brut), 3 vitesses apprises + croisement, 4 vitesses apprises de la ligne seule, 5 figé
@@ -60,6 +64,8 @@ pub const NM: usize = 6;
 thread_local! {
     /// écarts mesurés (estimation, ancienne méthode « rester au dernier relevé ») en mètres
     pub static ACC: std::cell::RefCell<Vec<[f64; NM]>> = const { std::cell::RefCell::new(Vec::new()) };
+    /// sauts visibles à l'arrivée d'un relevé : (ligne, saut du modèle, saut affiché, âge du relevé en s)
+    pub static JUMPS: std::cell::RefCell<Vec<(String, f64, f64, f64)>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
 fn occ(s: &str) -> &'static str {
@@ -146,6 +152,56 @@ pub fn parse(j: &Value, net: &Net) -> (f64, Vec<Info>) {
     (ts_feed, out)
 }
 
+/// Fusion de deux flux de positions (0 bus-tracker, 1 officiel Cityway) : pour chaque véhicule, le relevé le plus récent,
+/// sauf s'il reprend une position déjà fournie plus tôt par l'autre flux (copie en retard : ignorée).
+#[derive(Default)]
+pub struct Merge {
+    src: [Vec<Info>; 2],
+    acc: HashMap<String, Info>,
+    recent: HashMap<String, std::collections::VecDeque<(f64, f64, f64, u8)>>,
+}
+
+impl Merge {
+    pub fn set(&mut self, k: usize, list: Vec<Info>) -> Vec<Info> {
+        self.src[k] = list;
+        let mut by: HashMap<String, Vec<(u8, Info)>> = HashMap::new();
+        for (k, l) in self.src.iter().enumerate() {
+            for v in l {
+                by.entry(v.id.clone()).or_default().push((k as u8, v.clone()));
+            }
+        }
+        self.acc.retain(|id, _| by.contains_key(id));
+        self.recent.retain(|id, _| by.contains_key(id));
+        let mut out = Vec::with_capacity(by.len());
+        for (id, cands) in by {
+            let cur_ts = self.acc.get(&id).map(|a| a.ts).unwrap_or(-1.0);
+            let rec = self.recent.entry(id.clone()).or_default();
+            let best = cands
+                .iter()
+                .filter(|(s, c)| {
+                    c.ts > cur_ts && !rec.iter().any(|r| r.3 != *s && c.ts >= r.2 && dist(r.0, r.1, c.lat, c.lon) <= 15.0)
+                })
+                .max_by(|a, b| a.1.ts.partial_cmp(&b.1.ts).unwrap_or(std::cmp::Ordering::Equal));
+            if let Some((s, c)) = best {
+                rec.push_back((c.lat, c.lon, c.ts, *s));
+                while rec.len() > 8 {
+                    rec.pop_front();
+                }
+                self.acc.insert(id.clone(), c.clone());
+            } else if !self.acc.contains_key(&id) {
+                // premier passage : le plus récent des deux
+                if let Some((_, c)) = cands.iter().max_by(|a, b| a.1.ts.partial_cmp(&b.1.ts).unwrap_or(std::cmp::Ordering::Equal)) {
+                    self.acc.insert(id.clone(), c.clone());
+                }
+            }
+            if let Some(a) = self.acc.get(&id) {
+                out.push(a.clone());
+            }
+        }
+        out
+    }
+}
+
 #[derive(Default)]
 pub struct Fleet {
     pub v: HashMap<String, Veh>,
@@ -162,7 +218,7 @@ impl Fleet {
         let mut seen = std::collections::HashSet::new();
         for v in list {
             seen.insert(v.id.clone());
-            let o = self.v.entry(v.id.clone()).or_insert_with(|| Veh { disp: (v.lat, v.lon), tgt: (v.lat, v.lon), hd: v.bear, hd_disp: v.bear, gl: None, g_d: None, last_d: None, vobs: None, hist: Default::default(), dis: false, dk: None, dsp: None, dlast: None, v: Info { ts: -1.0, ..v.clone() } });
+            let o = self.v.entry(v.id.clone()).or_insert_with(|| Veh { disp: (v.lat, v.lon), tgt: (v.lat, v.lon), hd: v.bear, hd_disp: v.bear, gl: None, g_d: None, last_d: None, vobs: None, hist: Default::default(), dis: false, dk: None, dsp: None, dlast: None, jpre: None, mprev: None, v: Info { ts: -1.0, ..v.clone() } });
             let new_fix = v.ts > 0.0 && o.v.ts != v.ts;
             let new_trip = o.v.tk != v.tk;
             if o.v.ts > 0.0 && new_fix {
@@ -183,9 +239,11 @@ impl Fleet {
                 }
                 o.gl = if far { None } else { Some(Glide { p0: o.disp, d0, sh: v.shape, t0: now, dur: iv }) };
             }
+            o.jpre = if new_fix && !new_trip { o.hist.back().map(|h| h.1[0]).zip(o.last_d) } else { None };
             if new_trip {
                 o.g_d = None;
                 o.last_d = None;
+                o.mprev = None;
                 o.dk = None;
                 o.dsp = None;
                 o.dlast = None;
@@ -438,8 +496,32 @@ impl Fleet {
         // la précision se mesure sur le modèle lui-même, pas sur l'affichage retenu
         o.hist.push_back((now, models));
         // affichage : jamais de recul visible ; si le modèle est revenu en arrière, le véhicule attend qu'il le rattrape
+        // affichage : le véhicule suit le modèle ; un retard d'affichage se rattrape en douceur (~2,5 s) au lieu d'un bond,
+        // et une avance se résorbe en attendant (jamais de recul visible)
+        let model = d;
         if let Some(l) = o.last_d {
-            d = d.max(l);
+            if d <= l {
+                d = l;
+            } else {
+                let (step, dt) = match o.mprev {
+                    // avance propre du modèle (bornée : un saut dû au nouveau relevé n'en fait pas partie)
+                    Some((m, t)) if now > t => ((model - m).clamp(0.0, 20.0 * (now - t) / 1000.0), (now - t) / 1000.0),
+                    _ => (0.0, 0.2),
+                };
+                let k = 1.0 - (-dt.min(2.0) / 2.5).exp();
+                d = (l + step.max((model - l) * k)).min(model);
+            }
+        }
+        o.mprev = Some((model, now));
+        if let Some((r, dp)) = o.jpre.take() {
+            let nm = v.rk.as_ref().and_then(|k| net.r.get(k)).map(|r| r.n.clone()).unwrap_or_default();
+            JUMPS.with(|j| {
+                let mut j = j.borrow_mut();
+                if j.len() > 3000 {
+                    j.drain(0..1500);
+                }
+                j.push((nm, models[0] - r, d - dp, el));
+            });
         }
         o.last_d = Some(d);
         while o.hist.front().map(|h| now - h.0 > 120_000.0).unwrap_or(false) {

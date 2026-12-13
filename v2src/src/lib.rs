@@ -2,6 +2,7 @@ pub mod app;
 pub mod audit;
 pub mod atlas;
 pub mod camera;
+pub mod cityway;
 pub mod data;
 pub mod detour;
 pub mod gl;
