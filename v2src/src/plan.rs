@@ -562,8 +562,11 @@ pub fn publish() {
                         for l in &j.legs {
                             if let Leg::Ride { pi, .. } = l {
                                 let rk = &tt.pat[*pi].rk;
-                                if crate::more::detoured(rk) {
-                                    notes.push(format!("Déviation probable sur la ligne {}", net.r.get(rk).map(|r| r.n.as_str()).unwrap_or("?")));
+                                let n = net.r.get(rk).map(|r| r.n.as_str()).unwrap_or("?");
+                                if crate::detour::official(rk) {
+                                    notes.push(format!("Déviation annoncée sur certaines courses de la ligne {n}"));
+                                } else if crate::more::detoured(rk) {
+                                    notes.push(format!("Déviation probable sur la ligne {n}"));
                                 }
                             }
                         }

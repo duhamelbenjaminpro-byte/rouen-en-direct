@@ -655,6 +655,7 @@ pub fn SettingsPane() -> impl IntoView {
                     })
                 }}
                 <LearnSettings rev=rev/>
+                <TrafficSettings/>
                 <div class="set">
                     <span>"Visite guidée"</span>
                     <button class="mini" on:click=move |_| crate::more::tour_go(0)>"Revoir"</button>
@@ -790,5 +791,47 @@ fn LearnSettings(rev: RwSignal<u32>) -> impl IntoView {
             <button class="mini" on:click=move |_| { crate::learn::forget(); ui::refresh_personal(); ui::toast_with("Apprentissage oublié", crate::moments::Mk::Trash); }>"Oublier"</button>
         </div>
         <p class="muted">"Entre deux positions GPS publiées par le réseau (souvent vieilles de 30 à 60 s), l'appli place chaque bus d'après ses heures de passage prévues et la vitesse réelle apprise sur chaque tronçon, par type de jour et tranche horaire, corrigée par la circulation du moment mesurée sur les autres bus de la même rue et par la pluie. Sur les voies réservées aux bus et pour le métro, la circulation n'est pas prise en compte. Elle n'apprend que des positions GPS, jamais de ses propres estimations, ignore les lignes perturbées et les terminus, et oublie ce qui n'a pas été revu depuis 45 jours. Tout reste sur ton téléphone."</p>
+    }
+}
+
+#[component]
+fn TrafficSettings() -> impl IntoView {
+    let has = RwSignal::new(crate::traffic::key().is_some());
+    let draft = RwSignal::new(String::new());
+    let tick = RwSignal::new(0u32);
+    let h = set_interval_with_handle(move || { tick.try_update(|x| *x += 1); }, std::time::Duration::from_secs(5)).ok();
+    on_cleanup(move || {
+        if let Some(h) = h {
+            h.clear()
+        }
+    });
+    let save = move || {
+        let k = draft.get_untracked();
+        if crate::traffic::set_key(Some(&k)) {
+            draft.set(String::new());
+            has.set(true);
+            ui::toast("Clé enregistrée sur ce téléphone");
+        } else {
+            ui::toast("Clé invalide : lettres et chiffres uniquement");
+        }
+    };
+    view! {
+        <h2 class="sp">"Circulation en direct"</h2>
+        <Show when=move || has.get() fallback=move || view! {
+            <form class="form plain" on:submit=move |ev| { ev.prevent_default(); save(); }>
+                <label><span class="fl">"Clé TomTom"</span><input type="password" autocomplete="off" spellcheck="false" maxlength="64" placeholder="Coller ici" prop:value=move || draft.get() on:input=move |ev| draft.set(event_target_value(&ev))/></label>
+                <button class="mini" type="submit" disabled=move || draft.get().trim().is_empty()>"Enregistrer"</button>
+            </form>
+        }>
+            <div class="set">
+                <span>{move || {
+                    tick.get();
+                    let (n, b, e) = crate::traffic::stats();
+                    if !e.is_empty() { format!("Arrêtée : {e}") } else if n == 0 { "Clé enregistrée, première lecture en cours".to_string() } else { format!("{n} tuiles lues, {:.1} Mo depuis l'ouverture", b as f64 / 1_048_576.0) }
+                }}</span>
+                <button class="mini" on:click=move |_| { crate::traffic::set_key(None); has.set(false); ui::toast("Clé retirée"); }>"Retirer"</button>
+            </div>
+        </Show>
+        <p class="muted">"Facultatif. Avec une clé gratuite créée sur developer.tomtom.com, l'appli lit la vitesse des voitures toutes les 5 minutes autour des bus en circulation et la compare à ce qu'elle observe d'habitude à la même heure. Les voies réservées et le métro ne sont jamais concernés. La clé reste sur ce téléphone et n'est envoyée qu'à TomTom."</p>
     }
 }

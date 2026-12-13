@@ -180,7 +180,8 @@ pub fn track_detours(a: &App) {
                 e.1 = true;
             }
         }
-        per.retain(|rk, _| seen.get(rk).map(|s| s.0 >= 2 || s.1).unwrap_or(false));
+        // une déviation officielle a son propre tracé : pas de traces devinées en double
+        per.retain(|rk, _| seen.get(rk).map(|s| s.0 >= 2 || s.1).unwrap_or(false) && !crate::detour::official(rk));
         DETOURS.with(|x| {
             let mut x = x.borrow_mut();
             let ch = x.len() != per.len() || x.iter().any(|(k, v)| per.get(k).map(|p| p.iter().map(|q| q.len()).sum::<usize>() != v.iter().map(|q| q.len()).sum::<usize>()).unwrap_or(true));
@@ -194,12 +195,27 @@ pub fn track_detours(a: &App) {
 }
 
 pub fn detoured(rk: &str) -> bool {
+    crate::detour::official(rk) || DETOURS.with(|d| d.borrow().contains_key(rk))
+}
+
+/// Déviation devinée d'après les positions (pas de tracé officiel pour la ligne).
+pub fn guessed(rk: &str) -> bool {
     DETOURS.with(|d| d.borrow().contains_key(rk))
+}
+
+/// Ce véhicule est-il dévié ? Une déviation officielle ne concerne que les courses listées par le réseau.
+pub fn vehicle_detoured(rk: &str, tk: &str) -> bool {
+    crate::detour::geo(tk).is_some() || guessed(rk)
+}
+
+pub fn redraw_detours() {
+    draw_detours();
 }
 
 /// Traces des bus déviés : pointillés orange par-dessus le réseau.
 fn draw_detours() {
-    let trails: Vec<Vec<(f64, f64)>> = DETOURS.with(|d| d.borrow().values().flat_map(|v| v.iter().cloned()).collect());
+    let mut trails: Vec<Vec<(f64, f64)>> = DETOURS.with(|d| d.borrow().values().flat_map(|v| v.iter().cloned()).collect());
+    trails.extend(crate::detour::portions());
     map::run(move |e| {
         let (mut v, mut c, mut idx) = (vec![], vec![], vec![]);
         let col = [0xe8, 0x7a, 0x00, 255];

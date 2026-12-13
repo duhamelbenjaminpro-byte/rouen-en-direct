@@ -1,1 +1,9 @@
 v2src/target/
+
+# secrets : jamais dans le dépôt (clés saisies sur l appareil)
+.env
+.env.*
+*.env
+*.key
+*.pem
+secrets*

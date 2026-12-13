@@ -164,6 +164,8 @@ pub async fn boot() {
     });
     wasm_bindgen_futures::spawn_local(crate::extras::poll_free());
     wasm_bindgen_futures::spawn_local(crate::more::poll_weather());
+    wasm_bindgen_futures::spawn_local(crate::detour::poll());
+    wasm_bindgen_futures::spawn_local(crate::traffic::poll());
     crate::learn::load();
     wasm_bindgen_futures::spawn_local(crate::learn::load_protected());
     wasm_bindgen_futures::spawn_local(async {
@@ -934,7 +936,7 @@ pub fn refresh_sheet(a: &mut App) {
         let next: Vec<ui::NextStop> = a.rt.trips.get(&o.v.tk).map(|t| {
             t.s.iter().filter(|x| x.a > now - 30000.0).take(10).map(|x| ui::NextStop { i: x.i, name: net.s[x.i].0.clone(), hm: hm(x.a), inmin: in_min(x.a) }).collect()
         }).unwrap_or_default();
-        let disr = o.v.rk.as_deref().map(|rk| a.rt.disrupted(rk, now) || crate::more::detoured(rk)).unwrap_or(false);
+        let disr = o.v.rk.as_deref().map(|rk| a.rt.disrupted(rk, now) || crate::more::vehicle_detoured(rk, &o.v.tk)).unwrap_or(false);
         // perle entre l'arrêt quitté et le prochain (arrondie pour ne pas reconstruire la fiche à chaque image)
         let bead = a.rt.trips.get(&o.v.tk).and_then(|t| {
             let k = t.s.iter().position(|x| x.a > now - 30000.0)?;
@@ -1035,7 +1037,7 @@ pub fn refresh_sheet(a: &mut App) {
             dirs,
             stops,
             hidden: crate::extras::cfg().hide.iter().any(|h| h == k),
-            detour: crate::more::detoured(k),
+            detour: if crate::detour::official(k) { 2 } else if crate::more::detoured(k) { 1 } else { 0 },
             key: k.clone(),
             name: r.n.clone(),
             label: r.l.replace(" <> ", " ↔ "),

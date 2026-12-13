@@ -64,7 +64,8 @@ pub struct VehView {
 #[derive(Clone, PartialEq, Debug)]
 pub struct LineView {
     pub hidden: bool,
-    pub detour: bool,
+    /// 0 aucune, 1 devinée d'après les positions, 2 officielle (tracé publié par le réseau)
+    pub detour: u8,
     pub key: String,
     pub name: String,
     pub label: String,
@@ -656,7 +657,8 @@ fn LinePane(v: LineView) -> impl IntoView {
                     refresh_personal();
                 }>{if v.hidden { "Afficher sur la carte" } else { "Masquer sur la carte" }}</button>
             </div>
-            {v.detour.then(|| view! { <p class="warn">"Déviation probable : des bus de cette ligne passent hors de leur tracé habituel (pointillés orange sur la carte). Certains arrêts peuvent ne pas être desservis."</p> })}
+            {(v.detour == 2).then(|| view! { <p class="warn">"Déviation annoncée par le réseau sur certaines courses : le tracé suivi est en pointillés orange sur la carte, et des arrêts sont remplacés par des arrêts provisoires."</p> })}
+            {(v.detour == 1).then(|| view! { <p class="warn">"Déviation probable : des bus de cette ligne passent hors de leur tracé habituel (pointillés orange sur la carte). Certains arrêts peuvent ne pas être desservis."</p> })}
             <Alerts list=v.alerts.clone()/>
             <h3>{count}</h3>
             {(v.dirs.len() >= 2).then(|| {

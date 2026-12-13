@@ -20,7 +20,7 @@ pub fn debug_audit(n_plans: usize, at: f64) -> String {
             let al: Vec<String> = a.rt.alerts_for(&[k.clone()], &[], now).iter().filter(|x| x.acute(now)).map(|x| x.head.chars().take(50).collect()).collect();
             let det = crate::more::detoured(k);
             if skp > 0 || !al.is_empty() || det {
-                disr.push(json!({"ligne": r.n, "arrets_sautes": skp, "alertes": al, "deviation_detectee": det}));
+                disr.push(json!({"ligne": r.n, "arrets_sautes": skp, "alertes": al, "deviation_detectee": det, "officielle": crate::detour::official(k)}));
             }
         }
         stats.insert("lignes".into(), json!(net.r.len()));
@@ -281,4 +281,23 @@ pub fn debug_accuracy() -> String {
         }
         serde_json::Value::Object(out).to_string()
     })
+}
+
+/// Véhicules sur une déviation officielle : écart entre la position affichée et le dernier relevé (m).
+#[wasm_bindgen]
+pub fn debug_detours() -> String {
+    app::with(|a| {
+        let v: Vec<_> = a
+            .fleet
+            .v
+            .values()
+            .filter(|o| crate::detour::geo(&o.v.tk).is_some())
+            .map(|o| {
+                let ligne = o.v.rk.as_ref().and_then(|k| a.net.r.get(k)).map(|r| r.n.clone()).unwrap_or_default();
+                json!({"id": o.v.id, "ligne": ligne, "age_s": ((wall() - o.v.ts) / 1000.0).round(), "avance_m": dist(o.v.lat, o.v.lon, o.disp.0, o.disp.1).round()})
+            })
+            .collect();
+        json!({"portions": crate::detour::portions().iter().map(|p| p[p.len() / 2]).collect::<Vec<_>>(), "vehicules": v}).to_string()
+    })
+    .unwrap_or_default()
 }

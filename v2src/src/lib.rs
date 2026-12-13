@@ -3,6 +3,7 @@ pub mod audit;
 pub mod atlas;
 pub mod camera;
 pub mod data;
+pub mod detour;
 pub mod gl;
 pub mod learn;
 pub mod live;
@@ -20,6 +21,7 @@ pub mod rt;
 pub mod style;
 pub mod tess;
 pub mod timetable;
+pub mod traffic;
 pub mod ui;
 
 use wasm_bindgen::prelude::*;

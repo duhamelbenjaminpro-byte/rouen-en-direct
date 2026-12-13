@@ -22,6 +22,9 @@
 //! pas la vitesse brute des autres lignes quand la sienne est connue, seulement le rapport « maintenant / d'habitude »
 //! de la case, borné entre 0,5 et 1,5. Même principe pour la pluie : un coefficient global appris, rétréci vers 1.
 //!
+//! Circulation des voitures (TomTom, facultatif, voir traffic.rs) : même principe de rapport « maintenant / d'habitude »,
+//! l'habitude étant apprise par case de rue, sens et tranche horaire. Les deux rapports (bus et voitures) sont moyennés.
+//!
 //! Voies réservées : le métro et les tronçons en site propre (OpenStreetMap, highway=busway) ne subissent pas la
 //! circulation. On ne leur applique pas la circulation du moment, et ils ne servent pas à la mesurer : un TEOR qui file
 //! sur sa voie à côté d'un bouchon ferait croire que la rue est fluide.
@@ -92,6 +95,8 @@ struct Learn {
     /// cases de rue : circulation habituelle (persistée) et du moment (mémoire courte)
     street: HashMap<(i32, i32, u8), Cell>,
     live: HashMap<(i32, i32, u8), Live>,
+    /// circulation TomTom habituelle par case de rue et tranche horaire (vitesse relative 0..1)
+    traf: HashMap<(i32, i32, u8, u8), Cell>,
     rain: Cell,
     samples: f64,
     dirty: bool,
@@ -112,7 +117,7 @@ pub fn band(ts: f64) -> u8 {
     day * 4 + per
 }
 
-fn cell(lat: f64, lon: f64, hd: f64) -> (i32, i32, u8) {
+pub(crate) fn cell(lat: f64, lon: f64, hd: f64) -> (i32, i32, u8) {
     ((lat * 1850.0).floor() as i32, (lon * 1250.0).floor() as i32, (((hd.rem_euclid(360.0)) + 22.5) / 45.0) as u8 % 8)
 }
 
@@ -148,21 +153,45 @@ pub fn street_add(lat: f64, lon: f64, hd: f64, sp: f64, ts: f64, raining: bool, 
 }
 
 /// Rapport circulation du moment / habituelle dans la case (1 si inconnu).
-pub fn street_ratio(lat: f64, lon: f64, hd: f64, now: f64) -> f64 {
+pub fn street_ratio(lat: f64, lon: f64, hd: f64, now: f64) -> Option<f64> {
     let k = cell(lat, lon, hd);
     L.with(|l| {
         let l = l.borrow();
         if !l.on {
-            return 1.0;
+            return None;
         }
-        let (Some(h), Some(v)) = (l.street.get(&k), l.live.get(&k)) else { return 1.0 };
+        let (h, v) = (l.street.get(&k)?, l.live.get(&k)?);
         let w = v.w * (-(now - v.t).max(0.0) / 600_000.0).exp();
         if h.n < 5.0 || w < 1.5 || h.m < 0.5 {
-            return 1.0;
+            return None;
         }
         let r = (v.s / h.m).clamp(0.5, 1.5);
         // rétréci vers 1 selon la quantité de mesures récentes
-        1.0 + (r - 1.0) * (w / (w + 2.0))
+        Some(1.0 + (r - 1.0) * (w / (w + 2.0)))
+    })
+}
+
+/// Circulation TomTom : enregistre la mesure du moment (une fois par relevé) et renvoie le rapport
+/// « maintenant / d'habitude à cette heure », rétréci vers 1 ; None tant que l'habitude n'est pas connue.
+pub fn traffic_ratio(k: (i32, i32, u8), rs: f64, at: f64) -> Option<f64> {
+    let key = (k.0, k.1, k.2, band(at));
+    L.with(|l| {
+        let mut l = l.borrow_mut();
+        if !l.on {
+            return None;
+        }
+        let c = l.traf.entry(key).or_default();
+        let before = *c;
+        if c.t != at {
+            c.add(rs, at);
+        }
+        l.dirty = true;
+        // l'habitude se juge sans la mesure du moment (sinon elle se compare à elle-même)
+        if before.n < 3.0 || before.m < 0.05 {
+            return None;
+        }
+        let r = (rs / before.m).clamp(0.5, 1.5);
+        Some(1.0 + (r - 1.0) * (before.n / (before.n + 4.0)))
     })
 }
 
@@ -316,6 +345,13 @@ pub fn load() {
                 Some(((it.next()?.parse().ok()?, it.next()?.parse().ok()?, it.next()?.parse().ok()?), c))
             })
             .collect();
+        l.traf = rd(&v["t"])
+            .into_iter()
+            .filter_map(|(k, c)| {
+                let mut it = k.split(',');
+                Some(((it.next()?.parse().ok()?, it.next()?.parse().ok()?, it.next()?.parse().ok()?, it.next()?.parse().ok()?), c))
+            })
+            .collect();
         if let Some(a) = v["p"].as_array() {
             l.rain = Cell { m: a.first().and_then(|x| x.as_f64()).unwrap_or(1.0), n: a.get(1).and_then(|x| x.as_f64()).unwrap_or(0.0).min(500.0), t: 0.0 };
         }
@@ -353,7 +389,15 @@ pub fn save() {
             l.street.retain(|_, c| c.t >= cut);
         }
         let st: HashMap<String, Cell> = l.street.iter().map(|(k, c)| (format!("{},{},{}", k.0, k.1, k.2), *c)).collect();
-        Some(serde_json::json!({"v": 1, "n": l.samples, "s": enc(&l.speed), "b": enc(&l.bias), "r": enc(&st), "p": [l.rain.m, l.rain.n]}).to_string())
+        l.traf.retain(|_, c| now - c.t < KEEP_MS);
+        if l.traf.len() > 2 * MAX_KEYS {
+            let mut ts: Vec<f64> = l.traf.values().map(|c| c.t).collect();
+            ts.sort_by(|a, b| b.partial_cmp(a).unwrap_or(std::cmp::Ordering::Equal));
+            let cut = ts[2 * MAX_KEYS - 1];
+            l.traf.retain(|_, c| c.t >= cut);
+        }
+        let tf: HashMap<String, Cell> = l.traf.iter().map(|(k, c)| (format!("{},{},{},{}", k.0, k.1, k.2, k.3), *c)).collect();
+        Some(serde_json::json!({"v": 1, "n": l.samples, "s": enc(&l.speed), "b": enc(&l.bias), "r": enc(&st), "t": enc(&tf), "p": [l.rain.m, l.rain.n]}).to_string())
     });
     if let (Some(j), Some(s)) = (json, ls()) {
         let _ = s.set_item("rouen-appris", &j);
@@ -378,6 +422,7 @@ pub fn forget() {
         l.bias.clear();
         l.street.clear();
         l.live.clear();
+        l.traf.clear();
         l.rain = Cell::default();
         l.samples = 0.0;
         l.dirty = false;
