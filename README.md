@@ -11,11 +11,10 @@ Application web personnelle : bus, TEOR et métro du réseau Astuce (Métropole 
 L'application est écrite entièrement en Rust (dossier `v2src/`), compilée en WebAssembly : interface Leptos, moteur de carte vectorielle WebGL2 maison (décodage des tuiles, triangulation, étiquettes), temps réel, calcul d'itinéraires RAPTOR, stockage chiffré. Aucun JavaScript écrit à la main : seuls restent le chargeur généré par `wasm-bindgen` (`pkg/rouen.js`) et le service worker (`sw.js`), que le navigateur impose.
 
 - Construire : `v2src/build.sh` (Rust stable, cible `wasm32-unknown-unknown`, `wasm-bindgen-cli` 0.2.130, `wasm-opt` facultatif).
-- Tests : `cargo test` dans `v2src/`, puis `python3 tests/run_rust.py` avec un serveur local (`python3 -m http.server 8766`).
-- L'ancienne version JavaScript reste disponible sur `classique.html` (tests : `python3 tests/run_all.py http://localhost:8766/classique.html`).
+- Tests : `cargo test` dans `v2src/`, puis, avec un serveur local (`python3 -m http.server 8766`) : `tests/run_rust.py` (parcours complet), `tests/audit_rust.py` (toutes les fiches et 450 itinéraires sur les données du moment), `tests/gps_rust.py` (position en mouvement).
 
 ## Sécurité
-- Polices (Inter, Inter Tight, SIL OFL) hébergées dans `fonts/` : aucun CDN tiers, aucune requête vers Google. La version Rust n'utilise aucune bibliothèque JavaScript ; `vendor/` ne sert qu'à l'ancienne version.
+- Polices (Inter, Inter Tight, SIL OFL) hébergées dans `fonts/` : aucun CDN tiers, aucune requête vers Google. Aucune bibliothèque JavaScript.
 - Politique CSP stricte : aucun script inline, `script-src 'self' 'wasm-unsafe-eval'`, connexions limitées aux services listés.
 - Aucune donnée personnelle envoyée à un serveur propre ; lieux, trajets et réglages restent dans le navigateur.
 - Lieux, trajets et destinations chiffrés au repos (AES-GCM 256, clé non exportable dans IndexedDB, validation des données relues).

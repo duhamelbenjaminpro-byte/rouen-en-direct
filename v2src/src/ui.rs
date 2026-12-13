@@ -609,7 +609,7 @@ fn LinePane(v: LineView) -> impl IntoView {
         <div class="pane">
             <Back label="Toutes les lignes"/>
             <div class="hero">
-                <img class="illu" src=format!("img/hd/{}.webp", v.kind_img) alt="" width="512" height="340"/>
+                <img class="illu" src=format!("img/{}.webp", v.kind_img) alt="" width="512" height="340"/>
             </div>
             <div class="title">
                 <Badge name=v.name.clone() bg=v.bg.clone() fg=v.fg.clone()/>
@@ -657,7 +657,7 @@ fn VehPane(v: VehView) -> impl IntoView {
         <div class="pane">
             <Back label="Retour"/>
             <div class="hero">
-                <img class="illu" src=format!("img/hd/{}.webp", v.img) alt="" width="512" height="340"/>
+                <img class="illu" src=format!("img/{}.webp", v.img) alt="" width="512" height="340"/>
             </div>
             <div class="title">
                 <Badge name=v.badge.clone() bg=v.bg.clone() fg=v.fg.clone()/>
@@ -718,7 +718,7 @@ fn StopPane(v: StopView) -> impl IntoView {
         <div class="pane">
             <Back label="Retour"/>
             <div class="hero">
-                <img class="illu" src=format!("img/hd/{}.webp", v.img) alt="" width="512" height="340"/>
+                <img class="illu" src=format!("img/{}.webp", v.img) alt="" width="512" height="340"/>
             </div>
             <h2>{v.name.clone()}</h2>
             {v.access.then(|| view! { <p class="muted">"Arrêt accessible en fauteuil"</p> })}

@@ -657,7 +657,6 @@ pub fn SettingsPane() -> impl IntoView {
                     }}
                 </div>
                 <p class="muted">"Tes lieux et trajets sont chiffrés (AES-GCM) avec une clé qui ne quitte jamais ce téléphone. Aucun compte, aucun envoi."</p>
-                <a class="link" href="classique.html">"Ouvrir l'ancienne version"</a>
             </section>
         </div>
     }
@@ -671,7 +670,7 @@ pub fn BikePane(b: BikeView) -> impl IntoView {
     view! {
         <div class="pane">
             <Back label="Carte"/>
-            <img class="illu" src="img/hd/station-cyclic.webp" alt="" width="512" height="340"/>
+            <img class="illu" src="img/station-cyclic.webp" alt="" width="512" height="340"/>
             <h1>{format!("Lovélo · {}", b.name)}</h1>
             {if b.ok {
                 view! {
