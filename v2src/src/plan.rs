@@ -516,7 +516,7 @@ pub fn publish() {
                             }
                             Leg::Walk { to, m, .. } => {
                                 let mn = (wms(*m, spd) / 60000.0).round().max(1.0);
-                                steps.push(ui::Step { kind: "walk", title: format!("Correspondance à pied vers {}", net.s[*to].0), sub: format!("{mn} min"), time: String::new(), bg: String::new(), fg: String::new(), badge: String::new() });
+                                steps.push(ui::Step { kind: "xfer", title: format!("Correspondance à pied vers {}", net.s[*to].0), sub: format!("{mn} min"), time: String::new(), bg: String::new(), fg: String::new(), badge: String::new() });
                             }
                             Leg::Ride { pi, bj, j: jj, dep, arr, tr } => {
                                 if let (Some(tt), true) = (tt.as_ref(), true) {
@@ -567,6 +567,7 @@ pub fn publish() {
                         }
                     }
                     ui::JourneyView {
+                        leave_frac: if left > 0.0 && left <= 15.0 { left / 15.0 } else { 1.0 },
                         notes,
                         i,
                         walk_only: j.rides == 0,

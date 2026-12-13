@@ -6,6 +6,7 @@ pub mod data;
 pub mod gl;
 pub mod live;
 pub mod map;
+pub mod moments;
 pub mod more;
 pub mod mvt;
 pub mod extras;

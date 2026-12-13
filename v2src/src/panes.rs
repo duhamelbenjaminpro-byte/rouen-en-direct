@@ -100,6 +100,7 @@ async fn geocode(q: String) -> Vec<Pt> {
 pub fn Field(label: &'static str, value: Signal<String>, #[prop(optional)] no_me: bool, on_pick: Callback<Pt>) -> impl IntoView {
     let q: RwSignal<Option<String>> = RwSignal::new(None);
     let addr: RwSignal<Vec<Pt>> = RwSignal::new(vec![]);
+    let busy = RwSignal::new(false);
     let input = move |ev: leptos::ev::Event| {
         let v = event_target_value(&ev);
         q.set(Some(v.clone()));
@@ -111,7 +112,9 @@ pub fn Field(label: &'static str, value: Signal<String>, #[prop(optional)] no_me
                 if q.try_get_untracked().flatten().as_deref() != Some(v.as_str()) {
                     return;
                 }
+                busy.try_set(true);
                 let r = geocode(v.clone()).await;
+                busy.try_set(false);
                 if q.try_get_untracked().flatten().as_deref() == Some(v.as_str()) {
                     addr.try_set(r);
                 }
@@ -144,6 +147,7 @@ pub fn Field(label: &'static str, value: Signal<String>, #[prop(optional)] no_me
                                 <span class=if p.me { "pin me" } else { "pin" } aria-hidden="true"></span><span class="lbl">{p.label.clone()}</span>
                             </button></li> }
                         }).collect_view()}
+                        {move || busy.get().then(|| view! { <li class="row static"><crate::moments::Comet label="Recherche d'adresses"/></li> })}
                         <li><button class="row muted" on:mousedown=move |ev| { ev.prevent_default(); q.set(None) }>"Fermer"</button></li>
                     </ul>
                 }
@@ -215,10 +219,10 @@ pub fn RoutePane() -> impl IntoView {
             {move || {
                 let v = p.get();
                 if !v.has_to {
-                    return view! { <p class="muted pad">"Choisis une arrivée : un arrêt, un de tes lieux ou une adresse. Tu peux aussi toucher « Y aller » sur la fiche d'un arrêt."</p> }.into_any();
+                    return view! { <crate::moments::Empty kind="route" text="Choisis une arrivée : un arrêt, un de tes lieux ou une adresse. Tu peux aussi toucher « Y aller » sur la fiche d'un arrêt.".to_string()/> }.into_any();
                 }
                 if v.computed && v.res.is_empty() {
-                    return view! { <p class="muted pad">"Aucun trajet trouvé à cette heure. Essaie un autre horaire."</p> }.into_any();
+                    return view! { <crate::moments::Empty kind="route" text="Aucun bus ne relie ces deux points dans les deux prochains jours. Essaie un arrêt voisin.".to_string()/> }.into_any();
                 }
                 view! {
                     <ul class="journeys">
@@ -236,11 +240,14 @@ fn Journey(j: JourneyView) -> impl IntoView {
     let sel = j.sel;
     let steps = j.steps.clone();
     view! {
-        <li class="jr" class:sel=sel>
+        <li class="jr" class:sel=sel class:glow=sel>
             <button class="jh" on:click=move |_| plan::select(i) aria-expanded=sel.to_string()>
-                <span class="jt">
-                    <b>{j.leave.clone()}</b>
-                    <small>{format!("{} → {} · {}", j.leave_hm, j.arr, j.dur)}</small>
+                <span class="jtop">
+                    <span class="jt">
+                        <b>{j.leave.clone()}</b>
+                        <small>{format!("{} → {} · {}", j.leave_hm, j.arr, j.dur)}</small>
+                    </span>
+                    {(j.leave_frac < 1.0).then(|| view! { <crate::moments::GoalRing frac=j.leave_frac><span class="gmin">{format!("{}", (j.leave_frac * 15.0).round())}</span></crate::moments::GoalRing> })}
                 </span>
                 <span class="chips">
                     {j.chips.into_iter().map(|c| match c {
@@ -255,7 +262,7 @@ fn Journey(j: JourneyView) -> impl IntoView {
                 <ol class="steps">
                     {steps.into_iter().map(|s| view! {
                         <li class=s.kind>
-                            {if s.badge.is_empty() { view! { <span class="dot" aria-hidden="true"></span> }.into_any() } else { view! { <Badge name=s.badge.clone() bg=s.bg.clone() fg=s.fg.clone()/> }.into_any() }}
+                            {if s.kind == "xfer" { view! { <span class="dot cx"><crate::moments::Connect/></span> }.into_any() } else if s.badge.is_empty() { view! { <span class="dot" aria-hidden="true"></span> }.into_any() } else { view! { <Badge name=s.badge.clone() bg=s.bg.clone() fg=s.fg.clone()/> }.into_any() }}
                             <span><b>{s.title.clone()}</b><small>{s.sub.clone()}</small></span>
                             <time>{s.time.clone()}</time>
                         </li>
@@ -317,10 +324,10 @@ pub fn TripsPane() -> impl IntoView {
                     let ready = store::P.with(|p| p.borrow().ready);
                     let trips = store::P.with(|p| p.borrow().trips.clone());
                     if !ready {
-                        return view! { <p class="muted">"Ouverture du coffre chiffré…"</p> }.into_any();
+                        return view! { <crate::moments::Comet label="Ouverture du coffre chiffré"/> }.into_any();
                     }
                     if trips.is_empty() {
-                        return view! { <p class="muted">"Aucun trajet programmé. Par exemple : travail, arriver à 8 h 30 du lundi au vendredi. Tu seras prévenu·e quand il faut partir."</p> }.into_any();
+                        return view! { <crate::moments::Empty kind="trips" text="Aucun trajet programmé. Par exemple : travail, arriver à 8 h 30 du lundi au vendredi. Tu seras prévenu·e quand il faut partir.".to_string()/> }.into_any();
                     }
                     view! {
                         <ul class="rows">
@@ -382,7 +389,7 @@ pub fn TripsPane() -> impl IntoView {
                     rev.get();
                     let places = store::P.with(|p| p.borrow().places.clone());
                     if places.is_empty() {
-                        return view! { <p class="muted">"Enregistre ton domicile ou ton travail pour y aller en un geste. Ces lieux restent chiffrés sur ton téléphone."</p> }.into_any();
+                        return view! { <crate::moments::Empty kind="place" text="Enregistre ton domicile ou ton travail pour y aller en un geste. Ces lieux restent chiffrés sur ton téléphone.".to_string()/> }.into_any();
                     }
                     view! {
                         <ul class="rows">
@@ -446,7 +453,7 @@ fn TripForm(t: Trip, editing: RwSignal<Option<Trip>>) -> impl IntoView {
         extras::ask_notif();
         editing.set(None);
         ui::refresh_personal();
-        ui::toast("Trajet programmé");
+        ui::toast_with("Trajet programmé", crate::moments::Mk::Check);
     };
     view! {
         <div class="form">
@@ -525,6 +532,7 @@ fn PlaceForm(p: Place, edit: RwSignal<Option<Place>>) -> impl IntoView {
         store::save_places();
         edit.set(None);
         ui::refresh_personal();
+        ui::toast_with("Lieu enregistré, chiffré sur ton téléphone", crate::moments::Mk::Shield);
         crate::map::run(|e| e.dirty = true);
     };
     view! {
@@ -631,7 +639,7 @@ pub fn MorePane() -> impl IntoView {
                 <div class="set">
                     <span>"Données sur cet appareil"</span>
                     {move || if confirm.get() {
-                        view! { <button class="danger" on:click=move |_| { store::wipe(); confirm.set(false); ui::refresh_personal(); ui::toast("Tout est effacé"); }>"Confirmer l'effacement"</button> }.into_any()
+                        view! { <button class="danger" on:click=move |_| { store::wipe(); confirm.set(false); ui::refresh_personal(); ui::toast_with("Tout est effacé", crate::moments::Mk::Trash); }>"Confirmer l'effacement"</button> }.into_any()
                     } else {
                         view! { <button on:click=move |_| confirm.set(true)>"Tout effacer"</button> }.into_any()
                     }}
@@ -678,7 +686,8 @@ pub fn BikePane(b: BikeView) -> impl IntoView {
 pub fn NavBanner(nav: RwSignal<Option<NavView>>) -> impl IntoView {
     view! {
         {move || nav.get().map(|n| view! {
-            <div class="nav glass" role="status" aria-live="polite">
+            <div class="nav glass" class:arrived=n.arrived role="status" aria-live="polite">
+                {n.arrived.then(|| view! { <crate::moments::Moment kind=crate::moments::Mk::Arrived/> })}
                 <div class="nt">
                     <b>{n.text}</b>
                     <small>{format!("{} · étape {} sur {} · arrivée {}", n.dist, n.step, n.total, n.arr)}</small>

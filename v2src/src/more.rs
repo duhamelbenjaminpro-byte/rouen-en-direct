@@ -324,7 +324,7 @@ pub fn board_check(lat: f64, lon: f64, acc: f64, speed: Option<f64>) {
     if let Some(id) = msg {
         let n = app::with(|a| a.fleet.v.get(&id).map(|o| (o.v.rk.as_ref().and_then(|k| a.net.r.get(k)).map(|r| r.n.clone()).unwrap_or_else(|| "véhicule".into()), o.v.num.clone()))).flatten();
         if let Some((l, num)) = n {
-            ui::toast(&format!("Tu es à bord du {l} n° {num}"));
+            ui::toast_with(&format!("Tu es à bord du {l} n° {num}"), crate::moments::Mk::Bus);
         }
     }
     if refresh {

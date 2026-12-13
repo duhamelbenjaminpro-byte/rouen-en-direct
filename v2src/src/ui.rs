@@ -36,6 +36,8 @@ pub struct NextStop {
 
 #[derive(Clone, PartialEq, Debug)]
 pub struct VehView {
+    /// avancée vers le prochain arrêt (0 à 1) et secondes restantes
+    pub bead: Option<(f64, f64)>,
     pub id: String,
     pub line: String,
     pub badge: String,
@@ -77,6 +79,8 @@ pub struct LineView {
 
 #[derive(Clone, PartialEq, Debug)]
 pub struct Dep {
+    /// part restante d'une fenêtre de 15 min (1 = plus loin)
+    pub frac: f64,
     pub badge: String,
     pub bg: String,
     pub fg: String,
@@ -180,6 +184,7 @@ pub struct Step {
 
 #[derive(Clone, PartialEq, Debug)]
 pub struct JourneyView {
+    pub leave_frac: f64,
     pub notes: Vec<String>,
     pub i: usize,
     pub walk_only: bool,
@@ -211,6 +216,7 @@ impl Default for PlanView {
 
 #[derive(Clone, PartialEq, Debug)]
 pub struct NavView {
+    pub arrived: bool,
     pub text: String,
     pub dist: String,
     pub arr: String,
@@ -240,7 +246,8 @@ pub(crate) struct Ui {
     status: RwSignal<(String, String)>,
     view: RwSignal<View>,
     lines: RwSignal<Vec<LineRow>>,
-    toast: RwSignal<Option<String>>,
+    toast: RwSignal<Option<(String, crate::moments::Mk)>>,
+    pulse: RwSignal<u32>,
     /// position de la feuille : 0 repliée, 1 mi-hauteur, 2 haute
     snap: RwSignal<u8>,
     query: RwSignal<String>,
@@ -349,15 +356,29 @@ pub fn set_lines(l: Vec<LineRow>) {
 }
 
 pub fn toast(t: &str) {
+    toast_with(t, crate::moments::Mk::Info);
+}
+
+/// Message bref avec son petit moment animé (coche, bouclier…).
+pub fn toast_with(t: &str, mk: crate::moments::Mk) {
     if let Some(u) = ui() {
-        u.toast.set(Some(t.to_string()));
+        // nouvel élément à chaque message : l'animation repart
+        u.toast.set(None);
+        u.toast.set(Some((t.to_string(), mk)));
         let t2 = t.to_string();
         wasm_bindgen_futures::spawn_local(async move {
-            app::sleep(3200).await;
-            if u.toast.get_untracked().as_deref() == Some(t2.as_str()) {
-                u.toast.set(None);
+            app::sleep(3400).await;
+            if u.toast.try_get_untracked().flatten().map(|x| x.0) == Some(t2) {
+                u.toast.try_set(None);
             }
         });
+    }
+}
+
+/// Nouvelles positions reçues : onde sur le point « En direct ».
+pub fn live_pulse() {
+    if let Some(u) = ui() {
+        u.pulse.update(|x| *x = x.wrapping_add(1));
     }
 }
 
@@ -558,8 +579,8 @@ pub fn Back(label: &'static str) -> impl IntoView {
 #[component]
 fn Star(on: bool, label: &'static str, f: Box<dyn Fn() + 'static>) -> impl IntoView {
     view! {
-        <button class="star" class:on=on aria-pressed=on.to_string() on:click=move |_| f()>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" fill=if on { "currentColor" } else { "none" } stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+        <button class="star" class:on=on class:pop=on && app::just_toggled() aria-pressed=on.to_string() on:click=move |_| f()>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path class="rays" d="M12 .8v1.6M12 21.6v1.6M.8 12h1.6M21.6 12h1.6M3.6 3.6l1.1 1.1M19.3 19.3l1.1 1.1M20.4 3.6l-1.1 1.1M4.7 19.3l-1.1 1.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" fill=if on { "currentColor" } else { "none" } stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
             {if on { "Favori" } else { label }}
         </button>
     }
@@ -657,10 +678,13 @@ fn VehPane(v: VehView) -> impl IntoView {
             </dl>
             <h3>"Prochains arrêts"</h3>
             {if v.next.is_empty() {
-                view! { <p class="muted">{if v.rt_ready { "Pas d'horaires temps réel pour cette course." } else { "Horaires temps réel en chargement…" }}</p> }.into_any()
+                if v.rt_ready { view! { <p class="muted">"Pas d'horaires temps réel pour cette course."</p> }.into_any() } else { view! { <crate::moments::Comet label="Horaires temps réel en chargement"/> }.into_any() }
             } else {
                 view! {
                     <ol class="tl">
+                        {v.bead.map(|(p0, secs)| view! {
+                            <li class="here" aria-label="Position du véhicule"><span class="bead" style=format!("--p0:{:.3};--d:{:.0}s", p0, secs.max(1.0))></span></li>
+                        })}
                         {v.next.into_iter().map(|x| {
                             let i = x.i;
                             view! { <li><button class="eta" on:click=move |_| app::select_stop(i)><span class="en">{x.name}</span><span class="et">{x.hm}<small>{x.inmin}</small></span></button></li> }
@@ -729,7 +753,11 @@ fn StopPane(v: StopView) -> impl IntoView {
                                         {d.delay.map(|(t, k)| view! { <span class=format!("dl {k}")>{format!(" · {t}")}</span> })}
                                     </small>
                                 </span>
-                                <span class="mn"><b>{d.mins}</b><i>"min"</i><small>{d.hm}</small></span>
+                                {if d.frac < 1.0 {
+                                    view! { <span class="mn"><crate::moments::GoalRing frac=d.frac><b>{d.mins.clone()}</b></crate::moments::GoalRing><small>{d.hm.clone()}</small></span> }.into_any()
+                                } else {
+                                    view! { <span class="mn"><b>{d.mins.clone()}</b><i>"min"</i><small>{d.hm.clone()}</small></span> }.into_any()
+                                }}
                             </li>
                         }).collect_view()}
                     </ul>
@@ -742,7 +770,7 @@ fn StopPane(v: StopView) -> impl IntoView {
                     </ul>
                 }.into_any()
             } else {
-                view! { <p class="muted">{if v.rt_ready { "Aucun passage prévu prochainement." } else { "Horaires temps réel en chargement…" }}</p> }.into_any()
+                if v.rt_ready { view! { <p class="muted">"Aucun passage prévu prochainement."</p> }.into_any() } else { view! { <crate::moments::Comet label="Horaires temps réel en chargement"/> }.into_any() }
             }}
             <Alerts list=v.alerts.clone()/>
         </div>
@@ -819,6 +847,7 @@ pub fn App() -> impl IntoView {
         view: RwSignal::new(View::Home(HomeView::default())),
         lines: RwSignal::new(vec![]),
         toast: RwSignal::new(None),
+        pulse: RwSignal::new(0),
         snap: RwSignal::new(0),
         query: RwSignal::new(String::new()),
         tab: RwSignal::new(Tab::Lines),
@@ -877,7 +906,7 @@ pub fn App() -> impl IntoView {
                 <input type="search" placeholder="Ligne ou arrêt" aria-label="Rechercher une ligne ou un arrêt" autocomplete="off"
                     prop:value=move || u.query.get() on:input=move |ev| u.query.set(event_target_value(&ev))/>
                 <span class=move || format!("live {}", u.status.get().1) title="État du flux en direct">
-                    <i aria-hidden="true"></i>{move || u.status.get().0}
+                    <i aria-hidden="true">{move || { let n = u.pulse.get(); (n > 0).then(|| view! { <b class="wave" data-n=n.to_string()></b> }) }}</i>{move || u.status.get().0}
                 </span>
             </div>
             <Search q=u.query lines=u.lines/>
@@ -915,7 +944,9 @@ pub fn App() -> impl IntoView {
         <crate::panes::NavBanner nav=u.nav/>
         <crate::panes::TourOverlay tour=u.tour/>
         <Show when=move || u.toast.get().is_some()>
-            <div class="toast glass" role="status">{move || u.toast.get().unwrap_or_default()}</div>
+            {move || u.toast.get().map(|(t, mk)| view! {
+                <div class="toast glass" role="status"><crate::moments::Moment kind=mk/><span>{t}</span></div>
+            })}
         </Show>
     }
 }

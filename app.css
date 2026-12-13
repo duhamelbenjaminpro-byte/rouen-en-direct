@@ -242,3 +242,97 @@ a.row{text-decoration:none;color:inherit}
 .tcard h2{margin:4px 0 6px}
 .tcard p{margin:0}
 @media(min-width:900px){.tcard{left:440px;right:auto;width:400px}}
+
+/* ---------- moments : micro-animations au trait ---------- */
+@property --a{syntax:'<angle>';inherits:false;initial-value:0deg}
+:root{--iris:conic-gradient(from var(--a),transparent 0 62%,#7cc4ff 72%,#c79bff 80%,#ffb38a 88%,transparent 96%)}
+
+/* « En direct » : onde à chaque nouvelle série de positions */
+.live i{position:relative}
+.live .wave{position:absolute;inset:0;border-radius:50%;border:2px solid var(--ok);opacity:0}
+.live.ok .wave{animation:wave .9s var(--ease) 1}
+@keyframes wave{0%{transform:scale(1);opacity:.9}100%{transform:scale(3.2);opacity:0}}
+
+/* message bref avec son moment */
+.toast{display:flex;align-items:center;gap:10px}
+.toast{animation:toastin .24s var(--ease) 1}
+@keyframes toastin{from{opacity:0;transform:translate(-50%,10px) scale(.97)}to{opacity:1}}
+.mo{width:28px;height:28px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mo .ring,.mo .tick,.mo .line{stroke-dasharray:1;stroke-dashoffset:1}
+.mo .ring{animation:draw .5s var(--ease) forwards}
+.mo .line{animation:draw .45s var(--ease) forwards}
+.mo .tick{animation:draw .32s var(--ease) .38s forwards;stroke:var(--ok)}
+.mo-shield .tick,.mo-arrived .tick{stroke:var(--ok)}
+.mo-star .fill{fill:currentColor;stroke:none;transform-origin:16px 16px;animation:starpop .42s cubic-bezier(.34,1.56,.64,1) 1;color:var(--warn)}
+.mo-star .rays{stroke:var(--warn);stroke-width:1.6;opacity:0;transform-origin:16px 16px;animation:rays .55s var(--ease) .1s 1}
+.mo-bus .bead{fill:currentColor;stroke:none;animation:beadgo .8s var(--ease) .2s forwards}
+.mo-arrived .ring{animation-delay:.35s}
+.mo-arrived .tick{animation-delay:.75s}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes starpop{0%{transform:scale(.3)}100%{transform:scale(1)}}
+@keyframes rays{0%{opacity:.9;transform:scale(.6)}100%{opacity:0;transform:scale(1.15)}}
+@keyframes beadgo{to{transform:translateX(18px)}}
+
+/* étoile de favori : éclat au moment de l'ajout */
+.star{position:relative}
+.star .rays{opacity:0}
+.star.pop svg path:last-child{transform-origin:12px 12px;animation:starpop .4s cubic-bezier(.34,1.56,.64,1) 1}
+.star.pop .rays{transform-origin:12px 12px;animation:rays .5s var(--ease) 1}
+
+/* anneau-comète : attente */
+.comet{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:var(--text-sm);padding:8px 0}
+.comet svg{width:22px;height:22px;flex:none;fill:none;stroke-width:2.4;stroke-linecap:round}
+.comet .trk{stroke:var(--line)}
+.comet .tail{stroke:var(--accent);stroke-dasharray:28 100;transform-origin:12px 12px;animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* anneau qui se vide jusqu'au départ */
+.goal{position:relative;display:grid;place-items:center;width:44px;height:44px}
+.goal svg{position:absolute;inset:0;transform:rotate(-90deg);fill:none;stroke-width:3;stroke-linecap:round}
+.goal .trk{stroke:var(--line)}
+.goal .arc{stroke:var(--accent);transition:stroke-dasharray .4s var(--ease)}
+.goal .gv b,.gmin{font:800 18px/1 'Inter Tight','Inter',sans-serif;font-variant-numeric:tabular-nums}
+.mn .goal{margin-bottom:2px}
+.jtop{display:flex;align-items:center;justify-content:space-between;gap:12px}
+
+/* perle du véhicule sur la frise des arrêts */
+.tl .here{position:relative;height:30px;list-style:none}
+.tl .bead{position:absolute;left:-22.5px;width:12px;height:12px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 25%,transparent);top:calc(var(--p0) * 30px - 2px);animation:bead var(--d) linear forwards}
+@keyframes bead{to{top:28px}}
+
+/* correspondance : un point passe d'un arrêt à l'autre */
+.dot.cx::before{display:none}
+.connect{width:36px;height:16px;fill:none;stroke:var(--muted);stroke-width:1.6}
+.connect .dotm{fill:var(--ink);stroke:none;animation:hop 1.6s var(--ease) infinite}
+@keyframes hop{0%,15%{transform:translateX(0)}70%,100%{transform:translateX(10px)}}
+
+/* états vides */
+.empty{display:flex;flex-direction:column;align-items:center;text-align:center;padding:14px 8px 6px}
+.empty svg{width:132px;height:62px;fill:none;stroke:var(--muted);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;margin-bottom:6px}
+.empty .draw{stroke-dasharray:1;stroke-dashoffset:1;animation:draw .9s var(--ease) forwards}
+.empty .dash{stroke-dasharray:.04 .03;stroke-dashoffset:0;animation:none;opacity:.6}
+.empty .pt{fill:var(--ink);stroke:none;transform-box:fill-box;transform-origin:center;animation:starpop .4s cubic-bezier(.34,1.56,.64,1) .3s both}
+.empty .pt.late{animation-delay:.8s;fill:var(--accent)}
+.empty p{max-width:34ch;margin:0}
+
+/* lumière qui fait le tour : trajet choisi (une fois), alerte de descente (tant qu'elle dure) */
+.jr,.board{position:relative}
+.glow::before,.board.now::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:2px;background:var(--iris);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);pointer-events:none}
+.glow::before{animation:sweep 1.6s var(--ease) 1 forwards}
+.board.now::before{animation:sweep 2.4s linear infinite}
+@keyframes sweep{0%{--a:0deg;opacity:1}85%{opacity:1}100%{--a:360deg;opacity:0}}
+.board.now::before{animation-name:sweeploop}
+@keyframes sweeploop{to{--a:360deg}}
+.jr{isolation:isolate}.board{isolation:isolate}
+
+/* arrivée du guidage */
+.nav.arrived{color:var(--ok)}
+.nav .mo{width:34px;height:34px}
+
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:1ms!important;animation-iteration-count:1!important;animation-delay:0s!important}
+  .mo .ring,.mo .tick,.mo .line,.empty .draw{stroke-dashoffset:0}
+  .glow::before{opacity:0}
+  .tl .bead{animation:none}
+}

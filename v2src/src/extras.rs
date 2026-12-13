@@ -489,7 +489,12 @@ pub struct Nav {
     pub arr: f64,
 }
 
+thread_local! {
+    static NAV_DONE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 pub fn nav_start() {
+    NAV_DONE.with(|d| d.set(false));
     let steps = plan::ST.with(|s| {
         let s = s.borrow();
         let j = s.res.get(s.sel?)?.clone();
@@ -538,6 +543,17 @@ pub fn nav_stop() {
 
 /// Avance d'étape quand on approche du point visé ; renvoie la vue du bandeau.
 pub fn nav_tick() -> Option<ui::NavView> {
+    // arrivée : le moment reste affiché 6 s puis le guidage s'arrête
+    if let Some(v) = nav_view().filter(|v| v.arrived) {
+        let first = NAV_DONE.with(|d| d.replace(true)) == false;
+        if first {
+            wasm_bindgen_futures::spawn_local(async {
+                sleep(6000).await;
+                nav_stop();
+            });
+        }
+        return Some(v);
+    }
     let me = app::with(|a| a.me).flatten();
     NAV.with(|n| {
         let mut n = n.borrow_mut();
@@ -568,7 +584,12 @@ pub fn nav_view() -> Option<ui::NavView> {
         let nav = n.as_ref()?;
         let (t, p, _) = nav.steps.get(nav.cur)?.clone();
         let d = me.map(|m| dist(m.lat, m.lon, p.0, p.1));
-        Some(ui::NavView { text: t, dist: d.map(|d| if d > 950.0 { format!("{:.1} km", d / 1000.0) } else { format!("{} m", (d / 10.0).round() * 10.0) }).unwrap_or_default(), arr: hm(nav.arr), step: nav.cur + 1, total: nav.steps.len() })
+        let last = nav.cur + 1 == nav.steps.len();
+        let arrived = last && d.map(|d| d < 30.0).unwrap_or(false);
+        if arrived {
+            return Some(ui::NavView { arrived: true, text: "Tu es arrivé·e".into(), dist: String::new(), arr: hm(nav.arr), step: nav.steps.len(), total: nav.steps.len() });
+        }
+        Some(ui::NavView { arrived: false, text: t, dist: d.map(|d| if d > 950.0 { format!("{:.1} km", d / 1000.0) } else { format!("{} m", (d / 10.0).round() * 10.0) }).unwrap_or_default(), arr: hm(nav.arr), step: nav.cur + 1, total: nav.steps.len() })
     })
 }
 

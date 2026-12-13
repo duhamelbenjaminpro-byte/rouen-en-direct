@@ -194,6 +194,7 @@ async fn poll_positions() {
                         if ts != a.pos_ts {
                             a.pos_ts = ts;
                             a.fleet.ingest(list, &a.net, wall());
+                            ui::live_pulse();
                             crate::more::track_detours(a);
                             refresh_sheet(a);
                         }
@@ -866,7 +867,15 @@ pub fn refresh_sheet(a: &mut App) {
             t.s.iter().filter(|x| x.a > now - 30000.0).take(10).map(|x| ui::NextStop { i: x.i, name: net.s[x.i].0.clone(), hm: hm(x.a), inmin: in_min(x.a) }).collect()
         }).unwrap_or_default();
         let disr = o.v.rk.as_deref().map(|rk| a.rt.disrupted(rk, now) || crate::more::detoured(rk)).unwrap_or(false);
+        // perle entre l'arrêt quitté et le prochain (arrondie pour ne pas reconstruire la fiche à chaque image)
+        let bead = a.rt.trips.get(&o.v.tk).and_then(|t| {
+            let k = t.s.iter().position(|x| x.a > now - 30000.0)?;
+            let nx = t.s[k].a;
+            let pv = if k > 0 { t.s[k - 1].d } else { nx - 120_000.0 };
+            (nx > pv && now < nx).then(|| ((((now - pv) / (nx - pv)).clamp(0.0, 1.0) * 20.0).round() / 20.0, ((nx - now) / 5000.0).round() * 5.0))
+        });
         View::Veh(VehView {
+            bead,
             id: o.v.id.clone(),
             line: r.map(|r| r.n.clone()).unwrap_or_else(|| "Hors service".into()),
             badge: r.map(short_name).unwrap_or_else(|| "?".into()),
@@ -918,6 +927,7 @@ pub fn refresh_sheet(a: &mut App) {
                 let (n0, bg, fg) = badge_of(r);
                 let veh = a.fleet.v.values().find(|o| o.v.tk == t.tk);
                 Some(ui::Dep {
+                    frac: if x.d - now < 15.0 * 60_000.0 { ((x.d - now) / (15.0 * 60_000.0)).max(0.0) } else { 1.0 },
                     badge: n0,
                     bg,
                     fg,
@@ -1013,7 +1023,17 @@ pub fn set_dir(name: &str, dir: Option<String>) {
     });
 }
 
+thread_local! {
+    static TOGGLED: std::cell::Cell<f64> = const { std::cell::Cell::new(0.0) };
+}
+
+/// Favori ajouté à l'instant : l'étoile éclate une fois.
+pub fn just_toggled() -> bool {
+    TOGGLED.with(|t| wall() - t.get() < 600.0)
+}
+
 pub fn toggle_fav_stop(name: &str) {
+    TOGGLED.with(|t| t.set(wall()));
     with(|a| {
         if let Some(p) = a.favs.iter().position(|x| x == name) {
             a.favs.remove(p);
@@ -1028,6 +1048,7 @@ pub fn toggle_fav_stop(name: &str) {
 }
 
 pub fn toggle_fav_line(k: &str) {
+    TOGGLED.with(|t| t.set(wall()));
     with(|a| {
         if let Some(p) = a.fav_lines.iter().position(|x| x == k) {
             a.fav_lines.remove(p);
