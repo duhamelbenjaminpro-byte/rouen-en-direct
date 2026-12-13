@@ -150,6 +150,8 @@ pub struct Engine {
     pub ground: Vec<f32>,
     pub screen: Vec<f32>,
     pub dirty: bool,
+    /// le doigt a déplacé ou zoomé la carte (remis à faux par l'appli)
+    pub touched: bool,
     anim: Option<Anim>,
     gest: Gest,
     pub on_frame: Option<FrameHook>,
@@ -258,6 +260,7 @@ impl Engine {
             ground: vec![],
             screen: vec![],
             dirty: true,
+            touched: false,
             anim: None,
             gest: Gest::default(),
             on_frame: None,
@@ -849,6 +852,13 @@ impl Engine {
                 }
             }
             if self.gest.moved {
+                self.touched = true;
+            }
+        } else {
+            self.touched = true;
+        }
+        if self.gest.ptrs.len() == 1 {
+            if self.gest.moved {
                 if let Some((ax, ay)) = self.gest.anchor {
                     self.cam.pin(ax, ay, x, y);
                     self.dirty = true;
@@ -936,6 +946,7 @@ impl Engine {
 
     pub fn wheel(&mut self, x: f64, y: f64, dy: f64) {
         self.anim = None;
+        self.touched = true;
         let Some((ax, ay)) = self.cam.unproject(x, y) else { return };
         self.cam.zoom = (self.cam.zoom - dy * 0.0025).clamp(3.0, 19.5);
         self.cam.pin(ax, ay, x, y);

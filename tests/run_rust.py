@@ -87,7 +87,7 @@ async def main():
             await pg.wait_for_timeout(800)
             ok('Retour depuis la fiche véhicule', (await dbg(pg, 'debug_state'))['sel'] is None)
         else:
-            ok('Toucher un véhicule ouvre sa fiche', False, 'aucun véhicule à l\'écran')
+            ok('Toucher un véhicule ouvre sa fiche', False, f"aucun véhicule à l'écran : {v0} -> {[c for c in st['veh'] if c['id']==v0['id']]} suivi={st.get('following')} zoom={st['zoom']}")
 
         # à bord : carte dédiée sur l'accueil
         vid = (await dbg(pg, 'debug_state'))['veh'][0]['id']

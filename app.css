@@ -336,3 +336,5 @@ a.row{text-decoration:none;color:inherit}
   .glow::before{opacity:0}
   .tl .bead{animation:none}
 }
+/* suivi de ta position actif */
+.fab button.on{color:#fff;background:var(--btn)}

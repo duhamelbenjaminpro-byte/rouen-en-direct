@@ -20,6 +20,16 @@ pub struct Me {
     pub acc: f64,
     pub hd: Option<f64>,
     pub ts: f64,
+    /// vitesse (m/s) vers l'est et le nord, d'après le GPS ou les deux derniers relevés
+    pub v: (f64, f64),
+}
+
+/// Position affichée : glisse en continu entre les relevés GPS au lieu de sauter.
+#[derive(Clone, Copy, Default)]
+pub struct MeDisp {
+    pub lat: f64,
+    pub lon: f64,
+    pub ok: bool,
 }
 
 pub struct App {
@@ -36,6 +46,8 @@ pub struct App {
     pub follow: bool,
     /// suivi de ta position (guidage)
     pub follow_me: bool,
+    pub me_disp: MeDisp,
+    pub me_pause: f64,
     pub sel_bike: Option<String>,
     pub me: Option<Me>,
     pub pos_ts: f64,
@@ -112,6 +124,8 @@ pub async fn boot() {
             sel_stop: None,
             follow: false,
             follow_me: false,
+            me_disp: MeDisp::default(),
+            me_pause: 0.0,
             sel_bike: None,
             me: None,
             pos_ts: 0.0,
@@ -330,11 +344,38 @@ fn frame(e: &mut Engine, t: f64) -> bool {
                 }
             }
         }
-        // guidage : la carte suit ta position, orientée dans ton sens de marche
-        if a.follow_me && !e.animating() {
-            if let Some(m) = a.me {
-                let (x, y) = merc(m.lat, m.lon);
-                let nav3d = crate::extras::cfg().nav3d;
+        // ta position glisse : extrapolée d'après ta vitesse (1,5 s au plus), puis lissée
+        if let Some(m) = a.me {
+            let el = ((wall() - m.ts) / 1000.0).clamp(0.0, 1.5);
+            let (tl, tn) = (m.lat + m.v.1 * el / crate::data::KY, m.lon + m.v.0 * el / crate::data::KX);
+            let d = &mut a.me_disp;
+            if !d.ok || dist(d.lat, d.lon, tl, tn) > 250.0 || reduce_motion() {
+                *d = MeDisp { lat: tl, lon: tn, ok: true };
+            } else {
+                let k = 1.0 - (-dt / 220.0).exp();
+                d.lat += (tl - d.lat) * k;
+                d.lon += (tn - d.lon) * k;
+            }
+            if dist(d.lat, d.lon, tl, tn) > 0.3 || (m.v.0 != 0.0 || m.v.1 != 0.0) && el < 1.5 {
+                busy = true;
+            }
+        }
+        // un geste sur la carte arrête le suivi (en guidage, il reprend tout seul)
+        if e.touched {
+            e.touched = false;
+            if a.follow_me && !crate::extras::nav_on() {
+                a.follow_me = false;
+                ui::set_following(false);
+            } else if a.follow_me {
+                a.me_pause = t + 6000.0;
+            }
+        }
+        // la carte suit ta position ; en guidage, orientée dans ton sens de marche
+        if a.follow_me && !e.animating() && t > a.me_pause {
+            if let (Some(m), true) = (a.me, a.me_disp.ok) {
+                let (x, y) = merc(a.me_disp.lat, a.me_disp.lon);
+                let nav = crate::extras::nav_on();
+                let nav3d = nav && crate::extras::cfg().nav3d;
                 let want_pitch = if nav3d { 52.0 } else { 0.0 };
                 let want_bear = if nav3d { m.hd.unwrap_or(e.cam.bearing) } else { 0.0 };
                 let mut db = (want_bear - e.cam.bearing + 540.0) % 360.0 - 180.0;
@@ -342,13 +383,15 @@ fn frame(e: &mut Engine, t: f64) -> bool {
                     db = 0.0;
                 }
                 let k = (dt / 300.0).min(1.0);
-                let target_y = e.cam.h * 0.62 - (e.pad_bottom - e.pad_top) / 4.0;
-                if db != 0.0 || (e.cam.pitch - want_pitch).abs() > 0.3 || e.cam.zoom < 16.5 {
+                let target_y = if nav { e.cam.h * 0.62 - (e.pad_bottom - e.pad_top) / 4.0 } else { e.pad_top + (e.cam.h - e.pad_top - e.pad_bottom) / 2.0 };
+                let want_zoom = if nav { 17.2_f64.max(e.cam.zoom.min(18.0)) } else { e.cam.zoom };
+                if db != 0.0 || (e.cam.pitch - want_pitch).abs() > 0.3 || (e.cam.zoom - want_zoom).abs() > 0.01 {
                     e.cam.bearing = (e.cam.bearing + db * k + 360.0) % 360.0;
                     e.cam.pitch += (want_pitch - e.cam.pitch) * k;
-                    e.cam.zoom += (17.2_f64.max(e.cam.zoom.min(18.0)) - e.cam.zoom) * k;
+                    e.cam.zoom += (want_zoom - e.cam.zoom) * k;
                     e.dirty = true;
                 }
+                let _ = m;
                 if let Some((sx, sy)) = e.cam.project(x, y, 0.0) {
                     if (sx - e.cam.w / 2.0).abs() + (sy - target_y).abs() > 1.0 {
                         e.cam.pin(x, y, e.cam.w / 2.0, target_y);
@@ -533,7 +576,8 @@ fn build_sprites(a: &mut App, e: &mut Engine) {
         push(&mut screen, (p.0 as f32, p.1 as f32), (sl.w, sl.h), 0.0, sl.uv, [alpha as f32; 4], 0.0);
     }
     // ta position
-    if let Some(m) = a.me {
+    if let (Some(m0), true) = (a.me, a.me_disp.ok) {
+        let m = Me { lat: a.me_disp.lat, lon: a.me_disp.lon, ..m0 };
         let rp = to_ref(m.lat, m.lon);
         let ppm = world / meters_per_unit(m.lat);
         let blue: [u8; 3] = if dark { [0x4c, 0x8d, 0xff] } else { [0x2f, 0x6b, 0xff] };
@@ -634,6 +678,7 @@ enum Pick {
 }
 
 pub fn select_line(k: &str) {
+    unfollow_me();
     with(|a| {
         a.sel_line = Some(k.to_string());
         a.sel_veh = None;
@@ -678,6 +723,7 @@ pub fn fit(e: &mut Engine, b: (f64, f64, f64, f64)) {
 }
 
 pub fn select_vehicle(id: &str, follow: bool) {
+    unfollow_me();
     let pos = with(|a| {
         let p = a.fleet.v.get(id)?.disp;
         a.sel_veh = Some(id.to_string());
@@ -696,6 +742,7 @@ pub fn select_vehicle(id: &str, follow: bool) {
 }
 
 pub fn select_stop(i: usize) {
+    unfollow_me();
     let p = with(|a| {
         a.sel_stop = Some(i);
         a.sel_veh = None;
@@ -1068,9 +1115,18 @@ pub fn locate(fly: bool) {
         ui::toast("La localisation n'est pas disponible sur cet appareil");
         return;
     };
+    if fly {
+        // bouton : centre sur toi puis suit tes déplacements jusqu'au prochain geste sur la carte
+        with(|a| {
+            a.follow_me = true;
+            a.follow = false;
+            a.me_pause = 0.0;
+        });
+        ui::set_following(true);
+    }
     if let Some(m) = with(|a| a.me).flatten() {
         if fly {
-            map::run(move |e| e.fly(m.lat, m.lon, Some(e.cam.zoom.max(15.5)), 650.0));
+            map::run(move |e| e.fly(m.lat, m.lon, Some(e.cam.zoom.max(16.0)), 650.0));
         }
     }
     thread_local! { static WATCH: RefCell<Option<i32>> = const { RefCell::new(None) }; }
@@ -1080,8 +1136,20 @@ pub fn locate(fly: bool) {
     let first = std::rc::Rc::new(std::cell::Cell::new(fly));
     let ok = Closure::<dyn FnMut(web_sys::Position)>::new(move |p: web_sys::Position| {
         let c = p.coords();
-        let me = Me { lat: c.latitude(), lon: c.longitude(), acc: c.accuracy(), hd: c.heading().filter(|h| !h.is_nan() && c.speed().unwrap_or(0.0) > 0.8), ts: wall() };
+        let mut me = Me { lat: c.latitude(), lon: c.longitude(), acc: c.accuracy(), hd: c.heading().filter(|h| !h.is_nan() && c.speed().unwrap_or(0.0) > 0.8), ts: wall(), v: (0.0, 0.0) };
         with(|a| {
+            // vitesse : celle du GPS avec son cap, sinon déduite du relevé précédent
+            let sp = c.speed().filter(|s| s.is_finite() && *s >= 0.0);
+            me.v = match (sp, me.hd) {
+                (Some(s), Some(h)) if s > 0.8 => (s * h.to_radians().sin(), s * h.to_radians().cos()),
+                _ => a.me.map(|p| {
+                    let dt = ((me.ts - p.ts) / 1000.0).max(0.3);
+                    let (dx, dy) = ((me.lon - p.lon) * crate::data::KX, (me.lat - p.lat) * crate::data::KY);
+                    let s = (dx * dx + dy * dy).sqrt() / dt;
+                    // immobile ou saut aberrant (> 40 m/s) : pas d'extrapolation
+                    if dt < 6.0 && (1.0..40.0).contains(&s) && me.acc < 60.0 { (dx / dt, dy / dt) } else { (0.0, 0.0) }
+                }).unwrap_or((0.0, 0.0)),
+            };
             let hd = me.hd.or(a.me.and_then(|m| m.hd));
             a.me = Some(Me { hd, ..me });
         });
@@ -1104,7 +1172,7 @@ pub fn locate(fly: bool) {
     });
     let o = web_sys::PositionOptions::new();
     o.set_enable_high_accuracy(true);
-    o.set_maximum_age(5000);
+    o.set_maximum_age(1000);
     if let Ok(id) = geo.watch_position_with_error_callback_and_options(ok.as_ref().unchecked_ref(), Some(err.as_ref().unchecked_ref()), &o) {
         WATCH.with(|x| *x.borrow_mut() = Some(id));
     }
@@ -1156,7 +1224,7 @@ pub fn debug_state() -> String {
                 let p = e.px(o.disp.0, o.disp.1)?;
                 Some(serde_json::json!({"id": o.v.id, "x": p.0, "y": p.1, "rk": o.v.rk, "hd": o.hd_disp, "lat": o.disp.0, "lon": o.disp.1}))
             }).collect();
-            serde_json::json!({"ft": map::FT.with(|f| f.get()), "zoom": e.cam.zoom, "bearing": e.cam.bearing, "veh": vs, "sel": a.sel_veh, "line": a.sel_line, "stop": a.sel_stop, "me": a.me.map(|m| (m.lat, m.lon))})
+            serde_json::json!({"ft": map::FT.with(|f| f.get()), "zoom": e.cam.zoom, "bearing": e.cam.bearing, "veh": vs, "sel": a.sel_veh, "line": a.sel_line, "stop": a.sel_stop, "me": a.me.map(|m| (m.lat, m.lon)), "me_px": if a.me_disp.ok { e.px(a.me_disp.lat, a.me_disp.lon) } else { None }, "following": a.follow_me})
         })
     }).flatten();
     v.map(|x| x.to_string()).unwrap_or_default()
@@ -1165,6 +1233,7 @@ pub fn debug_state() -> String {
 /// Place la caméra (tests).
 #[wasm_bindgen]
 pub fn debug_view(lat: f64, lon: f64, zoom: f64, bearing: f64, pitch: f64) {
+    unfollow_me();
     map::run(move |e| {
         let (x, y) = merc(lat, lon);
         e.cam.cx = x;
@@ -1201,6 +1270,7 @@ pub fn go_to(p: crate::plan::Pt) {
 }
 
 pub fn select_bike(id: &str) {
+    unfollow_me();
     with(|a| {
         a.sel_veh = None;
         a.sel_stop = None;
@@ -1234,7 +1304,19 @@ fn shortcut() {
     }
 }
 
+/// Une fiche ou un cadrage prend la main : la carte cesse de suivre ta position (sauf en guidage).
+fn unfollow_me() {
+    if crate::extras::nav_on() {
+        return;
+    }
+    let was = with(|a| std::mem::replace(&mut a.follow_me, false)).unwrap_or(false);
+    if was {
+        ui::set_following(false);
+    }
+}
+
 pub fn set_follow_me(on: bool) {
     with(|a| a.follow_me = on);
+    ui::set_following(on);
     map::run(|e| e.dirty = true);
 }

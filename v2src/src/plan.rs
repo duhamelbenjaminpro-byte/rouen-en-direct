@@ -429,6 +429,8 @@ fn draw() {
         let halo = if e.theme.dark { [0.06, 0.07, 0.08, 1.0] } else { [1.0, 1.0, 1.0, 1.0] };
         e.set_overlay(1, &v, &c, &idx, 3.4, Some(halo));
         if x0 < x1 && !NOFIT.with(|n| n.replace(false)) && !crate::extras::nav_on() {
+            app::with(|a| a.follow_me = false);
+            ui::set_following(false);
             app::fit(e, (x0, y0, x1, y1));
         }
     });

@@ -258,6 +258,7 @@ pub(crate) struct Ui {
     /// incrémenté quand lieux, trajets ou réglages changent
     pub rev: RwSignal<u32>,
     pub tour: RwSignal<Option<usize>>,
+    pub following: RwSignal<bool>,
 }
 
 thread_local! {
@@ -319,6 +320,14 @@ pub fn set_nav(n: Option<NavView>) {
     if let Some(u) = ui() {
         if u.nav.get_untracked() != n {
             u.nav.set(n);
+        }
+    }
+}
+
+pub fn set_following(on: bool) {
+    if let Some(u) = ui() {
+        if u.following.get_untracked() != on {
+            u.following.set(on);
         }
     }
 }
@@ -856,6 +865,7 @@ pub fn App() -> impl IntoView {
         nav: RwSignal::new(None),
         rev: RwSignal::new(0),
         tour: RwSignal::new(None),
+        following: RwSignal::new(false),
     };
     UI.with(|x| *x.borrow_mut() = Some(u));
     Effect::new(move |_| sync_pad(u.snap.get()));
@@ -912,7 +922,7 @@ pub fn App() -> impl IntoView {
             <Search q=u.query lines=u.lines/>
         </header>
         <div class="fab" style=move || format!("bottom:{}px", sheet_px(u.snap.get().min(1)) + 14.0)>
-            <button class="glass round" aria-label="Me localiser" on:click=move |_| app::locate(true)>
+            <button class="glass round" class:on=move || u.following.get() aria-pressed=move || u.following.get().to_string() aria-label="Me localiser" on:click=move |_| app::locate(true)>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
             </button>
         </div>
