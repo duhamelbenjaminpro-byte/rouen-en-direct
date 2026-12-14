@@ -179,6 +179,13 @@ pub async fn boot() {
     wasm_bindgen_futures::spawn_local(crate::extras::poll_free());
     wasm_bindgen_futures::spawn_local(crate::more::poll_weather());
     wasm_bindgen_futures::spawn_local(crate::detour::poll());
+    // après la première apparition de l'accueil, ses animations d'entrée ne rejouent plus à chaque rafraîchissement
+    wasm_bindgen_futures::spawn_local(async {
+        sleep(2500).await;
+        if let Some(h) = web_sys::window().and_then(|w| w.document()).and_then(|d| d.document_element()) {
+            let _ = h.class_list().add_1("home-seen");
+        }
+    });
     wasm_bindgen_futures::spawn_local(poll_cityway());
     wasm_bindgen_futures::spawn_local(crate::traffic::poll());
     crate::learn::load();
@@ -1229,7 +1236,7 @@ fn next_deps(a: &App, i: usize, n: usize) -> Vec<ui::MiniDep> {
         }
         let Some(r) = a.net.r.get(&t.rk) else { continue };
         let (n0, bg, fg) = badge_of(r);
-        out.push(ui::MiniDep { badge: n0, bg, fg, head: clean_head(&t.head), mins: mins(x.d) });
+        out.push(ui::MiniDep { badge: n0, bg, fg, head: clean_head(&t.head), mins: mins(x.d), at: false });
         if out.len() >= n {
             break;
         }
@@ -1388,31 +1395,40 @@ pub fn refresh_sheet(a: &mut App) {
         })
     } else {
         // accueil : arrêt le plus proche avec des passages, favoris
-        let near = a.me.and_then(|m| {
-            let mut c: Vec<(f64, usize)> = net.s.iter().enumerate().map(|(i, s)| (dist(m.lat, m.lon, s.1, s.2), i)).filter(|x| x.0 < 600.0).collect();
-            c.sort_by(|x, y| x.0.partial_cmp(&y.0).unwrap_or(std::cmp::Ordering::Equal));
-            let mut seen = std::collections::HashSet::new();
-            for (d, i) in c {
-                if !seen.insert(net.s[i].0.clone()) {
-                    continue;
+        // jusqu'à 3 arrêts à moins de ~10 min à pied, avec leurs départs en direct, sinon prévus
+        let near: Vec<ui::NearView> = a
+            .me
+            .map(|m| {
+                let mut c: Vec<(f64, usize)> = net.s.iter().enumerate().map(|(i, s)| (dist(m.lat, m.lon, s.1, s.2), i)).filter(|x| x.0 < 800.0).collect();
+                c.sort_by(|x, y| x.0.partial_cmp(&y.0).unwrap_or(std::cmp::Ordering::Equal));
+                let mut seen = std::collections::HashSet::new();
+                let mut out = vec![];
+                for (d, i) in c {
+                    if !seen.insert(net.s[i].0.clone()) {
+                        continue;
+                    }
+                    let mut dp = next_deps(a, i, 3);
+                    if dp.is_empty() {
+                        dp = crate::timetable::next_sched(net, &net.stop_group(i), now, 3)
+                            .into_iter()
+                            .map(|x| ui::MiniDep { badge: x.badge, bg: x.bg, fg: x.fg, head: clean_head(&x.head), mins: x.when, at: true })
+                            .collect();
+                    }
+                    out.push(ui::NearView { i, name: net.s[i].0.clone(), walk: ((d * 1.3 / 1.25) / 60.0).round().max(1.0) as u32, deps: dp });
+                    if out.len() >= 3 {
+                        break;
+                    }
                 }
-                let dp = next_deps(a, i, 3);
-                if !dp.is_empty() {
-                    return Some(ui::NearView { i, name: net.s[i].0.clone(), walk: ((d * 1.3 / 1.25) / 60.0).round().max(1.0) as u32, deps: dp });
-                }
-                if seen.len() > 6 {
-                    break;
-                }
-            }
-            None
-        });
+                out
+            })
+            .unwrap_or_default();
         let favs: Vec<ui::FavStop> = a.favs.iter().filter_map(|n| {
             let i = *net.by_name.get(n)?.first()?;
             Some(ui::FavStop { i, name: n.clone(), deps: next_deps(a, i, 3) })
         }).collect();
         let counts = |k: &str| a.fleet.v.values().filter(|o| o.v.rk.as_deref() == Some(k)).count();
         let fav_lines: Vec<(LineRow, usize)> = line_rows(net).into_iter().filter(|l| a.fav_lines.contains(&l.key)).map(|l| { let c = counts(&l.key); (l, c) }).collect();
-        View::Home(ui::HomeView { board: crate::more::board_view(a), near, favs, fav_lines, rt_ready: a.rt.ok > 0.0 })
+        View::Home(ui::HomeView { board: crate::more::board_view(a), located: a.me.is_some(), near, favs, fav_lines, rt_ready: a.rt.ok > 0.0 })
     };
     ui::set_view(view);
 }

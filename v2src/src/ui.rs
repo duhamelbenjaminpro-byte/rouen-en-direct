@@ -129,6 +129,8 @@ pub struct MiniDep {
     pub fg: String,
     pub head: String,
     pub mins: String,
+    /// horaire prévu (heure affichée telle quelle), pas un passage en direct
+    pub at: bool,
 }
 
 #[derive(Clone, PartialEq, Debug)]
@@ -161,7 +163,9 @@ pub struct BoardView {
 #[derive(Clone, PartialEq, Debug, Default)]
 pub struct HomeView {
     pub board: Option<BoardView>,
-    pub near: Option<NearView>,
+    /// position connue : la carte « autour de toi » remplace l'invitation
+    pub located: bool,
+    pub near: Vec<NearView>,
     pub favs: Vec<FavStop>,
     pub fav_lines: Vec<(LineRow, usize)>,
     pub rt_ready: bool,
@@ -515,7 +519,7 @@ fn Mini(d: MiniDep) -> impl IntoView {
         <span class="md">
             <Badge name=d.badge bg=d.bg fg=d.fg/>
             <span class="mh">{d.head}</span>
-            <b class="mm">{d.mins}<i>" min"</i></b>
+            {if d.at { view! { <b class="mm at">{d.mins}</b> }.into_any() } else { view! { <b class="mm">{d.mins}<i>" min"</i></b> }.into_any() }}
         </span>
     }
 }
@@ -523,7 +527,8 @@ fn Mini(d: MiniDep) -> impl IntoView {
 #[component]
 fn Home(lines: RwSignal<Vec<LineRow>>, h: HomeView) -> impl IntoView {
     let near = h.near.clone();
-    let near_missing = near.is_none();
+    let near_missing = !h.located;
+    let located = h.located;
     let board = h.board.clone();
     let favs = h.favs.clone();
     let fl = h.fav_lines.clone();
@@ -542,17 +547,36 @@ fn Home(lines: RwSignal<Vec<LineRow>>, h: HomeView) -> impl IntoView {
                     </section>
                 }
             })}
-            {near.map(|n| {
-                let i = n.i;
-                view! {
-                    <section>
-                        <h2>"Autour de toi"</h2>
-                        <button class="card" on:click=move |_| app::select_stop(i)>
-                            <span class="ct">{n.name.clone()}<small>{format!(" · {} min à pied", n.walk)}</small></span>
-                            {n.deps.into_iter().map(|d| view! { <Mini d=d/> }).collect_view()}
-                        </button>
-                    </section>
-                }
+            {located.then(|| view! {
+                <section class="nr">
+                    <h2>"Autour de toi"</h2>
+                    {if near.is_empty() {
+                        view! { <p class="muted">"Aucun arrêt à moins de 10 minutes à pied."</p> }.into_any()
+                    } else {
+                        view! {
+                            <ul class="nr-list">
+                                {near.into_iter().enumerate().map(|(k, n)| {
+                                    let i = n.i;
+                                    view! {
+                                        <li style=format!("--k:{k}")>
+                                            <button class="nr-stop" on:click=move |_| app::select_stop(i)>
+                                                <span class="nr-walk" aria-label=format!("{} min à pied", n.walk)><b>{n.walk}</b><small>"min"</small></span>
+                                                <span class="nr-body">
+                                                    <span class="nr-name">{n.name.clone()}</span>
+                                                    {if n.deps.is_empty() {
+                                                        view! { <span class="muted nr-none">"Aucun passage prévu prochainement"</span> }.into_any()
+                                                    } else {
+                                                        n.deps.into_iter().map(|d| view! { <Mini d=d/> }).collect_view().into_any()
+                                                    }}
+                                                </span>
+                                            </button>
+                                        </li>
+                                    }
+                                }).collect_view()}
+                            </ul>
+                        }.into_any()
+                    }}
+                </section>
             })}
             {(!fl.is_empty()).then(|| view! {
                 <section>

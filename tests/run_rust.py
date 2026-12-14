@@ -172,7 +172,6 @@ async def main():
         ok('Lieux chiffrés sur l\'appareil (AES-GCM, format enc1)', raw.startswith('enc1:') and 'Bureau' not in raw, raw[:24])
         await pg.reload()
         await pg.wait_for_timeout(6000)
-        await pg.locator('.handle').tap()
         await pg.get_by_role('tab', name='Trajets').tap()
         await pg.wait_for_timeout(1500)
         ok('Lieux relus après rechargement', 'Bureau secret' in await pg.locator('.pg .pane').inner_text())
