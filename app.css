@@ -739,3 +739,8 @@ html:not([data-screen=route]):not([data-screen=trips]):not([data-screen=wallet])
 .sb-dirs button:first-child{padding:0 14px}
 .sb-dl{min-width:28px;height:24px;padding:0 6px;border-radius:7px;display:grid;place-items:center;background:var(--bg);color:var(--fg);font:800 var(--text-sm)/1 'Inter Tight','Inter',sans-serif}
 .sb-dirs button.on .sb-dl{box-shadow:0 0 0 2px var(--b-bg)}
+.sb-row{flex:1;min-width:0;display:flex;align-items:center;gap:12px;margin:-12px -18px;padding:12px 18px;text-align:left;color:inherit;font:inherit}
+button.sb-row{cursor:pointer;transition:background-color .16s var(--ease)}
+button.sb-row:hover{background:rgba(255,255,255,.04)}
+button.sb-row:active{background:rgba(255,255,255,.08)}
+.sb-go-i{flex:none;font-style:normal;font-size:22px;color:var(--b-dim);margin-left:-4px}

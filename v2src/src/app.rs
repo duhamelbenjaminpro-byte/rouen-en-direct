@@ -58,6 +58,8 @@ pub struct App {
     pub fails: u32,
     rib_key: String,
     rib_hw: f32,
+    /// arrêt d'où l'on a ouvert le véhicule suivi
+    back_stop: Option<usize>,
     /// plan du réseau (toutes les lignes, toucher une ligne la met en avant)
     pub plan: bool,
     /// ligne mise en avant au calcul précédent et instant du changement (animations)
@@ -145,6 +147,7 @@ pub async fn boot() {
             fails: 0,
             rib_key: String::new(),
             rib_hw: 0.0,
+            back_stop: None,
             plan: false,
             focus_prev: None,
             focus_t: 0.0,
@@ -1076,8 +1079,9 @@ pub fn select_vehicle(id: &str, follow: bool) {
     unfollow_me();
     let pos = with(|a| {
         let p = a.fleet.v.get(id)?.disp;
+        // ouvert depuis un tableau de départs : le retour y ramène
+        a.back_stop = a.sel_stop.take();
         a.sel_veh = Some(id.to_string());
-        a.sel_stop = None;
         a.follow = follow;
         refresh_sheet(a);
         Some(p)
@@ -1116,7 +1120,16 @@ pub fn set_follow(on: bool) {
 }
 
 pub fn back() {
+    if let Some(i) = with(|a| if a.sel_veh.is_some() { a.back_stop.take() } else { None }).flatten() {
+        with(|a| {
+            a.sel_veh = None;
+            a.follow = false;
+        });
+        select_stop(i);
+        return;
+    }
     with(|a| {
+        a.back_stop = None;
         if a.sel_veh.is_some() || a.sel_stop.is_some() || a.sel_bike.is_some() {
             a.sel_veh = None;
             a.sel_stop = None;
@@ -1368,6 +1381,7 @@ pub fn refresh_sheet(a: &mut App) {
                     hm: hm(x.d),
                     delay: delay_txt(x.dl),
                     live: veh.map(|o| o.v.num.clone()),
+                    vid: veh.map(|o| o.v.id.clone()),
                     acc: veh.map(|o| o.v.acc).unwrap_or(false),
                     quay: q,
                 })

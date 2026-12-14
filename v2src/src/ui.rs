@@ -102,6 +102,8 @@ pub struct Dep {
     pub hm: String,
     pub delay: Option<(String, &'static str)>,
     pub live: Option<String>,
+    /// identifiant du véhicule en direct (toucher la rangée ouvre son suivi)
+    pub vid: Option<String>,
     pub acc: bool,
     pub quay: usize,
 }

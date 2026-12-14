@@ -291,6 +291,9 @@ fn StopBody(sv: Memo<Option<StopView>>) -> impl IntoView {
                                         let cls = vd.map(|x| x.0).unwrap_or("");
                                         view! {
                                             <li style=format!("--k:{k}") class=cls class:rt=d.live.is_some()>
+                                                {match d.vid.clone() {
+                                                    // un départ en direct se touche : suivi du véhicule
+                                                    Some(id) => view! { <button class="sb-row" aria-label=format!("Suivre le {} vers {}", d.badge, d.head) on:click=move |_| app::select_vehicle(&id, true)>
                                                 <span class="sb-b" style=format!("--bg:{};--fg:{}", d.bg, d.fg)>{d.badge.clone()}</span>
                                                 <span class="sb-h">
                                                     <b>{d.head.clone()}</b>
@@ -301,6 +304,20 @@ fn StopBody(sv: Memo<Option<StopView>>) -> impl IntoView {
                                                     {vd.map(|(_, t)| view! { <em class="sb-vd">{t}</em> })}
                                                 </span>
                                                 <span class="sb-m" class:soon=soon>{if soon { view! { <b>"À quai"</b> }.into_any() } else { view! { <b>{d.mins.clone()}</b><i>"min"</i> }.into_any() }}</span>
+                                            <i class="sb-go-i" aria-hidden="true">"›"</i></button> }.into_any(),
+                                                    None => view! { <div class="sb-row">
+                                                <span class="sb-b" style=format!("--bg:{};--fg:{}", d.bg, d.fg)>{d.badge.clone()}</span>
+                                                <span class="sb-h">
+                                                    <b>{d.head.clone()}</b>
+                                                    <small>
+                                                        {match &d.live { Some(n) => format!("En direct · n° {n}{}", if d.acc { " · accessible" } else { "" }), None => format!("Prévu à {}", d.hm) }}
+                                                        {d.delay.clone().map(|(t, k)| view! { <span class=format!("dl {k}")>{format!(" · {t}")}</span> })}
+                                                    </small>
+                                                    {vd.map(|(_, t)| view! { <em class="sb-vd">{t}</em> })}
+                                                </span>
+                                                <span class="sb-m" class:soon=soon>{if soon { view! { <b>"À quai"</b> }.into_any() } else { view! { <b>{d.mins.clone()}</b><i>"min"</i> }.into_any() }}</span>
+                                            </div> }.into_any(),
+                                                }}
                                             </li>
                                         }
                                     }}/>
