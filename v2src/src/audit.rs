@@ -349,3 +349,17 @@ fn serde_wasm_bindgen_like(p: (f64, f64)) -> JsValue {
     a.push(&JsValue::from_f64(p.1));
     a.into()
 }
+
+/// Pourquoi un véhicule est marqué perturbé : arrêts sautés de sa course, alertes aiguës de sa ligne.
+#[wasm_bindgen]
+pub fn debug_disr(vid: &str) -> String {
+    app::with(|a| {
+        let now = js_sys::Date::now();
+        let Some(o) = a.fleet.v.get(vid) else { return String::new() };
+        let rk = o.v.rk.clone().unwrap_or_default();
+        let sk = a.rt.trips.get(&o.v.tk).map(|t| t.skipped.len());
+        let al: Vec<_> = a.rt.alerts_for(&[rk.clone()], &[], now).iter().filter(|x| x.acute(now)).map(|x| json!({"head": x.head, "eff": x.eff, "routes": x.routes.len(), "stops": x.stops.len()})).collect();
+        json!({"rk": rk, "tk": o.v.tk, "skipped": sk, "acute": al, "line_skips": a.rt.skp.get(&rk).map(|s| s.len())}).to_string()
+    })
+    .unwrap_or_default()
+}

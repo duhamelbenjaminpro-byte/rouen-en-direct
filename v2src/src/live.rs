@@ -334,7 +334,7 @@ impl Fleet {
     /// les heures de passage prévues en temps réel à ses prochains arrêts (vitesses entre arrêts, arrêts marqués),
     /// décalée du retard qu'il avait réellement au dernier relevé. Sans horaires, sa vitesse observée prend le relais.
     fn estimate(o: &mut Veh, net: &Net, rt: &Rt, sd: &mut HashMap<String, (f64, Vec<Option<f64>>)>, now: f64) -> Option<(f64, f64)> {
-        o.dis = o.v.rk.as_deref().map(|r| rt.disrupted(r, now) || crate::more::vehicle_detoured(r, &o.v.tk)).unwrap_or(true);
+        o.dis = o.v.rk.as_deref().map(|r| rt.trip_disrupted(r, &o.v.tk, now) || crate::more::vehicle_detoured(r, &o.v.tk)).unwrap_or(true);
         // course déviée : tracé officiel à l'approche et dans la déviation (ou hors du tracé habituel) ; ailleurs, calcul normal
         o.on_det = false;
         if let Some((g, sp)) = crate::detour::trip(&o.v.tk) {
@@ -350,7 +350,7 @@ impl Fleet {
         let (sh, gd) = (v.shape?, o.g_d?);
         // pas d'estimation sur une ligne perturbée, sauf pour une course à déviation officielle hors de sa déviation
         // (là, le tracé habituel est sûr ; rien n'est appris pour autant)
-        let blocked = o.dis && !(crate::detour::geo(&v.tk).is_some() && !v.rk.as_deref().map(|r| rt.disrupted(r, now) || crate::more::guessed(r)).unwrap_or(false));
+        let blocked = o.dis && !(crate::detour::geo(&v.tk).is_some() && !v.rk.as_deref().map(|r| rt.trip_disrupted(r, &v.tk, now) || crate::more::guessed(r)).unwrap_or(false));
         if v.ts <= 0.0 || now - v.ts > GPS_HOLD || blocked {
             return None;
         }

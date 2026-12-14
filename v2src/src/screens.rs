@@ -97,6 +97,25 @@ fn VehBody(vv: Memo<Option<VehView>>) -> impl IntoView {
     let next = Memo::new(move |_| vv.with(|v| v.as_ref().map(|v| v.next.clone()).unwrap_or_default()));
     let bead = Memo::new(move |_| vv.with(|v| v.as_ref().and_then(|v| v.bead)));
     let has_next = Memo::new(move |_| next.with(|n| !n.is_empty()));
+    let near = first.from.as_ref().map(|f| f.1).unwrap_or(false);
+    let from = first.from.as_ref().map(|f| f.0.clone());
+    let from2 = from.clone();
+    // la frise défile jusqu'à l'arrêt d'où l'on vient, s'il est plus loin
+    if from.is_some() {
+        let cb = wasm_bindgen::closure::Closure::once_into_js(|| {
+            let d = web_sys::window().and_then(|w| w.document());
+            if let (Some(el), Some(fr)) = (d.as_ref().and_then(|d| d.get_element_by_id("vs-from")), d.as_ref().and_then(|d| d.query_selector(".vs-frise").ok().flatten())) {
+                let off = el.get_bounding_client_rect().left() - fr.get_bounding_client_rect().left();
+                // déjà visible : on ne touche à rien (sinon l'accroche colle la frise au bord)
+                if off > fr.client_width() as f64 * 0.6 {
+                    fr.set_scroll_left(fr.scroll_left() + off as i32 - 40);
+                }
+            }
+        });
+        if let Some(w) = web_sys::window() {
+            let _ = w.set_timeout_with_callback_and_timeout_and_arguments_0(wasm_bindgen::JsCast::unchecked_ref(&cb), 700);
+        }
+    }
     view! {
         <div class="vs">
             <header class="vs-top glass">
@@ -113,13 +132,21 @@ fn VehBody(vv: Memo<Option<VehView>>) -> impl IntoView {
             {move || warn().map(|w| view! { <p class="vs-warn glass">{w}</p> })}
             <section class="vs-strip glass" aria-label="Prochains arrêts">
                 <div class="vs-meta">
-                    <span>{g(|v| v.at.clone())}</span>
+                    <span>{move || {
+                        let f = from2.clone();
+                        vv.with(|v| v.as_ref().map(|v| match f.as_deref().and_then(|f| v.next.iter().find(|n| n.name == f)) {
+                            Some(n) if near => format!("Passe près de toi à {} {}", n.name, n.inmin),
+                            Some(n) => format!("Arrive à ton arrêt {} {}", n.name, n.inmin),
+                            None => v.at.clone(),
+                        }).unwrap_or_default())
+                    }}</span>
                     <span class="vs-facts">
                         {g(|v| v.occ.clone())}
                         {move || vv.with(|v| v.as_ref().map(|v| v.acc).unwrap_or(false)).then(|| view! { <span class="vs-acc" title="Accessible en fauteuil">"Accessible"</span> })}
                     </span>
                 </div>
                 {move || {
+                    let from = from.clone();
                     if !has_next.get() {
                         let ready = vv.with(|v| v.as_ref().map(|v| v.rt_ready).unwrap_or(false));
                         return if ready { view! { <p class="vs-empty">"Pas d'horaires en direct pour cette course."</p> }.into_any() } else { view! { <crate::moments::Comet label="Horaires en direct en chargement"/> }.into_any() };
@@ -131,8 +158,11 @@ fn VehBody(vv: Memo<Option<VehView>>) -> impl IntoView {
                             </li>
                             <For each={move || next.get().into_iter().enumerate().collect::<Vec<_>>()} key={|(k, x): &(usize, crate::ui::NextStop)| (*k, x.i, x.hm.clone(), x.inmin.clone())} children={move |(k, x): (usize, crate::ui::NextStop)| {
                                 let i = x.i;
+                                let mine = from.as_deref() == Some(x.name.as_str());
+
                                 view! {
-                                    <li style=format!("--k:{k}")>
+                                    <li style=format!("--k:{k}") class:from=mine class:near={mine && near} id=if mine { "vs-from" } else { "" }>
+                                        {mine.then(|| view! { <em class="vs-mine">{if near { "Près de toi" } else { "Ton arrêt" }}</em> })}
                                         <button on:click=move |_| app::select_stop(i)>
                                             <i aria-hidden="true"></i>
                                             <b>{x.inmin.clone()}</b>
@@ -162,6 +192,7 @@ fn VehBody(vv: Memo<Option<VehView>>) -> impl IntoView {
 
 fn unreachable_veh() -> VehView {
     VehView {
+        from: None,
         bead: None,
         id: String::new(),
         line: String::new(),

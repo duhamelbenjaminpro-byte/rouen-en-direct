@@ -36,6 +36,9 @@ pub struct NextStop {
 
 #[derive(Clone, PartialEq, Debug)]
 pub struct VehView {
+    /// arrêt mis en avant sur la frise : celui du tableau d'où l'on vient (false),
+    /// ou à défaut l'arrêt à venir le plus proche de sa position (true)
+    pub from: Option<(String, bool)>,
     /// avancée vers le prochain arrêt (0 à 1) et secondes restantes
     pub bead: Option<(f64, f64)>,
     pub id: String,

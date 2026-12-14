@@ -274,6 +274,16 @@ impl Rt {
     }
 
     /// Ligne perturbée : les horaires ne sont plus fiables pour estimer les positions.
+    /// Ce véhicule-ci est-il perturbé ? Des arrêts sautés par d'autres courses de la ligne (déviation partielle)
+    /// ne le concernent pas : seuls ceux de sa propre course comptent, avec les alertes vives de la ligne.
+    /// La course elle-même quitte son tracé (arrêts sautés, déviation ou suppression aiguë sur sa ligne).
+    /// Un « service réduit » ou des retards (annonces de fin de service des fêtes, par ex.) ne changent pas
+    /// le chemin suivi : l'estimation reste valable.
+    pub fn trip_disrupted(&self, rk: &str, tk: &str, now: f64) -> bool {
+        self.trips.get(tk).map(|t| !t.skipped.is_empty()).unwrap_or(false)
+            || self.alerts_for(&[rk.to_string()], &[], now).iter().any(|a| matches!(a.eff, "Déviation" | "Pas de service") && a.acute(now))
+    }
+
     pub fn disrupted(&self, rk: &str, now: f64) -> bool {
         self.skp.get(rk).map(|s| !s.is_empty()).unwrap_or(false) || self.alerts_for(&[rk.to_string()], &[], now).iter().any(|a| a.acute(now))
     }
@@ -285,6 +295,16 @@ mod tests {
     const DAY: f64 = 86_400_000.0;
     fn al(eff: &'static str, n: usize, start: f64, end: f64) -> Alert {
         Alert { head: String::new(), desc: String::new(), eff, per: vec![(start, end)], routes: (0..n).map(|i| i.to_string()).collect(), stops: HashSet::new(), url: String::new() }
+    }
+
+    #[test]
+    fn service_reduit_ne_bloque_pas_l_estimation() {
+        let now = 100.0 * DAY;
+        let mut rt = Rt::default();
+        rt.alerts.push(al("Service réduit", 1, now - 3_600_000.0, now + 10.0 * DAY));
+        assert!(!rt.trip_disrupted("0", "x", now));
+        rt.alerts.push(al("Déviation", 1, now - 3_600_000.0, now + DAY));
+        assert!(rt.trip_disrupted("0", "x", now));
     }
     #[test]
     fn perturbation_ponctuelle_seulement() {

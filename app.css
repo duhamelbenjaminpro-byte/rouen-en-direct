@@ -744,3 +744,13 @@ button.sb-row{cursor:pointer;transition:background-color .16s var(--ease)}
 button.sb-row:hover{background:rgba(255,255,255,.04)}
 button.sb-row:active{background:rgba(255,255,255,.08)}
 .sb-go-i{flex:none;font-style:normal;font-size:22px;color:var(--b-dim);margin-left:-4px}
+/* l'arrêt d'où l'on suit ce véhicule */
+.vs-frise li.from button i{border-color:var(--btn);background:var(--btn);box-shadow:0 0 0 0 color-mix(in srgb,var(--btn) 60%,transparent);animation:vs-from 1.6s ease-out infinite}
+.vs-frise li.from b,.vs-frise li.from span{color:var(--btn)}
+.vs-mine{position:absolute;top:-16px;left:0;font-style:normal;font-size:var(--text-sm);font-weight:700;color:var(--btn);white-space:nowrap}
+.vs-frise{padding-top:20px}
+.vs-frise li.from{position:relative}
+@keyframes vs-from{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--btn) 60%,transparent)}100%{box-shadow:0 0 0 14px transparent}}
+@media(prefers-reduced-motion:reduce){.vs-frise li.from button i{animation:none}}
+.vs-frise li.from.near button i{background:transparent;border-width:3px;animation:none;box-shadow:none}
+.vs-frise li.from.near .vs-mine{font-weight:600}

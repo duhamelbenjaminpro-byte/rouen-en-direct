@@ -1,7 +1,7 @@
 /* Service worker : seul script imposé par le navigateur pour le hors-ligne (l'appli elle-même est en Rust/WebAssembly).
    Interface et données du réseau : le réseau d'abord, le cache si hors connexion. Données en direct : jamais en cache.
    Tuiles de la carte : gardées à part, d'une version à l'autre. */
-const C = 'rouen-rust-v14', T = 'rouen-tiles';
+const C = 'rouen-rust-v15', T = 'rouen-tiles';
 const SHELL = ['./', './index.html', './app.css', './pkg/rouen.js', './pkg/rouen_bg.wasm', './data/d.json', './data/tt.json', './data/proteges.json',
   './manifest.webmanifest', './icon-192.png', './icon-512.png',
   './img/bus.webp', './img/teor.webp', './img/tram.webp', './img/abribus.webp', './img/station-tram.webp', './img/station-cyclic.webp',

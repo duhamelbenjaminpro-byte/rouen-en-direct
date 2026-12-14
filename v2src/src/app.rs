@@ -610,6 +610,18 @@ fn build_sprites(a: &mut App, e: &mut Engine) {
             push(&mut screen, (lx as f32, ly as f32), (sl.w, sl.h), 0.0, sl.uv, [al; 4], 0.0);
         }
     }
+    // suivi ouvert depuis un tableau de départs : l'arrêt de départ pulse sur la carte
+    if let (Some(_), Some(i)) = (&a.sel_veh, a.back_stop) {
+        if let Some(p) = e.px(a.net.s[i].1, a.net.s[i].2) {
+            let acc = [0x2f as f32 / 255.0, 0x6b as f32 / 255.0, 1.0];
+            let k = if reduce_motion() { 0.0 } else { ((wall() % 1600.0) / 1600.0) as f32 };
+            let r = 16.0 + 30.0 * k;
+            let al = 0.55 * (1.0 - k);
+            push(&mut screen, (p.0 as f32, p.1 as f32), (r, r), 0.0, [0.0; 4], [acc[0] * al, acc[1] * al, acc[2] * al, al], 5.0);
+            push(&mut screen, (p.0 as f32, p.1 as f32), (15.0, 15.0), 0.0, [0.0; 4], [acc[0], acc[1], acc[2], 1.0], 5.0);
+            e.dirty = true;
+        }
+    }
     // plan du réseau : numéros de ligne posés sur les tracés (2 par ligne au plus, sans chevauchement)
     if a.plan {
         let mut boxes: Vec<[f64; 4]> = a.stop_boxes.clone();
@@ -1288,7 +1300,7 @@ pub fn refresh_sheet(a: &mut App) {
         }).unwrap_or_default();
         // course déviée avec tracé officiel : elle avance sur ce tracé (ce n'est pas « sans estimation »)
         let on_detour = o.on_det;
-        let disr = !on_detour && crate::detour::geo(&o.v.tk).is_none() && o.v.rk.as_deref().map(|rk| a.rt.disrupted(rk, now) || crate::more::guessed(rk)).unwrap_or(false);
+        let disr = !on_detour && crate::detour::geo(&o.v.tk).is_none() && o.v.rk.as_deref().map(|rk| a.rt.trip_disrupted(rk, &o.v.tk, now) || crate::more::guessed(rk)).unwrap_or(false);
         // perle entre l'arrêt quitté et le prochain (arrondie pour ne pas reconstruire la fiche à chaque image)
         let bead = a.rt.trips.get(&o.v.tk).and_then(|t| {
             let k = t.s.iter().position(|x| x.a > now - 30000.0)?;
@@ -1297,6 +1309,15 @@ pub fn refresh_sheet(a: &mut App) {
             (nx > pv && now < nx).then(|| ((((now - pv) / (nx - pv)).clamp(0.0, 1.0) * 20.0).round() / 20.0, ((nx - now) / 5000.0).round() * 5.0))
         });
         View::Veh(VehView {
+            // ouvert depuis un tableau : cet arrêt. Sinon, si on est localisé, l'arrêt à venir le plus proche de soi (800 m max)
+            from: a.back_stop.map(|i| (net.s[i].0.clone(), false)).or_else(|| {
+                let m = a.me?;
+                next.iter()
+                    .map(|n| (dist(m.lat, m.lon, net.s[n.i].1, net.s[n.i].2), n))
+                    .filter(|(d, _)| *d <= 800.0)
+                    .min_by(|x, y| x.0.total_cmp(&y.0))
+                    .map(|(_, n)| (n.name.clone(), true))
+            }),
             bead,
             id: o.v.id.clone(),
             line: r.map(|r| r.n.clone()).unwrap_or_else(|| "Hors service".into()),
