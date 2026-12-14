@@ -684,3 +684,14 @@ html:not([data-screen=route]):not([data-screen=trips]):not([data-screen=wallet])
 @keyframes pk-row{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @keyframes pk-ring{from{transform:scale(.3);opacity:1}to{transform:scale(1.4);opacity:0}}
 @media(prefers-reduced-motion:reduce){.pk,.pk li,.pk-ring{animation:none}}
+/* sorties : chaque écran part à sa façon */
+.leaving .vs-top{animation:vs-up-out .21s var(--ease) both}
+.leaving .vs-warn{animation:vs-up-out .18s var(--ease) both}
+.leaving .vs-strip{animation:vs-down-out .21s var(--ease) both}
+.leaving .sb-top{animation:sb-top-out .2s var(--ease) both}
+.leaving .sb-board{animation:vs-down-out .21s var(--ease) both}
+.leaving .bk{animation:bk-out .2s var(--ease) both}
+@keyframes vs-up-out{to{transform:translateY(-130%);opacity:0}}
+@keyframes vs-down-out{to{transform:translateY(100%)}}
+@keyframes sb-top-out{to{transform:translateY(-20px) scale(.98);opacity:0}}
+@keyframes bk-out{to{transform:translateY(20px) scale(.94);opacity:0}}

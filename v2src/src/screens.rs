@@ -26,9 +26,31 @@ fn wide() -> bool {
     web_sys::window().and_then(|w| w.inner_width().ok()).and_then(|v| v.as_f64()).unwrap_or(390.0) >= 900.0
 }
 
+/// Sortie animée : chaque écran joue sa propre animation de départ (feuille de style, `html.leaving`), puis on revient.
+pub fn leave() {
+    let reduce = web_sys::window().and_then(|w| w.match_media("(prefers-reduced-motion: reduce)").ok().flatten()).map(|m| m.matches()).unwrap_or(false);
+    let html = web_sys::window().and_then(|w| w.document()).and_then(|d| d.document_element());
+    if reduce || html.as_ref().map(|h| h.class_list().contains("leaving")).unwrap_or(false) {
+        app::back();
+        return;
+    }
+    if let Some(h) = &html {
+        let _ = h.class_list().add_1("leaving");
+    }
+    let cb = wasm_bindgen::closure::Closure::once_into_js(move || {
+        app::back();
+        if let Some(h) = web_sys::window().and_then(|w| w.document()).and_then(|d| d.document_element()) {
+            let _ = h.class_list().remove_1("leaving");
+        }
+    });
+    if let Some(w) = web_sys::window() {
+        let _ = w.set_timeout_with_callback_and_timeout_and_arguments_0(wasm_bindgen::JsCast::unchecked_ref(&cb), 210);
+    }
+}
+
 fn back_btn(label: &'static str, cls: &'static str) -> impl IntoView {
     view! {
-        <button class=cls aria-label=label on:click=move |_| app::back()>
+        <button class=cls aria-label=label on:click=move |_| leave()>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
     }
