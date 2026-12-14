@@ -120,6 +120,8 @@ pub struct StopView {
     pub rt_ready: bool,
     pub alerts: Vec<AlertView>,
     pub sched: Vec<crate::timetable::Sched>,
+    /// d'ici : minutes de marche jusqu'à l'arrêt et marge réglée (si ta position est connue et l'arrêt à moins de 45 min)
+    pub reach: Option<(u32, u32)>,
 }
 
 #[derive(Clone, PartialEq, Debug)]

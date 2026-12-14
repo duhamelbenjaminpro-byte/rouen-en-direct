@@ -250,6 +250,12 @@ fn StopBody(sv: Memo<Option<StopView>>) -> impl IntoView {
                     }).collect_view()}
                     {first.access.then(|| view! { <span class="sb-acc">"Accessible en fauteuil"</span> })}
                 </div>
+                {move || sv.with(|v| v.as_ref().and_then(|v| v.reach)).map(|(w, mg)| view! {
+                    <p class="sb-reach">
+                        <span><b>{format!("{w} min")}</b>{format!(" à pied d'ici · marge {mg} min")}</span>
+                        <span class="sb-leg"><i class="ok"></i>"le temps"<i class="hurry"></i>"presse-toi"<i class="late"></i>"trop tard"</span>
+                    </p>
+                })}
                 {move || {
                     let (ds, sel) = dirs.get();
                     (!ds.is_empty()).then(|| {
@@ -274,8 +280,10 @@ fn StopBody(sv: Memo<Option<StopView>>) -> impl IntoView {
                                 <ul>
                                     <For each={move || deps.get().into_iter().enumerate().collect::<Vec<_>>()} key={|(k, d): &(usize, crate::ui::Dep)| (*k, d.badge.clone(), d.head.clone(), d.mins.clone(), d.hm.clone())} children={move |(k, d): (usize, crate::ui::Dep)| {
                                         let soon = d.mins == "0" || d.mins.starts_with('<');
+                                        let vd = verdict(mins_of(&d.mins), sv.with_untracked(|v| v.as_ref().and_then(|v| v.reach)));
+                                        let cls = vd.map(|x| x.0).unwrap_or("");
                                         view! {
-                                            <li style=format!("--k:{k}") class:rt=d.live.is_some()>
+                                            <li style=format!("--k:{k}") class=cls class:rt=d.live.is_some()>
                                                 <span class="sb-b" style=format!("--bg:{};--fg:{}", d.bg, d.fg)>{d.badge.clone()}</span>
                                                 <span class="sb-h">
                                                     <b>{d.head.clone()}</b>
@@ -283,6 +291,7 @@ fn StopBody(sv: Memo<Option<StopView>>) -> impl IntoView {
                                                         {match &d.live { Some(n) => format!("En direct · n° {n}{}", if d.acc { " · accessible" } else { "" }), None => format!("Prévu à {}", d.hm) }}
                                                         {d.delay.clone().map(|(t, k)| view! { <span class=format!("dl {k}")>{format!(" · {t}")}</span> })}
                                                     </small>
+                                                    {vd.map(|(_, t)| view! { <em class="sb-vd">{t}</em> })}
                                                 </span>
                                                 <span class="sb-m" class:soon=soon>{if soon { view! { <b>"À quai"</b> }.into_any() } else { view! { <b>{d.mins.clone()}</b><i>"min"</i> }.into_any() }}</span>
                                             </li>
@@ -295,8 +304,11 @@ fn StopBody(sv: Memo<Option<StopView>>) -> impl IntoView {
                         if !sched.is_empty() {
                             view! {
                                 <p class="sb-note">"Rien en direct pour l'instant. Départs prévus :"</p>
-                                <ul>{sched.into_iter().enumerate().map(|(k, x)| view! {
-                                    <li style=format!("--k:{k}")><span class="sb-b" style=format!("--bg:{};--fg:{}", x.bg, x.fg)>{x.badge}</span><span class="sb-h"><b>{x.head}</b></span><span class="sb-m"><b class="sm">{x.when}</b></span></li>
+                                <ul>{sched.into_iter().enumerate().map(|(k, x)| {
+                                    let vd = verdict(mins_until(&x.when), sv.with_untracked(|v| v.as_ref().and_then(|v| v.reach)));
+                                    view! {
+                                        <li style=format!("--k:{k}") class=vd.map(|x| x.0).unwrap_or("")><span class="sb-b" style=format!("--bg:{};--fg:{}", x.bg, x.fg)>{x.badge}</span><span class="sb-h"><b>{crate::app::clean_head(&x.head)}</b>{vd.map(|(_, t)| view! { <em class="sb-vd">{t}</em> })}</span><span class="sb-m"><b class="sm">{x.when}</b></span></li>
+                                    }
                                 }).collect_view()}</ul>
                             }.into_any()
                         } else if ready {
@@ -314,6 +326,36 @@ fn StopBody(sv: Memo<Option<StopView>>) -> impl IntoView {
         </div>
     }
     .into_any()
+}
+
+/// Peut-on l'avoir d'ici ? (classe, mot) selon minutes avant départ, marche et marge.
+fn verdict(mins: Option<i64>, reach: Option<(u32, u32)>) -> Option<(&'static str, &'static str)> {
+    let (m, (w, mg)) = (mins?, reach?);
+    let (w, mg) = (w as i64, mg as i64);
+    Some(if m < w {
+        ("late", "Trop tard d'ici")
+    } else if m < w + mg {
+        ("hurry", "Presse-toi")
+    } else {
+        ("ok", "Tu as le temps")
+    })
+}
+
+fn mins_of(s: &str) -> Option<i64> {
+    if s.starts_with('<') {
+        return Some(0);
+    }
+    s.parse().ok()
+}
+
+/// « 18:10 » aujourd'hui → minutes d'ici là (les horaires de demain ne sont pas jugés).
+fn mins_until(hm: &str) -> Option<i64> {
+    let (h, m) = hm.split_once(':')?;
+    let (h, m): (i64, i64) = (h.trim().parse().ok()?, m.trim().parse().ok()?);
+    let d = js_sys::Date::new_0();
+    let now = d.get_hours() as i64 * 60 + d.get_minutes() as i64;
+    let t = h * 60 + m;
+    (t >= now).then_some(t - now)
 }
 
 // ---------------------------------------------------------------- Lovélo

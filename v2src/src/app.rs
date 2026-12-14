@@ -1365,6 +1365,12 @@ pub fn refresh_sheet(a: &mut App) {
             rt_ready: a.rt.ok > 0.0,
             alerts: alert_views(a, &rks, &gr),
             sched: crate::timetable::next_sched(net, &gr, now, 4),
+            reach: a.me.and_then(|m| {
+                let (spd, mrg) = crate::plan::prefs();
+                let s0 = &net.s[i];
+                let w = (dist(m.lat, m.lon, s0.1, s0.2) * 1.3 / (spd / 3.6) / 60.0).ceil();
+                (w <= 45.0).then_some((w.max(1.0) as u32, mrg as u32))
+            }),
         })
     } else if let Some(k) = a.sel_line.as_ref() {
         let r = &net.r[k];
