@@ -363,3 +363,34 @@ pub fn debug_disr(vid: &str) -> String {
     })
     .unwrap_or_default()
 }
+
+#[wasm_bindgen]
+pub fn debug_guessed() -> String {
+    crate::more::guessed_dump()
+}
+
+/// Écart affiché/GPS par véhicule (m), les plus grands d'abord.
+#[wasm_bindgen]
+pub fn debug_gaps() -> String {
+    app::with(|a| {
+        let mut v: Vec<_> = a.fleet.v.values().filter(|o| o.v.rk.is_some() && wall() - o.v.ts < 90_000.0).map(|o| {
+            let n = o.v.rk.as_ref().and_then(|k| a.net.r.get(k)).map(|r| r.n.clone()).unwrap_or_default();
+            (dist(o.v.lat, o.v.lon, o.disp.0, o.disp.1).round(), o.v.id.clone(), n, a.rt.trips.get(&o.v.tk).map(|t| t.head.clone()).unwrap_or_default())
+        }).collect();
+        v.sort_by(|x, y| y.0.total_cmp(&x.0));
+        let n = v.len();
+        let med = if n > 0 { v[n / 2].0 } else { 0.0 };
+        json!({"n": n, "mediane": med, "pires": v.into_iter().take(8).collect::<Vec<_>>()}).to_string()
+    })
+    .unwrap_or_default()
+}
+
+/// Suivi d'un véhicule : âge du relevé, relevé GPS, position affichée, écart.
+#[wasm_bindgen]
+pub fn debug_track(vid: &str) -> String {
+    app::with(|a| {
+        let Some(o) = a.fleet.v.get(vid) else { return String::new() };
+        json!({"age": ((wall() - o.v.ts) / 1000.0).round(), "gps": [o.v.lat, o.v.lon], "disp": [o.disp.0, o.disp.1], "ecart": dist(o.v.lat, o.v.lon, o.disp.0, o.disp.1).round(), "tk": o.v.tk}).to_string()
+    })
+    .unwrap_or_default()
+}

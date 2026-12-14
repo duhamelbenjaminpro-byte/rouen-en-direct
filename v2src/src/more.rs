@@ -171,12 +171,17 @@ pub fn track_detours(a: &App) {
         // une ligne est déviée quand deux bus, ou un bus sur trois positions et 150 m, sortent du tracé
         let mut per: HashMap<String, Vec<Vec<(f64, f64)>>> = HashMap::new();
         let mut seen: HashMap<String, (usize, bool)> = HashMap::new();
+        // un bus immobile hors tracé (garé au dépôt en gardant son numéro de ligne) ne prouve rien :
+        // seuls comptent les bus qui roulent hors du tracé (150 m parcourus au moins)
         for t in d.values().filter(|t| t.pts.len() >= 2) {
+            let (f, l) = (t.pts[0], t.pts[t.pts.len() - 1]);
+            if dist(f.0, f.1, l.0, l.1) < 150.0 {
+                continue;
+            }
             per.entry(t.rk.clone()).or_default().push(t.pts.iter().map(|p| (p.0, p.1)).collect());
             let e = seen.entry(t.rk.clone()).or_insert((0, false));
             e.0 += 1;
-            let (f, l) = (t.pts[0], t.pts[t.pts.len() - 1]);
-            if t.pts.len() >= 3 && dist(f.0, f.1, l.0, l.1) >= 150.0 {
+            if t.pts.len() >= 3 {
                 e.1 = true;
             }
         }
@@ -446,4 +451,12 @@ pub fn tour_go(i: usize) {
 pub fn debug_board(id: String) {
     OB.with(|o| o.borrow_mut().veh = (!id.is_empty()).then_some(id));
     app::with(app::refresh_sheet);
+}
+
+/// Diagnostic : traces des bus jugés hors tracé, par ligne.
+pub fn guessed_dump() -> String {
+    let k = DETOURS.with(|d| d.borrow().keys().cloned().collect::<Vec<_>>().join(","));
+    k + "\n" + &DTR.with(|d| {
+        d.borrow().iter().map(|(id, t)| format!("{id} {} n={} {:?}", t.rk, t.pts.len(), t.pts.iter().map(|p| ((p.0 * 1e4).round() / 1e4, (p.1 * 1e4).round() / 1e4)).collect::<Vec<_>>())).collect::<Vec<_>>().join("\n")
+    })
 }

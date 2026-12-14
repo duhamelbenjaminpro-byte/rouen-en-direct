@@ -1295,14 +1295,14 @@ pub fn refresh_sheet(a: &mut App) {
             (_, Some(s)) => format!("Prochain arrêt : {s}"),
             _ => String::new(),
         };
-        let next: Vec<ui::NextStop> = a.rt.trips.get(&o.v.tk).map(|t| {
+        let next: Vec<ui::NextStop> = a.rt.trips.get(&o.v.tk).filter(|_| !o.no_trip).map(|t| {
             t.s.iter().filter(|x| x.a > now - 30000.0).take(10).map(|x| ui::NextStop { i: x.i, name: net.s[x.i].0.clone(), hm: hm(x.a), inmin: in_min(x.a) }).collect()
         }).unwrap_or_default();
         // course déviée avec tracé officiel : elle avance sur ce tracé (ce n'est pas « sans estimation »)
         let on_detour = o.on_det;
         let disr = !on_detour && crate::detour::geo(&o.v.tk).is_none() && o.v.rk.as_deref().map(|rk| a.rt.trip_disrupted(rk, &o.v.tk, now) || crate::more::guessed(rk)).unwrap_or(false);
         // perle entre l'arrêt quitté et le prochain (arrondie pour ne pas reconstruire la fiche à chaque image)
-        let bead = a.rt.trips.get(&o.v.tk).and_then(|t| {
+        let bead = a.rt.trips.get(&o.v.tk).filter(|_| !o.no_trip).and_then(|t| {
             let k = t.s.iter().position(|x| x.a > now - 30000.0)?;
             let nx = t.s[k].a;
             let pv = if k > 0 { t.s[k - 1].d } else { nx - 120_000.0 };

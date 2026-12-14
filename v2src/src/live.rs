@@ -34,6 +34,8 @@ struct Glide {
 
 pub struct Veh {
     pub v: Info,
+    /// sa course est aussi annoncée par un véhicule plus récent : pas d'horaires pour lui
+    pub no_trip: bool,
     pub disp: (f64, f64),
     tgt: (f64, f64),
     pub hd: Option<f64>,
@@ -214,13 +216,15 @@ pub struct Fleet {
 
 /// Au-delà de 3 min sans relevé GPS, le véhicule est montré là où il a été vu (rien n'est inventé plus loin).
 const GPS_HOLD: f64 = 180_000.0;
+/// vitesse maximale crédible en ville (54 km/h), TEOR et métro compris
+const VMAX: f64 = 15.0;
 
 impl Fleet {
     pub fn ingest(&mut self, list: Vec<Info>, net: &Net, now: f64) {
         let mut seen = std::collections::HashSet::new();
         for v in list {
             seen.insert(v.id.clone());
-            let o = self.v.entry(v.id.clone()).or_insert_with(|| Veh { disp: (v.lat, v.lon), tgt: (v.lat, v.lon), hd: v.bear, hd_disp: v.bear, gl: None, g_d: None, last_d: None, vobs: None, hist: Default::default(), dis: false, dk: None, dsp: None, dlast: None, jpre: None, mprev: None, on_det: false, v: Info { ts: -1.0, ..v.clone() } });
+            let o = self.v.entry(v.id.clone()).or_insert_with(|| Veh { no_trip: false, disp: (v.lat, v.lon), tgt: (v.lat, v.lon), hd: v.bear, hd_disp: v.bear, gl: None, g_d: None, last_d: None, vobs: None, hist: Default::default(), dis: false, dk: None, dsp: None, dlast: None, jpre: None, mprev: None, on_det: false, v: Info { ts: -1.0, ..v.clone() } });
             let new_fix = v.ts > 0.0 && o.v.ts != v.ts;
             let new_trip = o.v.tk != v.tk;
             if o.v.ts > 0.0 && new_fix {
@@ -359,7 +363,7 @@ impl Fleet {
         let el = ((now - v.ts) / 1000.0).max(0.0);
         // courbe distance/temps d'après les passages prévus : (instant, distance)
         let mut curve: Vec<(f64, f64)> = vec![];
-        if let Some(tu) = rt.trips.get(&v.tk) {
+        if let Some(tu) = rt.trips.get(&v.tk).filter(|_| !o.no_trip) {
             let k = format!("{}|{}", v.tk, sh);
             if sd.get(&k).map(|x| x.0 != rt.ts).unwrap_or(true) {
                 let mut f = 0.0;
@@ -392,6 +396,7 @@ impl Fleet {
             }
         }
         let vfb = o.vobs.filter(|x| *x > 0.5).unwrap_or(0.0);
+        let mut off_sched = false;
         let meth: u8 = if curve.len() >= 2 { 1 } else { 0 };
         let mut models = [gd; NM];
         let mut vcurve: Option<f64> = None;
@@ -429,7 +434,10 @@ impl Fleet {
                 t
             };
             // retard réel du véhicule sur ses horaires prévus, appliqué jusqu'à maintenant
-            let lag = (v.ts - tau).clamp(-180_000.0, 180_000.0);
+            // (au-delà de 3 min, le bus ne fait pas cette course-là : il finit la précédente ou il est mal rattaché)
+            let lag = v.ts - tau;
+            off_sched = lag.abs() > 180_000.0;
+            let lag = lag.clamp(-180_000.0, 180_000.0);
             models[2] = at(now - lag);
             // correction apprise de l'écart systématique du modèle sur cette ligne
             let b = v.rk.as_deref().map(|r| crate::learn::bias_s(r, now)).unwrap_or(0.0);
@@ -500,13 +508,13 @@ impl Fleet {
         }
         // retenu : moitié horaires (corrigés), moitié marche réelle (apprise si connue, sinon observée)
         let real = if kin.1 > 0 { kin.0 } else { models[1] };
-        d = if meth == 1 { 0.5 * d + 0.5 * real } else { real };
+        d = if meth == 1 && !off_sched { 0.5 * d + 0.5 * real } else { real };
         models[0] = d;
         for m in models.iter_mut() {
-            *m = m.max(gd).min(gd + 20.0 * el).min(len);
+            *m = m.max(gd).min(gd + VMAX * el).min(len);
         }
-        // garde-fous : jamais en arrière du relevé, jamais plus vite que 20 m/s, pas au-delà du terminus
-        d = d.max(gd).min(gd + 20.0 * el).min(len);
+        // garde-fous : jamais en arrière du relevé, jamais plus vite que VMAX, pas au-delà du terminus
+        d = d.max(gd).min(gd + VMAX * el).min(len);
         // la précision se mesure sur le modèle lui-même, pas sur l'affichage retenu
         o.hist.push_back((now, models));
         // affichage : jamais de recul visible ; si le modèle est revenu en arrière, le véhicule attend qu'il le rattrape
@@ -599,8 +607,24 @@ impl Fleet {
         if sd.len() > 600 {
             sd.clear();
         }
+        // une course annoncée par deux véhicules à la fois (relevé périmé, prise de service anticipée) :
+        // ses horaires ne valent que pour le relevé le plus récent, l'autre roule sur sa vitesse réelle
+        let mut owner: HashMap<&str, (&str, f64)> = HashMap::new();
+        if recalc {
+            for o in self.v.values() {
+                if o.v.tk.is_empty() {
+                    continue;
+                }
+                let e = owner.entry(o.v.tk.as_str()).or_insert((o.v.id.as_str(), o.v.ts));
+                if o.v.ts > e.1 {
+                    *e = (o.v.id.as_str(), o.v.ts);
+                }
+            }
+        }
+        let shared: std::collections::HashSet<String> = self.v.values().filter(|o| owner.get(o.v.tk.as_str()).map(|w| w.0 != o.v.id).unwrap_or(false)).map(|o| o.v.id.clone()).collect();
         for o in self.v.values_mut() {
             if recalc {
+                o.no_trip = shared.contains(&o.v.id);
                 let mut on_shape = false;
                 let mut t = (o.v.lat, o.v.lon);
                 if let Some(e) = Self::estimate(o, net, rt, sd, now) {
