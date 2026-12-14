@@ -115,6 +115,8 @@ pub struct StopView {
     pub access: bool,
     pub fav: bool,
     pub dirs: Vec<String>,
+    /// lignes allant vers chaque destination de `dirs` : (numéro, fond, texte)
+    pub dir_lines: Vec<Vec<(String, String, String)>>,
     pub dir_sel: Option<String>,
     pub deps: Vec<Dep>,
     pub rt_ready: bool,

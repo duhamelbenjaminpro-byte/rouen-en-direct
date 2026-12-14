@@ -227,7 +227,7 @@ fn StopBody(sv: Memo<Option<StopView>>) -> impl IntoView {
     let fav = move || sv.with(|v| v.as_ref().map(|v| v.fav).unwrap_or(false));
     let deps = Memo::new(move |_| sv.with(|v| v.as_ref().map(|v| v.deps.clone()).unwrap_or_default()));
     let has_deps = Memo::new(move |_| deps.with(|d| !d.is_empty()));
-    let dirs = Memo::new(move |_| sv.with(|v| v.as_ref().map(|v| (v.dirs.clone(), v.dir_sel.clone())).unwrap_or_default()));
+    let dirs = Memo::new(move |_| sv.with(|v| v.as_ref().map(|v| (v.dirs.clone(), v.dir_sel.clone(), v.dir_lines.clone())).unwrap_or_default()));
     view! {
         <div class="sb">
             <header class="sb-top glass">
@@ -257,17 +257,24 @@ fn StopBody(sv: Memo<Option<StopView>>) -> impl IntoView {
                     </p>
                 })}
                 {move || {
-                    let (ds, sel) = dirs.get();
+                    let (ds, sel, dl) = dirs.get();
                     (!ds.is_empty()).then(|| {
                         let all = sel.is_none();
                         let n0 = first.name.clone();
                         view! {
                             <div class="sb-dirs" role="group" aria-label="Sens">
                                 <button class:on=all aria-pressed=all.to_string() on:click={ let n = n0.clone(); move |_| app::set_dir(&n, None) }>"Tous"</button>
-                                {ds.into_iter().map(|d| {
+                                {ds.into_iter().enumerate().map(|(k, d)| {
                                     let on = sel.as_deref() == Some(d.as_str());
                                     let (n, d2) = (n0.clone(), d.clone());
-                                    view! { <button class:on=on aria-pressed=on.to_string() on:click=move |_| app::set_dir(&n, Some(d2.clone()))>{format!("Vers {d}")}</button> }
+                                    let ls = dl.get(k).cloned().unwrap_or_default();
+                                    let lbl = format!("{} vers {d}", ls.iter().map(|l| l.0.clone()).collect::<Vec<_>>().join(", "));
+                                    view! {
+                                        <button class:on=on aria-pressed=on.to_string() aria-label=lbl on:click=move |_| app::set_dir(&n, Some(d2.clone()))>
+                                            {ls.into_iter().map(|(nm, bg, fg)| view! { <span class="sb-dl" style=format!("--bg:{bg};--fg:{fg}")>{nm}</span> }).collect_view()}
+                                            <span>{d.clone()}</span>
+                                        </button>
+                                    }
                                 }).collect_view()}
                             </div>
                         }
@@ -317,11 +324,16 @@ fn StopBody(sv: Memo<Option<StopView>>) -> impl IntoView {
                             view! { <crate::moments::Comet label="Départs en chargement"/> }.into_any()
                         }
                     }}
+                    // infos trafic repliées sous les départs : les horaires d'abord
+                    {move || {
+                        let al = sv.with(|v| v.as_ref().map(|v| v.alerts.clone()).unwrap_or_default());
+                        (!al.is_empty()).then(|| {
+                            let n = al.len();
+                            view! { <details class="sb-alerts"><summary>{if n > 1 { format!("{n} infos trafic") } else { "1 info trafic".to_string() }}</summary><Alerts list=al/></details> }
+                        })
+                    }}
                 </div>
-                {move || {
-                    let al = sv.with(|v| v.as_ref().map(|v| v.alerts.clone()).unwrap_or_default());
-                    (!al.is_empty()).then(|| view! { <div class="sb-alerts"><Alerts list=al/></div> })
-                }}
+
             </section>
         </div>
     }

@@ -1321,12 +1321,34 @@ pub fn refresh_sheet(a: &mut App) {
         let name = net.s[i].0.clone();
         let board = a.rt.board(&gr, now);
         let mut dirs: Vec<String> = vec![];
+        // pour chaque destination, les lignes qui y vont (pastilles dans le choix du sens)
+        let mut dir_lines: Vec<Vec<(String, String, String)>> = vec![];
         for (t, _, _) in &board {
             let h = clean_head(&t.head);
-            if !h.is_empty() && !dirs.contains(&h) {
-                dirs.push(h);
+            if h.is_empty() {
+                continue;
+            }
+            let pos = match dirs.iter().position(|d| *d == h) {
+                Some(p) => p,
+                None => {
+                    dirs.push(h);
+                    dir_lines.push(vec![]);
+                    dirs.len() - 1
+                }
+            };
+            if let Some(r) = net.r.get(&t.rk) {
+                if !dir_lines[pos].iter().any(|x| x.0 == r.n) {
+                    let c = crate::data::hex(&r.c);
+                    let f = crate::data::txt(r);
+                    dir_lines[pos].push((r.n.clone(), format!("#{:02x}{:02x}{:02x}", c[0], c[1], c[2]), format!("#{:02x}{:02x}{:02x}", f[0], f[1], f[2])));
+                }
             }
         }
+        // rangées par ligne : les destinations d'une même ligne côte à côte
+        let mut order: Vec<usize> = (0..dirs.len()).collect();
+        order.sort_by(|&x, &y| dir_lines[x].first().map(|l| l.0.clone()).cmp(&dir_lines[y].first().map(|l| l.0.clone())));
+        let dirs: Vec<String> = order.iter().map(|&k| dirs[k].clone()).collect();
+        let dir_lines: Vec<Vec<(String, String, String)>> = order.iter().map(|&k| dir_lines[k].clone()).collect();
         let dsel = a.dir_sel.get(&name).filter(|d| dirs.contains(d)).cloned();
         let deps: Vec<ui::Dep> = board
             .into_iter()
@@ -1359,6 +1381,7 @@ pub fn refresh_sheet(a: &mut App) {
             lines,
             img,
             access: gr.iter().any(|g| net.wa.contains(g)),
+            dir_lines: if dirs.len() >= 2 { dir_lines } else { vec![] },
             dirs: if dirs.len() >= 2 { dirs } else { vec![] },
             dir_sel: dsel,
             deps,
