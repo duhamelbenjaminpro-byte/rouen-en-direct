@@ -312,9 +312,9 @@ pub fn debug_jumps() -> String {
 /// Point à l'écran (px CSS) d'un tracé de la ligne nommée, visible et hors des panneaux (essais du plan du réseau).
 #[wasm_bindgen]
 pub fn debug_line_px(name: &str) -> JsValue {
-    let pts: Vec<(f64, f64)> = app::with(|a| {
+    let (pts, vehs): (Vec<(f64, f64)>, Vec<(f64, f64)>) = app::with(|a| {
         let k = a.net.r.iter().find(|(_, r)| r.n == name).map(|(k, _)| k.clone())?;
-        Some(a.net.nb.iter().filter(|x| x.0 == k).flat_map(|x| x.1.clone()).collect::<Vec<_>>())
+        Some((a.net.nb.iter().filter(|x| x.0 == k).flat_map(|x| x.1.clone()).collect::<Vec<_>>(), a.fleet.v.values().map(|o| o.disp).collect()))
     })
     .flatten()
     .unwrap_or_default();
@@ -325,7 +325,9 @@ pub fn debug_line_px(name: &str) -> JsValue {
         let mut best: Option<(f64, (f64, f64))> = None;
         for q in &pts {
             if let Some(p) = e.px(q.0, q.1) {
-                if p.0 > 40.0 && p.0 < w - 90.0 && p.1 > e.pad_top + 40.0 && p.1 < h - e.pad_bottom - 40.0 {
+                // loin des véhicules (ils passent avant les tracés au toucher)
+                let clear = vehs.iter().filter_map(|v| e.px(v.0, v.1)).all(|q| (q.0 - p.0).hypot(q.1 - p.1) > 60.0);
+                if clear && p.0 > 40.0 && p.0 < w - 90.0 && p.1 > e.pad_top + 40.0 && p.1 < h - e.pad_bottom - 40.0 {
                     let d = (p.0 - w / 2.0).hypot(p.1 - h / 2.0);
                     if best.map_or(true, |b| d < b.0) {
                         best = Some((d, p));

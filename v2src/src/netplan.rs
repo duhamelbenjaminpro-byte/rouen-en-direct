@@ -61,7 +61,7 @@ pub fn np() -> Option<Np> {
 
 pub fn chip(net: &Net, k: &str) -> Option<Chip> {
     let r = net.r.get(k)?;
-    Some(Chip { key: k.to_string(), name: r.n.clone(), bg: format!("#{}", r.c), fg: format!("#{}", r.tc) })
+    Some(Chip { key: k.to_string(), name: r.n.clone(), bg: format!("#{}", r.c), fg: { let t = crate::data::txt(r); format!("#{:02x}{:02x}{:02x}", t[0], t[1], t[2]) } })
 }
 
 /// Lignes (hors scolaires) qui desservent chaque nom d'arrêt.

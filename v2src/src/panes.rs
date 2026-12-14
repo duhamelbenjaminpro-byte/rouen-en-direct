@@ -596,7 +596,7 @@ pub fn TicketsPane() -> impl IntoView {
                 <ul class="wl-cards">
                     {[("V1", "1 voyage", "valable 1 h", "#2f6bff"), ("J1", "Pass 24 heures", "voyages illimités", "#e4572e"), ("E1", "1 voyage Elbeuf", "valable 1 h", "#13a089")].into_iter().enumerate().map(|(k, (c, d, sub, col))| view! {
                         <li style=format!("--k:{k};--c:{col}")>
-                            <a class="wl-card" href=sms(c) aria-label=format!("{d}, {sub} : envoyer {c} au 93000")>
+                            <a class="wl-card" href=sms(c)>
                                 <span class="wl-code">{c}</span>
                                 <span class="wl-name">{d}</span>
                                 <span class="wl-sub">{sub}</span>

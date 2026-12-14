@@ -630,7 +630,7 @@ fn build_sprites(a: &mut App, e: &mut Engine) {
                     }
                     let c = hex(&r.c);
                     let bg = format!("#{:02x}{:02x}{:02x}", c[0], c[1], c[2]);
-                    let fg = format!("#{}", r.tc);
+                    let fg = { let t = crate::data::txt(r); format!("#{:02x}{:02x}{:02x}", t[0], t[1], t[2]) };
                     let Some(sl) = e.atlas.badge(&r.n, &bg, &fg, ring) else { continue };
                     let b = [p.0 - sl.w as f64 / 2.0 - 3.0, p.1 - sl.h as f64 / 2.0 - 3.0, p.0 + sl.w as f64 / 2.0 + 3.0, p.1 + sl.h as f64 / 2.0 + 3.0];
                     if boxes.iter().any(|o| !(b[2] < o[0] || b[0] > o[2] || b[3] < o[1] || b[1] > o[3])) {
@@ -775,6 +775,7 @@ fn build_sprites(a: &mut App, e: &mut Engine) {
 // ---------- interactions ----------
 
 fn tap(e: &mut Engine, x: f64, y: f64) {
+    crate::peek::clear();
     let hit = with(|a| {
         // véhicule le plus proche du doigt
         let mut best: Option<(f64, String)> = None;
@@ -804,6 +805,42 @@ fn tap(e: &mut Engine, x: f64, y: f64) {
             }
             if let Some((_, i)) = bs {
                 return Some(Pick::Stop(i));
+            }
+        }
+        // carte habituelle : toucher un tracé dit quelles lignes passent là (bulle), après véhicules, arrêts, vélos et lieux
+        if !a.plan {
+            let mut hits: Vec<(f64, u8, String)> = vec![];
+            for (k, pts, _) in &a.net.nb {
+                let Some(r) = a.net.r.get(k) else { continue };
+                let g = crate::data::group(r);
+                let z = e.cam.zoom;
+                let structuring = matches!(g, crate::data::Group::Metro | crate::data::Group::Teor | crate::data::Group::Fast);
+                // mêmes règles que le dessin : ce qui n'est pas à l'écran ne se touche pas
+                if !crate::extras::line_shown(k, &a.fav_lines) || !(structuring || (z >= 12.8 && g != crate::data::Group::School) || z >= 14.5) {
+                    continue;
+                }
+                let sp: Vec<(f64, f64)> = pts.iter().filter_map(|q| e.px(q.0, q.1)).collect();
+                for w in sp.windows(2) {
+                    let (ax, ay, bx, by) = (w[0].0, w[0].1, w[1].0, w[1].1);
+                    if (ax.min(bx) - x > 20.0) || (x - ax.max(bx) > 20.0) || (ay.min(by) - y > 20.0) || (y - ay.max(by) > 20.0) {
+                        continue;
+                    }
+                    let (dx, dy) = (bx - ax, by - ay);
+                    let l2 = (dx * dx + dy * dy).max(1e-9);
+                    let t = (((x - ax) * dx + (y - ay) * dy) / l2).clamp(0.0, 1.0);
+                    let d = (ax + t * dx - x).hypot(ay + t * dy - y);
+                    if d < 18.0 {
+                        match hits.iter_mut().find(|h| h.2 == *k) {
+                            Some(h) => h.0 = h.0.min(d),
+                            None => hits.push((d, g as u8, k.clone())),
+                        }
+                    }
+                }
+            }
+            if !hits.is_empty() {
+                hits.sort_by(|p, q| (p.1, p.0 as i64).cmp(&(q.1, q.0 as i64)));
+                hits.truncate(5);
+                return Some(Pick::Lines(hits.into_iter().map(|h| h.2).collect()));
             }
         }
         // plan du réseau : toucher un tracé met sa ligne en avant
@@ -863,6 +900,9 @@ fn tap(e: &mut Engine, x: f64, y: f64) {
         Some(Pick::Veh(id)) => select_vehicle(&id, false),
         Some(Pick::Stop(i)) => select_stop(i),
         Some(Pick::Line(k)) => select_line(&k),
+        Some(Pick::Lines(ks)) => {
+            with(|a| crate::peek::show(&a.net, &ks, x, y));
+        }
         Some(Pick::Bike(id)) => select_bike(&id),
         Some(Pick::Place(name, lat, lon)) => go_to(crate::plan::Pt { label: name, lat, lon, me: false }),
         _ => {
@@ -878,6 +918,7 @@ enum Pick {
     Veh(String),
     Stop(usize),
     Line(String),
+    Lines(Vec<String>),
     Bike(String),
     Place(String, f64, f64),
     None,

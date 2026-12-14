@@ -186,7 +186,8 @@ pub fn build(net: &Net, z: f64, shown: &dyn Fn(&str) -> bool, st: &Style) -> (Ve
         let mut pieces = vec![];
         let mut s0: Option<usize> = None;
         for j in 0..n - 1 {
-            let ok = seg.get(j).map(|x| x.0 >= 0).unwrap_or(false);
+            // hors réseau groupé : dessiné sans décalage, sauf un saut (> 400 m) entre deux morceaux
+            let ok = seg.get(j).map(|x| x.0 >= 0).unwrap_or(false) || crate::data::dist(pts[j].0, pts[j].1, pts[j + 1].0, pts[j + 1].1) < 400.0;
             if ok && s0.is_none() {
                 s0 = Some(j);
             }

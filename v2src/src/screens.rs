@@ -245,7 +245,7 @@ fn StopBody(sv: Memo<Option<StopView>>) -> impl IntoView {
                         }
                     })
                 }}
-                <div class="sb-rows">
+                <div class="sb-rows" tabindex="0" aria-label="Liste des départs">
                     {move || {
                         if has_deps.get() {
                             return view! {

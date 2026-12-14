@@ -822,6 +822,7 @@ pub fn App() -> impl IntoView {
         <crate::screens::BikeScreen view=u.view/>
         <crate::panes::TabBar tab=u.tab/>
         <crate::netplan::NetPlan/>
+        <crate::peek::LinePeek/>
         <crate::panes::NavBanner nav=u.nav/>
         <crate::panes::TourOverlay tour=u.tour/>
         <Show when=move || u.toast.get().is_some()>

@@ -98,6 +98,30 @@ impl Net {
         for (i, s) in r.s.iter().enumerate() {
             by_name.entry(s.0.clone()).or_default().push(i);
         }
+        // lignes absentes du réseau groupé (scolaires, Filo'r, lignes d'autres exploitants) : tracées d'après leurs parcours
+        let mut nb: Vec<(String, Vec<(f64, f64)>, Vec<(i64, bool)>)> = nb;
+        let have: std::collections::HashSet<String> = nb.iter().map(|x| x.0.clone()).collect();
+        for (k, rt) in &r.r {
+            if have.contains(k) {
+                continue;
+            }
+            let mut seen: Vec<(i64, i64, usize)> = vec![];
+            for &si in &rt.s {
+                let Some(e) = r.sh.get(si) else { continue };
+                let pts = dec(e);
+                if pts.len() < 2 {
+                    continue;
+                }
+                // un parcours déjà dessiné dans l'autre sens n'est pas repris
+                let sig = ((pts[0].0 * 1e3) as i64 + (pts[pts.len() - 1].0 * 1e3) as i64, (pts[0].1 * 1e3) as i64 + (pts[pts.len() - 1].1 * 1e3) as i64, pts.len() / 20);
+                if seen.contains(&sig) {
+                    continue;
+                }
+                seen.push(sig);
+                let n = pts.len();
+                nb.push((k.clone(), pts, vec![(-1, false); n - 1]));
+            }
+        }
         Ok(Net { r: r.r, sh: r.sh, geo, hd: r.hd, t: r.t, s: r.s, sid: r.sid, wa: r.wa, nb_b: r.nb_b, nb, by_name })
     }
 
