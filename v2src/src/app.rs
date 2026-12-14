@@ -971,6 +971,15 @@ pub fn plan_stop(i: usize) {
 
 pub fn select_line(k: &str) {
     unfollow_me();
+    // une ligne s'ouvre toujours dans le plan du réseau, son écran à elle
+    let entering = with(|a| !a.plan).unwrap_or(false);
+    if entering {
+        with(|a| a.plan = true);
+        ui::set_netplan(true);
+        if let Some(n) = crate::netplan::np() {
+            leptos::prelude::Set::set(&n.on, true);
+        }
+    }
     with(|a| {
         a.line_dir = 0;
         a.sel_line = Some(k.to_string());

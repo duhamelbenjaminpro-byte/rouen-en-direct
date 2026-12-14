@@ -15,6 +15,7 @@ pub mod mvt;
 pub mod extras;
 pub mod net;
 pub mod netplan;
+pub mod screens;
 pub mod panes;
 pub mod store;
 pub mod plan;

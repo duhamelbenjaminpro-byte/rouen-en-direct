@@ -258,7 +258,7 @@ pub enum View {
 #[derive(Clone, Copy)]
 pub(crate) struct Ui {
     status: RwSignal<(String, String)>,
-    view: RwSignal<View>,
+    pub view: RwSignal<View>,
     lines: RwSignal<Vec<LineRow>>,
     toast: RwSignal<Option<(String, crate::moments::Mk)>>,
     pulse: RwSignal<u32>,
@@ -482,7 +482,7 @@ pub fn Badge(name: String, bg: String, fg: String) -> impl IntoView {
 }
 
 #[component]
-fn Alerts(list: Vec<AlertView>) -> impl IntoView {
+pub(crate) fn Alerts(list: Vec<AlertView>) -> impl IntoView {
     (!list.is_empty()).then(|| {
         let n = list.len();
         view! {
@@ -522,18 +522,8 @@ fn Mini(d: MiniDep) -> impl IntoView {
 
 #[component]
 fn Home(lines: RwSignal<Vec<LineRow>>, h: HomeView) -> impl IntoView {
-    let groups = move || {
-        let l = lines.get();
-        let mut out: Vec<(Group, Vec<LineRow>)> = vec![];
-        for r in l {
-            match out.last_mut() {
-                Some((g, v)) if *g == r.group => v.push(r),
-                _ => out.push((r.group, vec![r])),
-            }
-        }
-        out
-    };
     let near = h.near.clone();
+    let near_missing = near.is_none();
     let board = h.board.clone();
     let favs = h.favs.clone();
     let fl = h.fav_lines.clone();
@@ -591,35 +581,24 @@ fn Home(lines: RwSignal<Vec<LineRow>>, h: HomeView) -> impl IntoView {
                     }).collect_view()}
                 </section>
             })}
-            <h2 class="sp">"Lignes"</h2>
-            {move || {
-                groups()
-                    .into_iter()
-                    .map(|(g, rows)| {
-                        view! {
-                            <section class="grp">
-                                <h3>{g.label()}</h3>
-                                <ul class="rows">
-                                    {rows
-                                        .into_iter()
-                                        .map(|r| {
-                                            let k = r.key.clone();
-                                            view! {
-                                                <li>
-                                                    <button class="row" on:click=move |_| app::select_line(&k)>
-                                                        <Badge name=r.name.clone() bg=r.bg.clone() fg=r.fg.clone()/>
-                                                        <span class="lbl">{r.label.clone()}</span>
-                                                    </button>
-                                                </li>
-                                            }
-                                        })
-                                        .collect_view()}
-                                </ul>
-                            </section>
-                        }
-                    })
-                    .collect_view()
-            }}
+            {near_missing.then(|| view! {
+                <button class="hm-near" on:click=move |_| app::locate(true)>
+                    <span class="hm-radar" aria-hidden="true"><i></i><i></i><b></b></span>
+                    <span><b>"Ce qui part autour de toi"</b><small>"Touche pour partager ta position : arrêts à pied et prochains départs."</small></span>
+                </button>
+            })}
+            // toutes les lignes vivent dans le plan du réseau : une seule porte d'entrée, à elle
+            <button class="hm-plan" on:click=move |_| app::toggle_plan()>
+                <svg viewBox="0 0 120 64" aria-hidden="true">
+                    <path d="M6 50 C30 50 34 14 60 14 S96 30 114 10" stroke="#e3051b" />
+                    <path d="M6 14 C26 14 40 40 62 40 S100 52 114 52" stroke="#00965e" />
+                    <path d="M60 4 C58 22 64 40 58 60" stroke="#1d3e8a" />
+                    <path d="M10 32 H110" stroke="#f39200" />
+                    <circle cx="60" cy="14" r="4"/><circle cx="62" cy="40" r="4"/><circle cx="60" cy="32" r="4"/>
+                </svg>
+                <span><b>"Plan du réseau"</b><small>{move || format!("{} lignes, tous leurs arrêts et correspondances", lines.with(|l| l.len()))}</small></span>
+                <i aria-hidden="true">"›"</i>
+            </button>
         </div>
     }
 }
@@ -635,220 +614,12 @@ pub fn Back(label: &'static str) -> impl IntoView {
 }
 
 #[component]
-fn Star(on: bool, label: &'static str, f: Box<dyn Fn() + 'static>, #[prop(optional)] icon: bool) -> impl IntoView {
+pub(crate) fn Star(on: bool, label: &'static str, f: Box<dyn Fn() + 'static>, #[prop(optional)] icon: bool) -> impl IntoView {
     view! {
         <button class="star" class:icon=icon class:on=on class:pop=on && app::just_toggled() aria-pressed=on.to_string() aria-label=if icon { Some(if on { "Retirer des favoris" } else { label }) } else { None } on:click=move |_| f()>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path class="rays" d="M12 .8v1.6M12 21.6v1.6M.8 12h1.6M21.6 12h1.6M3.6 3.6l1.1 1.1M19.3 19.3l1.1 1.1M20.4 3.6l-1.1 1.1M4.7 19.3l-1.1 1.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" fill=if on { "currentColor" } else { "none" } stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
             {(!icon).then(|| if on { "Favori" } else { label })}
         </button>
-    }
-}
-
-#[component]
-fn LinePane(v: LineView) -> impl IntoView {
-    let count = match v.count {
-        0 => "Aucun véhicule en service en ce moment".to_string(),
-        1 => "1 véhicule en service".to_string(),
-        n => format!("{n} véhicules en service"),
-    };
-    let k = v.key.clone();
-    let k2 = v.key.clone();
-    view! {
-        <div class="pane">
-            <Back label="Toutes les lignes"/>
-            <div class="hero">
-                <img class="illu" src=format!("img/{}.webp", v.kind_img) alt="" width="512" height="340"/>
-            </div>
-            <div class="title">
-                <Badge name=v.name.clone() bg=v.bg.clone() fg=v.fg.clone()/>
-                <h2>{v.label.clone()}</h2>
-            </div>
-            <div class="acts">
-                <Star on=v.fav label="Ajouter à mes lignes" f=Box::new(move || app::toggle_fav_line(&k))/>
-                <button class="eye" class:on=v.hidden aria-pressed=v.hidden.to_string() on:click=move |_| {
-                    let k3 = k2.clone();
-                    crate::extras::set_cfg(move |c| if let Some(i) = c.hide.iter().position(|h| *h == k3) { c.hide.remove(i); } else { c.hide.push(k3); });
-                    app::with(app::refresh_sheet);
-                    refresh_personal();
-                }>{if v.hidden { "Afficher sur la carte" } else { "Masquer sur la carte" }}</button>
-            </div>
-            {(v.detour == 2).then(|| view! { <p class="warn">"Déviation annoncée par le réseau sur certaines courses : le tracé suivi est en pointillés orange sur la carte, et des arrêts sont remplacés par des arrêts provisoires."</p> })}
-            {(v.detour == 1).then(|| view! { <p class="warn">"Déviation probable : des bus de cette ligne passent hors de leur tracé habituel (pointillés orange sur la carte). Certains arrêts peuvent ne pas être desservis."</p> })}
-            <Alerts list=v.alerts.clone()/>
-            <h3>{count}</h3>
-            {(v.dirs.len() >= 2).then(|| {
-                let dir = v.dir;
-                view! {
-                    <div class="seg scrollx" role="group" aria-label="Sens">
-                        {v.dirs.iter().enumerate().map(|(i, d)| view! {
-                            <button class:on=i == dir aria-pressed=(i == dir).to_string() on:click=move |_| app::set_line_dir(i)>{format!("Vers {d}")}</button>
-                        }).collect_view()}
-                    </div>
-                }
-            })}
-            <ol class="diagram" style=format!("--lc:{};--lf:{}", v.bg, v.fg)>
-                {v.stops.into_iter().map(|st| {
-                    let i = st.i;
-                    let has = !st.veh.is_empty();
-                    view! {
-                        <li class:has=has>
-                            <button class="stopname" on:click=move |_| app::select_stop(i)>{st.name.clone()}</button>
-                            {st.veh.into_iter().map(|(id, num)| {
-                                let id2 = id.clone();
-                                let lbl = format!("Véhicule n° {num}");
-                                view! { <button class="vbub" aria-label=lbl on:click=move |_| app::select_vehicle(&id2, true)>
-                                    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3.5" width="14" height="15" rx="3"/><path d="M5 11h14M8 18.5V21M16 18.5V21"/><circle cx="8.5" cy="14.8" r=".9"/><circle cx="15.5" cy="14.8" r=".9"/></svg>
-                                    {num}
-                                </button> }
-                            }).collect_view()}
-                        </li>
-                    }
-                }).collect_view()}
-            </ol>
-        </div>
-    }
-}
-
-#[component]
-fn VehPane(v: VehView) -> impl IntoView {
-    let follow = v.follow;
-    let gm = format!("https://www.google.com/maps/search/?api=1&query={:.5},{:.5}", v.lat, v.lon);
-    view! {
-        <div class="pane">
-            <Back label="Retour"/>
-            <div class="hero">
-                <img class="illu" src=format!("img/{}.webp", v.img) alt="" width="512" height="340"/>
-            </div>
-            <div class="title">
-                <Badge name=v.badge.clone() bg=v.bg.clone() fg=v.fg.clone()/>
-                <h2>{if v.head.is_empty() { v.line.clone() } else { format!("Vers {}", v.head) }}</h2>
-            </div>
-            <p class="muted">{format!("Véhicule n° {}", v.num)}{if v.seen.is_empty() { String::new() } else { format!(" · position {}", v.seen) }}</p>
-            {(!v.at.is_empty()).then(|| view! { <p class="line">{v.at.clone()}</p> })}
-            {if v.stale {
-                Some(view! { <p class="warn">"Position ancienne : le véhicule ne transmet plus."</p> }.into_any())
-            } else if v.nogps {
-                Some(view! { <p class="warn">"Pas de signal GPS récent : le véhicule est montré là où il a été vu pour la dernière fois."</p> }.into_any())
-            } else if v.on_detour {
-                Some(view! { <p class="warn">"Course déviée : le véhicule suit le tracé de déviation publié par le réseau, en pointillés orange."</p> }.into_any())
-            } else if v.disrupted {
-                Some(view! { <p class="warn">"Ligne perturbée : position GPS réelle, sans estimation d'après les horaires."</p> }.into_any())
-            } else {
-                None
-            }}
-            <label class="switch">
-                <span>"Suivre sur la carte"</span>
-                <input type="checkbox" role="switch" prop:checked=follow on:change=move |ev| {
-                    let on = ev.target().and_then(|t| t.dyn_into::<web_sys::HtmlInputElement>().ok()).map(|i| i.checked()).unwrap_or(false);
-                    app::set_follow(on);
-                }/>
-                <i aria-hidden="true"></i>
-            </label>
-            <dl class="facts">
-                {(!v.occ.is_empty()).then(|| view! { <div><dt>"Affluence"</dt><dd>{v.occ.clone()}</dd></div> })}
-                <div><dt>"Accessible en fauteuil"</dt><dd>{if v.acc { "Oui" } else { "Non signalé" }}</dd></div>
-            </dl>
-            <h3>"Prochains arrêts"</h3>
-            {if v.next.is_empty() {
-                if v.rt_ready { view! { <p class="muted">"Pas d'horaires temps réel pour cette course."</p> }.into_any() } else { view! { <crate::moments::Comet label="Horaires temps réel en chargement"/> }.into_any() }
-            } else {
-                view! {
-                    <ol class="tl">
-                        {v.bead.map(|(p0, secs)| view! {
-                            <li class="here" aria-label="Position du véhicule"><span class="bead" style=format!("--p0:{:.3};--d:{:.0}s", p0, secs.max(1.0))></span></li>
-                        })}
-                        {v.next.into_iter().map(|x| {
-                            let i = x.i;
-                            view! { <li><button class="eta" on:click=move |_| app::select_stop(i)><span class="en">{x.name}</span><span class="et">{x.hm}<small>{x.inmin}</small></span></button></li> }
-                        }).collect_view()}
-                    </ol>
-                }.into_any()
-            }}
-            <Alerts list=v.alerts.clone()/>
-            <a class="link" href=gm target="_blank" rel="noopener">"Ouvrir dans Google Maps"</a>
-        </div>
-    }
-}
-
-#[component]
-fn StopPane(v: StopView) -> impl IntoView {
-    let name = v.name.clone();
-    let n2 = v.name.clone();
-    let dsel = v.dir_sel.clone();
-    let dirs = v.dirs.clone();
-    view! {
-        <div class="pane">
-            <Back label="Retour"/>
-            <div class="hero">
-                <img class="illu" src=format!("img/{}.webp", v.img) alt="" width="512" height="340"/>
-            </div>
-            <div class="titlerow">
-                <h2>{v.name.clone()}</h2>
-                <Star icon=true on=v.fav label="Ajouter aux favoris" f=Box::new(move || app::toggle_fav_stop(&name))/>
-            </div>
-            {v.access.then(|| view! { <p class="muted">"Arrêt accessible en fauteuil"</p> })}
-            <div class="chips">
-                {v.lines
-                    .into_iter()
-                    .map(|r| {
-                        let k = r.key.clone();
-                        view! { <button class="chipbtn" on:click=move |_| app::select_line(&k)><Badge name=r.name.clone() bg=r.bg.clone() fg=r.fg.clone()/></button> }
-                    })
-                    .collect_view()}
-            </div>
-            <button class="primary wide go" on:click=move |_| app::route_to_stop(v.i)>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="18" r="2.2"/><path d="M8 17c6-1 2-8 8-9"/><path d="M18 3.5a3.5 3.5 0 0 0-3.5 3.5c0 2.4 3.5 5.5 3.5 5.5s3.5-3.1 3.5-5.5A3.5 3.5 0 0 0 18 3.5z"/></svg>
-                "Y aller"
-            </button>
-            <h3>"Prochains passages"</h3>
-            {(!dirs.is_empty()).then(|| {
-                let all = dsel.is_none();
-                let n3 = n2.clone();
-                view! {
-                    <div class="seg scrollx" role="group" aria-label="Sens">
-                        <button class:on=all aria-pressed=all.to_string() on:click=move |_| app::set_dir(&n3, None)>"Tous"</button>
-                        {dirs.into_iter().map(|d| {
-                            let on = dsel.as_deref() == Some(d.as_str());
-                            let (n4, d2) = (n2.clone(), d.clone());
-                            view! { <button class:on=on aria-pressed=on.to_string() on:click=move |_| app::set_dir(&n4, Some(d2.clone()))>{format!("→ {d}")}</button> }
-                        }).collect_view()}
-                    </div>
-                }
-            })}
-            {if !v.deps.is_empty() {
-                view! {
-                    <ul class="rows deps">
-                        {v.deps.into_iter().map(|d| view! {
-                            <li class="row static">
-                                <Badge name=d.badge bg=d.bg fg=d.fg/>
-                                <span class="lbl">
-                                    <b>{d.head}</b>
-                                    <small>
-                                        {match d.live { Some(n) => format!("n° {n} en direct{}", if d.acc { " · accessible" } else { "" }), None => "horaire prévu".to_string() }}
-                                        {d.delay.map(|(t, k)| view! { <span class=format!("dl {k}")>{format!(" · {t}")}</span> })}
-                                    </small>
-                                </span>
-                                {if d.frac < 1.0 {
-                                    view! { <span class="mn"><crate::moments::GoalRing frac=d.frac><b>{d.mins.clone()}</b></crate::moments::GoalRing><small>{format!("min · {}", d.hm)}</small></span> }.into_any()
-                                } else {
-                                    view! { <span class="mn"><b>{d.mins.clone()}</b><i>"min"</i><small>{d.hm.clone()}</small></span> }.into_any()
-                                }}
-                            </li>
-                        }).collect_view()}
-                    </ul>
-                }.into_any()
-            } else if !v.sched.is_empty() {
-                view! {
-                    <p class="muted">"Pas de passage en temps réel pour l'instant. Prochains départs prévus :"</p>
-                    <ul class="rows">
-                        {v.sched.into_iter().map(|x| view! { <li class="row static"><Badge name=x.badge bg=x.bg fg=x.fg/><span class="lbl">{x.head}</span><b>{x.when}</b></li> }).collect_view()}
-                    </ul>
-                }.into_any()
-            } else {
-                if v.rt_ready { view! { <p class="muted">"Aucun passage prévu prochainement."</p> }.into_any() } else { view! { <crate::moments::Comet label="Horaires temps réel en chargement"/> }.into_any() }
-            }}
-            <Alerts list=v.alerts.clone()/>
-        </div>
     }
 }
 
@@ -944,6 +715,30 @@ pub fn App() -> impl IntoView {
         View::Stop(_) => 3,
         View::Bike(_) => 4,
     });
+    // écran courant : la feuille de style montre ou retire barre, boutons, panneau et onglets
+    Effect::new(move |prev: Option<&'static str>| {
+        let sc = match (kind.get(), u.tab.get()) {
+            (2, _) => "veh",
+            (3, _) => "stop",
+            (4, _) => "bike",
+            (_, Tab::Lines) => "home",
+            (_, Tab::Route) => "route",
+            (_, Tab::Trips) => "trips",
+            (_, Tab::More) => "wallet",
+            (_, Tab::Settings) => "settings",
+        };
+        if let Some(h) = web_sys::window().and_then(|w| w.document()).and_then(|d| d.document_element()) {
+            let _ = h.set_attribute("data-screen", sc);
+        }
+        if prev != Some(sc) {
+            match sc {
+                "home" => sync_pad(u.snap.get_untracked()),
+                "route" => crate::screens::pad(if tabbar_px() == 0.0 { 24.0 } else { (crate::screens::vh() * 0.62).round() + tabbar_px() }, 20.0),
+                _ => {}
+            }
+        }
+        sc
+    });
     // glisser la poignée de la feuille
     let drag: RwSignal<Option<(f64, f64)>> = RwSignal::new(None);
     let offset = RwSignal::new(0.0f64);
@@ -1006,31 +801,25 @@ pub fn App() -> impl IntoView {
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
             </button>
         </div>
-        <section class="sheet glass" style=sheet_style aria-label="Panneau">
+        <section class="sheet glass" style=sheet_style aria-label="Accueil">
             <div class="handle" on:pointerdown=down on:pointermove=mv on:pointerup=up on:pointercancel=up role="button" aria-label="Agrandir ou réduire le panneau"><i></i></div>
             <div class="scroll">
-                {move || match kind.get() {
-                    // l'accueil et ses onglets ne sont pas reconstruits à chaque rafraîchissement :
-                    // un champ en cours de saisie garde son texte et le focus
-                    0 => view! {
-                        {move || match u.tab.get() {
-                            Tab::Lines => view! { <crate::panes::FreeBar free=u.free/> {move || match u.view.get() { View::Home(h) => view! { <Home lines=u.lines h=h/> }.into_any(), _ => ().into_any() }} }.into_any(),
-                            Tab::Route => view! { <crate::panes::RoutePane/> }.into_any(),
-                            Tab::Trips => view! { <crate::panes::TripsPane/> }.into_any(),
-                            Tab::More => view! { <crate::panes::TicketsPane/> }.into_any(),
-                            Tab::Settings => view! { <crate::panes::SettingsPane/> }.into_any(),
-                        }}
-                    }.into_any(),
-                    _ => view! { {move || match u.view.get() {
-                        View::Bike(b) => view! { <crate::panes::BikePane b=b/> }.into_any(),
-                        View::Line(v) => view! { <LinePane v=v/> }.into_any(),
-                        View::Veh(v) => view! { <VehPane v=v/> }.into_any(),
-                        View::Stop(v) => view! { <StopPane v=v/> }.into_any(),
-                        View::Home(_) => ().into_any(),
-                    }} }.into_any(),
-                }}
+                // l'accueil n'est pas reconstruit à chaque rafraîchissement : un champ en cours de saisie garde son texte
+                <crate::panes::FreeBar free=u.free/>
+                {move || match u.view.get() { View::Home(h) => view! { <Home lines=u.lines h=h/> }.into_any(), _ => ().into_any() }}
             </div>
         </section>
+        // chaque section a sa propre page, sa mise en page et son animation d'entrée
+        {move || match u.tab.get() {
+            Tab::Lines => ().into_any(),
+            Tab::Route => view! { <section class="pg pg-route glass" aria-label="Itinéraire"><div class="pg-grip" aria-hidden="true"></div><div class="pg-scroll"><crate::panes::RoutePane/></div></section> }.into_any(),
+            Tab::Trips => view! { <section class="pg pg-trips" aria-label="Mes trajets"><div class="pg-scroll"><crate::panes::TripsPane/></div></section> }.into_any(),
+            Tab::More => view! { <section class="pg pg-wallet" aria-label="Billets"><div class="pg-scroll"><crate::panes::TicketsPane/></div></section> }.into_any(),
+            Tab::Settings => view! { <section class="pg pg-settings" aria-label="Réglages"><div class="pg-scroll"><crate::panes::SettingsPane/></div></section> }.into_any(),
+        }}
+        <crate::screens::VehScreen view=u.view/>
+        <crate::screens::StopScreen view=u.view/>
+        <crate::screens::BikeScreen view=u.view/>
         <crate::panes::TabBar tab=u.tab/>
         <crate::netplan::NetPlan/>
         <crate::panes::NavBanner nav=u.nav/>

@@ -83,7 +83,7 @@ async def main():
             await pg.wait_for_timeout(1500)
             st2 = await dbg(pg, 'debug_state')
             ok('Toucher un véhicule ouvre sa fiche', st2['sel'] == vs[0]['id'], f"{st2['sel']}")
-            await pg.locator('.back').first.tap()
+            await pg.locator('.vs-back').first.tap()
             await pg.wait_for_timeout(800)
             ok('Retour depuis la fiche véhicule', (await dbg(pg, 'debug_state'))['sel'] is None)
         else:
@@ -110,7 +110,8 @@ async def main():
         await pg.wait_for_timeout(300)
         cfg2 = await pg.evaluate("localStorage.getItem('rouen-cfg')||''")
         ok('Masquer puis réafficher une ligne', '"hide":["' in cfg and '"hide":[]' in cfg2, cfg[:80])
-        await pg.locator('.back').first.click()
+        ok('Une ligne s\'ouvre dans le plan du réseau', await pg.locator('.np.on .np-rail li').count() > 3)
+        await pg.get_by_role('button', name='Fermer le plan').click()
         await pg.wait_for_timeout(500)
 
         # 5-7. recherche, fiche arrêt, favori
@@ -120,13 +121,13 @@ async def main():
         ok('Recherche sans accents (« theatre »)', 'Théâtre des Arts' in txt)
         await pg.locator('.results button:has(.pin)', has_text='Théâtre des Arts').first.tap()
         await pg.wait_for_timeout(2500)
-        sheet = await pg.locator('.sheet').inner_text()
-        ok('Fiche d\'arrêt avec prochains passages', 'Prochains passages' in sheet and ('min' in sheet or 'Prévu' in sheet), sheet[:80].replace('\n', ' '))
-        await pg.locator('.star').first.tap()
+        sheet = await pg.locator('.sb').inner_text()
+        ok('Tableau des départs de l\'arrêt', 'Départs' in sheet and ('min' in sheet or 'Prévu' in sheet or 'quai' in sheet), sheet[:80].replace('\n', ' '))
+        await pg.locator('.sb .star').first.tap()
         await pg.wait_for_timeout(300)
         favs = await pg.evaluate("localStorage.getItem('rouen-favs')")
         ok('Arrêt ajouté aux favoris', favs and 'Théâtre des Arts' in favs)
-        await pg.locator('.back').first.tap()
+        await pg.locator('.sb-back').first.tap()
         await pg.wait_for_timeout(500)
 
         # 8. itinéraire
@@ -174,7 +175,7 @@ async def main():
         await pg.locator('.handle').tap()
         await pg.get_by_role('tab', name='Trajets').tap()
         await pg.wait_for_timeout(1500)
-        ok('Lieux relus après rechargement', 'Bureau secret' in await pg.locator('.pane').inner_text())
+        ok('Lieux relus après rechargement', 'Bureau secret' in await pg.locator('.pg .pane').inner_text())
 
         # 11-12. réglages et billets
         await pg.get_by_role('tab', name='Réglages').tap()

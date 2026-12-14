@@ -590,15 +590,22 @@ pub fn TicketsPane() -> impl IntoView {
                     </section>
                 })
             }}
-            <section>
-                <h2>"Acheter un ticket"</h2>
-                <p class="muted">"Par SMS, le montant est ajouté à ta facture de téléphone. Attends d'avoir reçu le ticket avant de monter."</p>
-                <ul class="rows">
-                    {[("V1", "1 voyage, valable 1 h"), ("J1", "Pass 24 heures"), ("E1", "1 voyage Elbeuf, valable 1 h")].into_iter().map(|(c, d)| view! {
-                        <li><a class="row" href=sms(c)><span class="code">{c}</span><span class="lbl">{d}<small>{format!("Envoyer « {c} » au 93000")}</small></span></a></li>
+            <section class="wl">
+                <h2>"Billets"</h2>
+                <p class="muted">"Touche un billet : le SMS est prêt à envoyer au 93000, le montant s'ajoute à ta facture de téléphone. Attends d'avoir reçu le ticket avant de monter."</p>
+                <ul class="wl-cards">
+                    {[("V1", "1 voyage", "valable 1 h", "#2f6bff"), ("J1", "Pass 24 heures", "voyages illimités", "#e4572e"), ("E1", "1 voyage Elbeuf", "valable 1 h", "#13a089")].into_iter().enumerate().map(|(k, (c, d, sub, col))| view! {
+                        <li style=format!("--k:{k};--c:{col}")>
+                            <a class="wl-card" href=sms(c) aria-label=format!("{d}, {sub} : envoyer {c} au 93000")>
+                                <span class="wl-code">{c}</span>
+                                <span class="wl-name">{d}</span>
+                                <span class="wl-sub">{sub}</span>
+                                <span class="wl-act">{format!("Envoyer « {c} » au 93000")}</span>
+                            </a>
+                        </li>
                     }).collect_view()}
                 </ul>
-                <p class="muted">"Sans contact : pose ta carte bancaire, ton téléphone ou ta montre sur le valideur en montant. Le carnet de 10 voyages et les abonnements sont dans l'appli My Astuce."</p>
+                <p class="muted wl-note">"Sans contact : pose ta carte bancaire, ton téléphone ou ta montre sur le valideur en montant. Le carnet de 10 voyages et les abonnements sont dans l'appli My Astuce."</p>
             </section>
         </div>
     }

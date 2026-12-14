@@ -174,6 +174,11 @@ pub fn NetPlan() -> impl IntoView {
         }
     });
     let open = move || n.line.with(|l| l.is_some());
+    // fiche de la ligne calculée par l'appli : favori, visibilité, déviation, infos trafic, véhicules aux arrêts
+    let lv = Memo::new(move |_| match crate::ui::ui().map(|u| u.view.get()) {
+        Some(crate::ui::View::Line(v)) => Some(v),
+        _ => None,
+    });
     view! {
         <div class="np" class:on=move || n.on.get() aria-hidden=move || (!n.on.get()).to_string()>
             <header class="np-top glass">
@@ -205,6 +210,32 @@ pub fn NetPlan() -> impl IntoView {
                                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
                                 </button>
                             </div>
+                            {move || lv.get().map(|v| {
+                                let (k1, k2) = (v.key.clone(), v.key.clone());
+                                let hidden = v.hidden;
+                                let count = match v.count { 0 => "Aucun véhicule en service".to_string(), 1 => "1 véhicule en service".to_string(), c => format!("{c} véhicules en service") };
+                                view! {
+                                    <div class="np-acts">
+                                        <span class="np-count">{count}</span>
+                                        <crate::ui::Star icon=true on=v.fav label="Ajouter à mes lignes" f=Box::new(move || app::toggle_fav_line(&k1))/>
+                                        <button class="np-eye" class:on=hidden aria-pressed=hidden.to_string() aria-label=if hidden { "Afficher sur la carte" } else { "Masquer sur la carte" } title=if hidden { "Afficher sur la carte" } else { "Masquer sur la carte" } on:click=move |_| {
+                                            let k3 = k2.clone();
+                                            crate::extras::set_cfg(move |c| if let Some(i) = c.hide.iter().position(|h| *h == k3) { c.hide.remove(i); } else { c.hide.push(k3); });
+                                            app::with(app::refresh_sheet);
+                                            crate::ui::refresh_personal();
+                                        }>
+                                            {if hidden {
+                                                view! { <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 6.2A9.7 9.7 0 0 1 12 6c5 0 9 6 9 6a16 16 0 0 1-3.1 3.6M6.1 7.9A16 16 0 0 0 3 12s4 6 9 6a8.6 8.6 0 0 0 3.6-.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg> }.into_any()
+                                            } else {
+                                                view! { <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12s4-6 9-6 9 6 9 6-4 6-9 6-9-6-9-6z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/></svg> }.into_any()
+                                            }}
+                                        </button>
+                                    </div>
+                                    {(v.detour == 2).then(|| view! { <p class="np-warn">"Déviation annoncée sur certaines courses : tracé en pointillés orange, arrêts provisoires."</p> })}
+                                    {(v.detour == 1).then(|| view! { <p class="np-warn">"Déviation probable : des bus passent hors du tracé habituel."</p> })}
+                                    {(!v.alerts.is_empty()).then(|| { let al = v.alerts.clone(); view! { <details class="np-alerts"><summary>{format!("{} info(s) trafic", al.len())}</summary><crate::ui::Alerts list=al/></details> } })}
+                                }
+                            })}
                             <ol class="np-rail" style=format!("--c:{color}")>
                                 {l.stops.into_iter().enumerate().map(|(k, s)| {
                                     let i = s.i;
@@ -213,7 +244,12 @@ pub fn NetPlan() -> impl IntoView {
                                     view! {
                                         <li id=format!("np-s-{i}") class:on=move || n.stop.get() == Some(i) class=cls style=format!("--d:{}ms", (k * 22).min(500))>
                                             <button class="np-stop" on:click=move |_| app::plan_stop(i)>{s.name.clone()}</button>
-                                            {(s.veh > 0).then(|| view! { <span class="np-live">{if s.veh > 1 { format!("{} véhicules en approche", s.veh) } else { "Véhicule en approche".to_string() }}</span> })}
+                                            {move || lv.with(|v| v.as_ref().and_then(|v| v.stops.iter().find(|x| x.i == i).map(|x| x.veh.clone()))).filter(|v| !v.is_empty()).map(|vs| view! {
+                                                <span class="np-vehs">{vs.into_iter().map(|(id, num)| {
+                                                    let lbl = format!("Suivre le véhicule n° {num}");
+                                                    view! { <button class="np-veh" aria-label=lbl.clone() title=lbl on:click=move |_| app::select_vehicle(&id, true)>{format!("Véhicule {num}")}</button> }
+                                                }).collect_view()}</span>
+                                            })}
                                             {(!corr.is_empty()).then(|| view! { <div class="np-corr">{corr.into_iter().map(|c| view! { <LineChip c=c/> }).collect_view()}</div> })}
                                         </li>
                                     }
