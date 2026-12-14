@@ -17,6 +17,7 @@ pub mod net;
 pub mod netplan;
 pub mod screens;
 pub mod peek;
+pub mod backnav;
 pub mod panes;
 pub mod store;
 pub mod plan;

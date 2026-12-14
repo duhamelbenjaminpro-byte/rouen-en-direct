@@ -21,6 +21,10 @@ fn sig() -> Option<RwSignal<Option<Peek>>> {
     P.with(|p| p.get())
 }
 
+pub fn is_open() -> bool {
+    sig().map(|s| s.with_untracked(|p| p.is_some())).unwrap_or(false)
+}
+
 pub fn clear() {
     if let Some(s) = sig() {
         if s.with_untracked(|p| p.is_some()) {
@@ -37,6 +41,7 @@ pub fn show(net: &crate::data::Net, keys: &[String], x: f64, y: f64) {
     }
     let n = s.with_untracked(|p| p.as_ref().map(|p| p.n + 1).unwrap_or(1));
     s.set(Some(Peek { x, y, lines, n }));
+    crate::backnav::sync(false);
     // disparaît seule si on ne la touche pas
     let cb = wasm_bindgen::closure::Closure::once_into_js(move || {
         if s.with_untracked(|p| p.as_ref().map(|p| p.n) == Some(n)) {

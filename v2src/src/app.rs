@@ -1693,6 +1693,38 @@ fn unfollow_me() {
 }
 
 /// Onglet choisi dans la barre : referme la fiche ouverte et ouvre le panneau.
+/// Racine de l'appli : carte d'accueil, rien d'ouvert.
+pub fn is_root() -> bool {
+    let tab_home = ui::ui().map(|u| leptos::prelude::GetUntracked::get_untracked(&u.tab) == ui::Tab::Lines).unwrap_or(true);
+    tab_home && !crate::peek::is_open() && with(|a| a.sel_veh.is_none() && a.sel_bike.is_none() && a.sel_stop.is_none() && !a.plan).unwrap_or(true)
+}
+
+/// Un cran en arrière (geste retour du téléphone).
+pub fn nav_back() {
+    // après le pas en arrière (et la fin d'une sortie animée), garde remise si l'on n'est pas à la racine
+    let resync = wasm_bindgen::closure::Closure::once_into_js(|| crate::backnav::sync(is_root()));
+    if let Some(w) = web_sys::window() {
+        let _ = w.set_timeout_with_callback_and_timeout_and_arguments_0(wasm_bindgen::JsCast::unchecked_ref(&resync), 320);
+    }
+    if crate::peek::is_open() {
+        crate::peek::clear();
+        return;
+    }
+    let (sel, plan, focus, tab_home) = with(|a| {
+        (a.sel_veh.is_some() || a.sel_bike.is_some() || (a.sel_stop.is_some() && !a.plan), a.plan, a.sel_line.is_some() || a.sel_stop.is_some(), ui::ui().map(|u| leptos::prelude::GetUntracked::get_untracked(&u.tab) == ui::Tab::Lines).unwrap_or(true))
+    })
+    .unwrap_or((false, false, false, true));
+    if sel {
+        crate::screens::leave();
+    } else if plan && focus {
+        plan_unfocus();
+    } else if plan {
+        toggle_plan();
+    } else if !tab_home {
+        open_section(ui::Tab::Lines);
+    }
+}
+
 pub fn open_section(t: ui::Tab) {
     let open = with(|a| a.sel_veh.is_some() || a.sel_stop.is_some() || a.sel_bike.is_some() || a.sel_line.is_some()).unwrap_or(false);
     if open {

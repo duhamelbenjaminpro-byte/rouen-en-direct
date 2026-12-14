@@ -763,6 +763,15 @@ pub fn App() -> impl IntoView {
         }
         sc
     });
+    // geste retour du téléphone : une entrée d'historique tant qu'on n'est pas à la racine
+    crate::backnav::install();
+    Effect::new(move |_| {
+        let k = kind.get();
+        let tab = u.tab.get();
+        let plan = u.netplan.get();
+        let root = (k == 0 || k == 1) && tab == Tab::Lines && !plan;
+        crate::backnav::sync(root);
+    });
     // glisser la poignée de la feuille
     let drag: RwSignal<Option<(f64, f64)>> = RwSignal::new(None);
     let offset = RwSignal::new(0.0f64);
