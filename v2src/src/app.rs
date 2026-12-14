@@ -57,6 +57,12 @@ pub struct App {
     pub pos_ok: f64,
     pub fails: u32,
     rib_key: String,
+    rib_hw: f32,
+    /// plan du réseau (toutes les lignes, toucher une ligne la met en avant)
+    pub plan: bool,
+    /// ligne mise en avant au calcul précédent et instant du changement (animations)
+    focus_prev: Option<String>,
+    focus_t: f64,
     last_t: f64,
     last_status: f64,
     stop_boxes: Vec<[f64; 4]>,
@@ -138,6 +144,10 @@ pub async fn boot() {
             pos_ok: 0.0,
             fails: 0,
             rib_key: String::new(),
+            rib_hw: 0.0,
+            plan: false,
+            focus_prev: None,
+            focus_t: 0.0,
             last_t: 0.0,
             last_status: 0.0,
             stop_boxes: vec![],
@@ -390,13 +400,30 @@ fn frame(e: &mut Engine, t: f64) -> bool {
         // réseau : reconstruit quand le zoom ou la sélection change, une fois le geste fini
         let z = (e.cam.zoom * 2.0).round() / 2.0;
         let c = crate::extras::cfg();
-        let key = format!("{z}|{:?}|{}|{}|{:?}|{}", a.sel_line, theme_dark, c.only_fav, c.hide, a.fav_lines.len());
-        if key != a.rib_key && !e.animating() {
+        let key = format!("{z}|{:?}|{}|{}|{:?}|{}|{}", a.sel_line, theme_dark, c.only_fav, c.hide, a.fav_lines.len(), a.plan);
+        if a.sel_line != a.focus_prev {
+            a.focus_prev = a.sel_line.clone();
+            a.focus_t = wall();
+        }
+        // la ligne mise en avant change dès le toucher (sans attendre la fin du cadrage) ; le zoom, une fois le geste fini
+        let focus_changed = !a.rib_key.is_empty() && a.rib_key.split('|').nth(1) != key.split('|').nth(1);
+        if key != a.rib_key && (!e.animating() || focus_changed) {
             a.rib_key = key;
-            let stl = ribbons::Style { dim: a.sel_stop.is_some(), focus: a.sel_line.clone() };
+            let stl = ribbons::Style { dim: a.sel_stop.is_some() && !a.plan, focus: a.sel_line.clone(), plan: a.plan };
             let (v, c, i, hw) = ribbons::build(&a.net, z, &|k| a.sel_line.as_deref() == Some(k) || crate::extras::line_shown(k, &a.fav_lines), &stl);
             let land = e.theme.land;
-            e.set_overlay(0, &v, &c, &i, hw, Some([land[0] as f32 / 255.0, land[1] as f32 / 255.0, land[2] as f32 / 255.0, 1.0]));
+            a.rib_hw = hw;
+            e.set_overlay_fade(0, &v, &c, &i, hw, Some([land[0] as f32 / 255.0, land[1] as f32 / 255.0, land[2] as f32 / 255.0, 1.0]), !reduce_motion());
+        }
+        // la ligne mise en avant s'épaissit en douceur (x1,6 en 320 ms)
+        let kf = if reduce_motion() { 1.0 } else { ((wall() - a.focus_t) / 320.0).clamp(0.0, 1.0) };
+        let ease = 1.0 - (1.0 - kf).powi(3);
+        let grow = if a.sel_line.is_some() { 1.0 + 0.6 * ease } else { 1.0 };
+        e.set_hw2(0, a.rib_hw * grow as f32);
+        // traces de déviation : estompées quand une ligne est mise en avant
+        e.set_alpha(2, if a.sel_line.is_some() { (1.0 - 0.85 * ease) as f32 } else { 1.0 });
+        if kf < 1.0 || wall() - a.focus_t < 900.0 {
+            e.dirty = true;
         }
         // suivi du véhicule choisi
         if a.follow {
@@ -507,11 +534,16 @@ fn build_sprites(a: &mut App, e: &mut Engine) {
     let world = e.cam.world();
     // arrêts (au-dessous des véhicules)
     a.stop_boxes.clear();
-    let show_stops = z >= 14.2 || a.sel_line.is_some() && z >= 12.5;
+    let plan_all = a.plan && a.sel_line.is_none();
+    let show_stops = z >= 14.2 || a.sel_line.is_some() && z >= 12.5 || plan_all && z >= 12.8;
+    // apparition des arrêts de la ligne mise en avant : en cascade le long du trajet
+    let since = if reduce_motion() { 1e9 } else { wall() - a.focus_t };
+    let order: std::collections::HashMap<usize, usize> = a.sel_line.as_ref().and_then(|k| a.net.r.get(k)).map(|r| r.st.iter().enumerate().map(|(n, &i)| (i, n)).collect()).unwrap_or_default();
+    let nst = order.len().max(1) as f64;
     if show_stops {
         let line_stops: Option<std::collections::HashSet<usize>> = a.sel_line.as_ref().and_then(|k| a.net.r.get(k)).map(|r| r.st.iter().copied().collect());
         let rcol = a.sel_line.as_ref().and_then(|k| a.net.r.get(k)).map(|r| hex(&r.c)).unwrap_or(if dark { [0x8a, 0x94, 0xa3] } else { [0x6b, 0x75, 0x82] });
-        let size = (7.0 + (z - 14.0).clamp(0.0, 3.0) * 1.6) as f32;
+        let size = if plan_all && z < 14.2 { (3.5 + (z - 12.8).clamp(0.0, 1.4) * 1.8) as f32 } else { (7.0 + (z - 14.0).clamp(0.0, 3.0) * 1.6) as f32 };
         let mut named: Vec<(f64, f64, usize)> = vec![];
         let mut seen_names = std::collections::HashSet::new();
         for (i, s) in a.net.s.iter().enumerate() {
@@ -525,9 +557,24 @@ fn build_sprites(a: &mut App, e: &mut Engine) {
                 continue;
             }
             let sel = a.sel_stop.map(|k| a.net.s[k].0 == s.0).unwrap_or(false);
-            let sz = if sel { size * 1.6 } else { size };
+            let mut sz = if sel { size * 1.6 } else { size };
+            if line_stops.is_some() {
+                // plus gros que le tracé épaissi de la ligne mise en avant
+                sz = sz.max((crate::ribbons::lw(z) * if a.plan { 2.3 } else { 1.7 }) as f32);
+                // 0 → 1 avec un léger rebond, décalé de 600 ms au plus entre le premier et le dernier arrêt
+                let delay = order.get(&i).map(|&n| n as f64 / nst * 600.0).unwrap_or(0.0);
+                let k = ((since - 120.0 - delay) / 260.0).clamp(0.0, 1.0);
+                if k <= 0.0 {
+                    continue;
+                }
+                let back = 1.0 + 2.2 * (k - 1.0).powi(3) + 1.2 * (k - 1.0).powi(2);
+                sz *= back as f32;
+                if since < 1200.0 {
+                    e.dirty = true;
+                }
+            }
             push(&mut screen, (p.0 as f32, p.1 as f32), (sz, sz), 0.0, [0.0; 4], premul(rcol, 1.0), 5.0);
-            if (z >= 16.0 || line_stops.is_some() && z >= 14.5 || sel) && seen_names.insert(s.0.as_str()) {
+            if (z >= 16.0 || line_stops.is_some() && z >= if a.plan { 12.9 } else { 14.5 } || sel) && seen_names.insert(s.0.as_str()) {
                 named.push((p.0, p.1, i));
             }
         }
@@ -535,7 +582,12 @@ fn build_sprites(a: &mut App, e: &mut Engine) {
         let col = format!("rgb({},{},{})", lc[0], lc[1], lc[2]);
         let halo = if dark { "rgba(15,17,20,0.94)" } else { "rgba(255,255,255,0.94)" };
         let boxes: Vec<[f64; 4]> = e.label_boxes().to_vec();
+        // noms : fondu après la cascade des arrêts
+        let na = ((since - 500.0) / 300.0).clamp(0.0, 1.0) as f32;
         for (x, y, i) in named.into_iter().take(80) {
+            if line_stops.is_some() && na <= 0.0 {
+                break;
+            }
             let Some(sl) = e.atlas.text(&a.net.s[i].0, 12.0, 600, &col, halo) else { continue };
             let (lx, ly) = (x + 8.0 + sl.w as f64 / 2.0, y);
             let b = [lx - sl.w as f64 / 2.0, ly - sl.h as f64 / 2.0, lx + sl.w as f64 / 2.0, ly + sl.h as f64 / 2.0];
@@ -544,7 +596,53 @@ fn build_sprites(a: &mut App, e: &mut Engine) {
                 continue;
             }
             a.stop_boxes.push(b);
-            push(&mut screen, (lx as f32, ly as f32), (sl.w, sl.h), 0.0, sl.uv, [1.0; 4], 0.0);
+            let al = if line_stops.is_some() { na } else { 1.0 };
+            push(&mut screen, (lx as f32, ly as f32), (sl.w, sl.h), 0.0, sl.uv, [al; 4], 0.0);
+        }
+    }
+    // plan du réseau : numéros de ligne posés sur les tracés (2 par ligne au plus, sans chevauchement)
+    if a.plan {
+        let mut boxes: Vec<[f64; 4]> = a.stop_boxes.clone();
+        boxes.extend_from_slice(e.label_boxes());
+        let la = if a.sel_line.is_some() { ((since - 300.0) / 300.0).clamp(0.0, 1.0) as f32 } else { 1.0 };
+        let mut keys: Vec<&String> = a.net.r.keys().filter(|k| a.sel_line.as_ref().map(|f| f == *k).unwrap_or(true)).collect();
+        keys.sort_by_key(|k| a.net.r.get(*k).map(crate::data::group));
+        let per = if a.sel_line.is_some() { 4 } else { 2 };
+        let mut count = 0;
+        for k in keys {
+            let Some(r) = a.net.r.get(k) else { continue };
+            if crate::data::group(r) == crate::data::Group::School || !crate::extras::line_shown(k, &a.fav_lines) && a.sel_line.as_deref() != Some(k) {
+                continue;
+            }
+            let (mut placed, mut last): (usize, Option<(f64, f64)>) = (0, None);
+            for (rk, pts, _) in a.net.nb.iter().filter(|x| &x.0 == k) {
+                let _ = rk;
+                for q in pts.iter().step_by(6) {
+                    if placed >= per || count >= 70 {
+                        break;
+                    }
+                    let Some(p) = e.px(q.0, q.1) else { continue };
+                    if !inview(p, -30.0) || p.1 > h - e.pad_bottom - 10.0 || p.1 < e.pad_top + 10.0 {
+                        continue;
+                    }
+                    if last.map(|l| (l.0 - p.0).hypot(l.1 - p.1) < 220.0).unwrap_or(false) {
+                        continue;
+                    }
+                    let c = hex(&r.c);
+                    let bg = format!("#{:02x}{:02x}{:02x}", c[0], c[1], c[2]);
+                    let fg = format!("#{}", r.tc);
+                    let Some(sl) = e.atlas.badge(&r.n, &bg, &fg, ring) else { continue };
+                    let b = [p.0 - sl.w as f64 / 2.0 - 3.0, p.1 - sl.h as f64 / 2.0 - 3.0, p.0 + sl.w as f64 / 2.0 + 3.0, p.1 + sl.h as f64 / 2.0 + 3.0];
+                    if boxes.iter().any(|o| !(b[2] < o[0] || b[0] > o[2] || b[3] < o[1] || b[1] > o[3])) {
+                        continue;
+                    }
+                    boxes.push(b);
+                    push(&mut screen, (p.0 as f32, p.1 as f32), (sl.w, sl.h), 0.0, sl.uv, [la; 4], 0.0);
+                    placed += 1;
+                    count += 1;
+                    last = Some(p);
+                }
+            }
         }
     }
     // vélos Lovélo
@@ -594,6 +692,10 @@ fn build_sprites(a: &mut App, e: &mut Engine) {
     for o in vs.into_iter().rev() {
         let Some(p) = e.px(o.disp.0, o.disp.1) else { continue };
         if !inview(p, 60.0) {
+            continue;
+        }
+        // plan du réseau : pas de véhicules sur la vue d'ensemble, seulement ceux de la ligne mise en avant
+        if a.plan && (a.sel_line.is_none() || o.v.rk != a.sel_line) {
             continue;
         }
         let r = o.v.rk.as_ref().and_then(|k| a.net.r.get(k));
@@ -677,6 +779,9 @@ fn tap(e: &mut Engine, x: f64, y: f64) {
         // véhicule le plus proche du doigt
         let mut best: Option<(f64, String)> = None;
         for o in a.fleet.v.values() {
+            if a.plan && o.v.rk != a.sel_line {
+                continue;
+            }
             if let Some(p) = e.px(o.disp.0, o.disp.1) {
                 let d = (p.0 - x).hypot(p.1 - y);
                 if d < 26.0 && best.as_ref().map_or(true, |b| d < b.0) {
@@ -699,6 +804,33 @@ fn tap(e: &mut Engine, x: f64, y: f64) {
             }
             if let Some((_, i)) = bs {
                 return Some(Pick::Stop(i));
+            }
+        }
+        // plan du réseau : toucher un tracé met sa ligne en avant
+        if a.plan {
+            let mut bl: Option<(f64, u8, String)> = None;
+            for (k, pts, _) in &a.net.nb {
+                let Some(r) = a.net.r.get(k) else { continue };
+                let g = crate::data::group(r);
+                if g == crate::data::Group::School || a.sel_line.as_deref() == Some(k.as_str()) || !crate::extras::line_shown(k, &a.fav_lines) {
+                    continue;
+                }
+                let sp: Vec<(f64, f64)> = pts.iter().filter_map(|q| e.px(q.0, q.1)).collect();
+                for w in sp.windows(2) {
+                    let (ax, ay, bx, by) = (w[0].0, w[0].1, w[1].0, w[1].1);
+                    let (dx, dy) = (bx - ax, by - ay);
+                    let l2 = (dx * dx + dy * dy).max(1e-9);
+                    let t = (((x - ax) * dx + (y - ay) * dy) / l2).clamp(0.0, 1.0);
+                    let d = (ax + t * dx - x).hypot(ay + t * dy - y);
+                    // à égalité, la ligne la plus structurante l'emporte
+                    let rank = g as u8;
+                    if d < 14.0 && bl.as_ref().map_or(true, |b| d + rank as f64 * 0.5 < b.0 + b.1 as f64 * 0.5) {
+                        bl = Some((d, rank, k.clone()));
+                    }
+                }
+            }
+            if let Some((_, _, k)) = bl {
+                return Some(Pick::Line(k));
             }
         }
         let mut bp: Option<(f64, Pick)> = None;
@@ -730,10 +862,11 @@ fn tap(e: &mut Engine, x: f64, y: f64) {
     match hit {
         Some(Pick::Veh(id)) => select_vehicle(&id, false),
         Some(Pick::Stop(i)) => select_stop(i),
+        Some(Pick::Line(k)) => select_line(&k),
         Some(Pick::Bike(id)) => select_bike(&id),
         Some(Pick::Place(name, lat, lon)) => go_to(crate::plan::Pt { label: name, lat, lon, me: false }),
         _ => {
-            if with(|a| a.sel_veh.is_some() || a.sel_stop.is_some() || a.sel_bike.is_some()).unwrap_or(false) {
+            if with(|a| a.sel_veh.is_some() || a.sel_stop.is_some() || a.sel_bike.is_some() || a.plan && a.sel_line.is_some()).unwrap_or(false) {
                 back();
             }
         }
@@ -744,9 +877,96 @@ fn tap(e: &mut Engine, x: f64, y: f64) {
 enum Pick {
     Veh(String),
     Stop(usize),
+    Line(String),
     Bike(String),
     Place(String, f64, f64),
     None,
+}
+
+/// Plan du réseau : toutes les lignes, toucher un tracé met sa ligne en avant.
+pub fn toggle_plan() {
+    unfollow_me();
+    let on = with(|a| {
+        a.plan = !a.plan;
+        a.sel_veh = None;
+        a.sel_stop = None;
+        a.follow = false;
+        if !a.plan {
+            a.sel_line = None;
+        }
+        refresh_sheet(a);
+        a.plan
+    })
+    .unwrap_or(false);
+    ui::set_netplan(on);
+    if let Some(n) = crate::netplan::np() {
+        leptos::prelude::Set::set(&n.on, on);
+    }
+    if !on {
+        // retour à l'interface habituelle : le panneau reprend sa place
+        ui::set_snap(0);
+        ui::resync_pad();
+    }
+    if on {
+        // cadre l'ensemble du réseau structurant
+        let bb = with(|a| {
+            let (mut x0, mut y0, mut x1, mut y1) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
+            for r in a.net.r.values() {
+                if !matches!(crate::data::group(r), crate::data::Group::Metro | crate::data::Group::Teor | crate::data::Group::Fast) {
+                    continue;
+                }
+                for &i in &r.st {
+                    let (x, y) = merc(a.net.s[i].1, a.net.s[i].2);
+                    x0 = x0.min(x);
+                    y0 = y0.min(y);
+                    x1 = x1.max(x);
+                    y1 = y1.max(y);
+                }
+            }
+            (x0 < x1).then_some((x0, y0, x1, y1))
+        })
+        .flatten();
+        if let Some(b) = bb {
+            map::run(move |e| fit(e, b));
+        }
+    }
+    map::run(|e| e.dirty = true);
+}
+
+/// Plan : marge basse de la carte selon le panneau (bande de lignes, ou fil d'arrêts ouvert).
+fn plan_pad(open: bool) {
+    map::run(move |e| {
+        let h = e.cam.h;
+        let wide = e.cam.w >= 900.0;
+        e.pad_bottom = if wide { 0.0 } else if open { (h * 0.48).round() } else { 214.0 };
+        e.pad_top = 76.0;
+        e.dirty = true;
+    });
+}
+
+/// Plan : revenir à toutes les lignes.
+pub fn plan_unfocus() {
+    with(|a| {
+        a.sel_line = None;
+        a.sel_stop = None;
+        refresh_sheet(a);
+    });
+    map::run(|e| e.dirty = true);
+}
+
+/// Plan : un arrêt du fil, cadré sur la carte.
+pub fn plan_stop(i: usize) {
+    let p = with(|a| {
+        a.sel_stop = Some(i);
+        refresh_sheet(a);
+        (a.net.s[i].1, a.net.s[i].2)
+    });
+    if let Some(p) = p {
+        map::run(move |e| {
+            let z = e.cam.zoom.max(15.2);
+            e.fly(p.0, p.1, Some(z), 650.0)
+        });
+    }
 }
 
 pub fn select_line(k: &str) {
@@ -881,6 +1101,10 @@ pub fn clean_head(h: &str) -> String {
 }
 
 fn refresh_sheet_light(a: &mut App) {
+    if a.plan && a.sel_line.is_some() {
+        refresh_sheet(a);
+        return;
+    }
     if a.sel_veh.is_some() || a.sel_stop.is_some() || a.sel_bike.is_some() || a.me.is_some() || !a.favs.is_empty() || crate::more::on_board().is_some() {
         refresh_sheet(a);
     }
@@ -965,6 +1189,12 @@ fn next_deps(a: &App, i: usize, n: usize) -> Vec<ui::MiniDep> {
 
 pub fn refresh_sheet(a: &mut App) {
     let now = wall();
+    if a.plan {
+        let k = a.sel_line.clone();
+        let dir = a.line_dir;
+        crate::netplan::refresh(&a.net, k.as_deref(), a.sel_stop, || k.as_deref().map(|k| line_diagram(a, k, now)).unwrap_or_default(), dir);
+        plan_pad(a.sel_line.is_some() || a.sel_stop.is_some());
+    }
     if let Some(id) = a.sel_bike.clone() {
         let b = crate::extras::BK.with(|bk| bk.borrow().get(&id).cloned());
         if let Some(b) = b {

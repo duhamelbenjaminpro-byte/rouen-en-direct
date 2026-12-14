@@ -38,8 +38,8 @@ void main(){ int c=int(a_cls+0.5); float hw=u_hw[c]; v_col=a_col;
   float w = hw>0.0 ? hw+u_extra : 0.0;
   gl_Position=u_m*vec4(u_org+a_pos*u_sc+a_off*w,0.0,1.0); }"#;
 const LINE_FS: &str = r#"#version 300 es
-precision mediump float; in vec4 v_col; uniform vec4 u_case; out vec4 o;
-void main(){ o = u_case.a>0.0 ? u_case : v_col; }"#;
+precision mediump float; in vec4 v_col; uniform vec4 u_case; uniform float u_fade; out vec4 o;
+void main(){ o = (u_case.a>0.0 ? u_case : v_col) * u_fade; }"#;
 
 /// Lutins : un quadrilatère par instance. Instance : centre(2) taille(2) rotation(1) uv(4) couleur(4) mode(1).
 const SPR_VS: &str = r#"#version 300 es
@@ -99,7 +99,11 @@ pub struct Lines {
     n: i32,
     bufs: Vec<WebGlBuffer>,
     pub hw: f32,
+    /// demi-largeur de la classe 1 (ligne mise en avant), animée par l'appli
+    pub hw2: f32,
     pub casing: Option<[f32; 4]>,
+    /// opacité du calque (estompé quand une ligne est mise en avant)
+    pub alpha: f32,
 }
 
 #[derive(Clone, Copy)]
@@ -146,6 +150,9 @@ pub struct Engine {
     pub raw: Rc<RefCell<Vec<((u8, u32, u32), Vec<u8>)>>>,
     pub tile_url: Option<String>,
     pub overlays: Vec<Lines>,
+    /// fondu enchaîné du calque réseau : ancien maillage et instant du changement (ms, horloge murale)
+    fade_prev: Option<Lines>,
+    fade_t0: f64,
     /// lutins posés au sol (repère REF) et lutins d'écran (px CSS)
     pub ground: Vec<f32>,
     pub screen: Vec<f32>,
@@ -214,7 +221,7 @@ impl Engine {
         let g = gl::context(&canvas).ok_or("WebGL2 indisponible")?;
         let dpr = web_sys::window().map(|w| w.device_pixel_ratio()).unwrap_or(1.0).clamp(1.0, 3.0);
         let fill = Prog::new(&g, FILL_VS, FILL_FS, &["u_m", "u_org", "u_sc", "u_z", "u_col", "u_use"])?;
-        let line = Prog::new(&g, LINE_VS, LINE_FS, &["u_m", "u_org", "u_sc", "u_hw", "u_extra", "u_case"])?;
+        let line = Prog::new(&g, LINE_VS, LINE_FS, &["u_m", "u_org", "u_sc", "u_hw", "u_extra", "u_case", "u_fade"])?;
         let spr = Prog::new(&g, SPR_VS, SPR_FS, &["u_m", "u_org", "u_sc", "u_ground", "u_vp", "u_tex", "u_aa"])?;
         let quad = gl::f32buf(&g, &[-1., -1., 1., -1., -1., 1., 1., 1.], G::STATIC_DRAW).ok_or("buf")?;
         let inst = g.create_buffer().ok_or("buf")?;
@@ -257,6 +264,8 @@ impl Engine {
             raw: Rc::new(RefCell::new(vec![])),
             tile_url: None,
             overlays: vec![],
+            fade_prev: None,
+            fade_t0: 0.0,
             ground: vec![],
             screen: vec![],
             dirty: true,
@@ -409,12 +418,46 @@ impl Engine {
 
     // ---------- calques de l'appli ----------
 
+    /// Remplace un calque ; le calque 0 (réseau) passe de l'ancien au nouveau en fondu enchaîné (220 ms).
+    pub fn set_overlay_fade(&mut self, i: usize, v: &[f32], col: &[u8], idx: &[u32], hw: f32, casing: Option<[f32; 4]>, fade: bool) {
+        if fade && i < self.overlays.len() && self.overlays[i].n > 0 {
+            let Some(vao) = self.g.create_vertex_array() else { return };
+            let old = std::mem::replace(&mut self.overlays[i], Lines { vao, n: 0, bufs: vec![], hw: 0.0, hw2: 0.0, casing: None, alpha: 1.0 });
+            if let Some(p) = self.fade_prev.replace(old) {
+                for b in p.bufs {
+                    self.g.delete_buffer(Some(&b));
+                }
+                self.g.delete_vertex_array(Some(&p.vao));
+            }
+            self.fade_t0 = js_sys::Date::now();
+        }
+        self.set_overlay(i, v, col, idx, hw, casing);
+    }
+
+    pub fn set_alpha(&mut self, i: usize, a: f32) {
+        if let Some(o) = self.overlays.get_mut(i) {
+            if (o.alpha - a).abs() > 1e-3 {
+                o.alpha = a;
+                self.dirty = true;
+            }
+        }
+    }
+
+    pub fn set_hw2(&mut self, i: usize, hw2: f32) {
+        if let Some(o) = self.overlays.get_mut(i) {
+            if (o.hw2 - hw2).abs() > 1e-3 {
+                o.hw2 = hw2;
+                self.dirty = true;
+            }
+        }
+    }
+
     pub fn set_overlay(&mut self, i: usize, v: &[f32], col: &[u8], idx: &[u32], hw: f32, casing: Option<[f32; 4]>) {
         let mut bufs = vec![];
         let l = if idx.is_empty() { None } else { make_lines(&self.g, &self.line, v, col, idx, &mut bufs) };
         while self.overlays.len() <= i {
             let Some(vao) = self.g.create_vertex_array() else { return };
-            self.overlays.push(Lines { vao, n: 0, bufs: vec![], hw: 0.0, casing: None });
+            self.overlays.push(Lines { vao, n: 0, bufs: vec![], hw: 0.0, hw2: 0.0, casing: None, alpha: 1.0 });
         }
         let o = &mut self.overlays[i];
         for b in o.bufs.drain(..) {
@@ -428,6 +471,9 @@ impl Engine {
             o.n = 0;
         }
         o.hw = hw;
+        if o.hw2 <= 0.0 {
+            o.hw2 = hw;
+        }
         o.casing = casing;
         self.dirty = true;
     }
@@ -635,6 +681,7 @@ impl Engine {
         hw12[..NCLS].copy_from_slice(&hw);
         g.use_program(Some(&self.line.p));
         g.uniform_matrix4fv_with_f32_array(self.line.u("u_m"), false, &m);
+        g.uniform1f(self.line.u("u_fade"), 1.0);
         g.uniform1fv_with_f32_array(self.line.u("u_hw"), &hw12);
         let casing = rgba(self.theme.casing);
         let cw = self.theme.casing_w * ((c.zoom as f32 - 13.0) / 2.0).clamp(0.0, 1.0);
@@ -659,15 +706,29 @@ impl Engine {
         // calques de l'appli (réseau)
         let ro = [((REF.0 - c.cx) * world) as f32, ((REF.1 - c.cy) * world) as f32];
         let rs = (world / RS) as f32;
-        for o in &self.overlays {
-            if o.n == 0 {
-                continue;
+        let k = ((js_sys::Date::now() - self.fade_t0) / 220.0).clamp(0.0, 1.0) as f32;
+        let k = 1.0 - (1.0 - k) * (1.0 - k);
+        if k >= 1.0 {
+            if let Some(p) = self.fade_prev.take() {
+                for b in p.bufs {
+                    g.delete_buffer(Some(&b));
+                }
+                g.delete_vertex_array(Some(&p.vao));
             }
+        } else {
+            self.dirty = true;
+        }
+        let draw_lines = |o: &Lines, fade: f32| {
+            if o.n == 0 || fade <= 0.0 {
+                return;
+            }
+            g.uniform1f(self.line.u("u_fade"), fade * o.alpha);
             g.uniform2f(self.line.u("u_org"), ro[0], ro[1]);
             g.uniform1f(self.line.u("u_sc"), rs);
             g.bind_vertex_array(Some(&o.vao));
             let mut h = [0f32; 12];
             h[0] = o.hw;
+            h[1] = o.hw2;
             g.uniform1fv_with_f32_array(self.line.u("u_hw"), &h);
             if let Some(cs) = o.casing {
                 g.uniform1f(self.line.u("u_extra"), 1.4);
@@ -677,7 +738,14 @@ impl Engine {
             g.uniform1f(self.line.u("u_extra"), 0.0);
             g.uniform4f(self.line.u("u_case"), 0.0, 0.0, 0.0, 0.0);
             g.draw_elements_with_i32(G::TRIANGLES, o.n, G::UNSIGNED_INT, 0);
+        };
+        if let Some(p) = &self.fade_prev {
+            draw_lines(p, 1.0 - k);
         }
+        for (i, o) in self.overlays.iter().enumerate() {
+            draw_lines(o, if i == 0 && self.fade_prev.is_some() { k } else { 1.0 });
+        }
+        g.uniform1f(self.line.u("u_fade"), 1.0);
         // étiquettes du fond de carte, sous les véhicules
         let mut lab = vec![];
         if self.labels_on {

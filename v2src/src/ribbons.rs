@@ -93,11 +93,14 @@ pub struct Style {
     pub dim: bool,
     /// ligne mise en avant : les autres s'estompent
     pub focus: Option<String>,
+    /// plan du réseau : toutes les lignes (hors scolaires) à tous les zooms, sans estompage des petites lignes
+    pub plan: bool,
 }
 
 /// Construit le maillage du réseau pour un zoom donné : (sommets, couleurs, indices, demi-largeur).
 pub fn build(net: &Net, z: f64, shown: &dyn Fn(&str) -> bool, st: &Style) -> (Vec<f32>, Vec<u8>, Vec<u32>, f32) {
-    let w = lw(z);
+    // plan du réseau : traits plus épais en vue large, pour lire chaque ligne
+    let w = if st.plan { lw(z) * (1.0 + 0.5 * ((14.0 - z) / 3.0).clamp(0.0, 1.0)) } else { lw(z) };
     let gp = gap(z);
     let sc = 512.0 * 2f64.powf(z);
     let far = z + 1.0 < 13.5;
@@ -110,7 +113,7 @@ pub fn build(net: &Net, z: f64, shown: &dyn Fn(&str) -> bool, st: &Style) -> (Ve
         .keys()
         .map(|k| k.as_str())
         .filter(|k| shown(k))
-        .filter(|k| st.focus.as_deref() == Some(*k) || structuring(k) || (z >= 12.8 && !school(k)) || z >= 14.5)
+        .filter(|k| st.focus.as_deref() == Some(*k) || structuring(k) || ((z >= 12.8 || st.plan) && !school(k)) || z >= 14.5)
         .collect();
     let mut slot = |b: i64, k: &str| -> f64 {
         if let Some(v) = cache.get(&(b, k.to_string())) {
@@ -143,8 +146,10 @@ pub fn build(net: &Net, z: f64, shown: &dyn Fn(&str) -> bool, st: &Style) -> (Ve
         let minor = !matches!(g, Group::Metro | Group::Teor | Group::Fast);
         let alpha: f64 = match &st.focus {
             Some(f) if f == k => 1.0,
+            Some(_) if st.plan => 0.10,
             Some(_) => 0.14,
             None if st.dim => 0.18,
+            None if st.plan => 0.92,
             None if far && minor => 0.22,
             None if minor && z < 14.0 => 0.45,
             None => 0.95,
@@ -197,7 +202,9 @@ pub fn build(net: &Net, z: f64, shown: &dyn Fn(&str) -> bool, st: &Style) -> (Ve
         for (a, b) in pieces {
             let p = simplify(&chaikin(xy[a..=b].to_vec(), 2), 0.5);
             let rp: Vec<(f32, f32)> = p.iter().map(|q| (((q.0 / sc - REF.0) * RS) as f32, ((q.1 / sc - REF.1) * RS) as f32)).collect();
-            push_line(&mut v, &mut col, &mut idx, &rp, pc, RS / sc);
+            // la ligne mise en avant est de classe 1 : sa largeur est animée à part
+            let cls = if st.focus.as_deref() == Some(k.as_str()) { 1.0 } else { 0.0 };
+            push_line_cls(&mut v, &mut col, &mut idx, &rp, pc, cls);
         }
     }
     (v, col, idx, (w / 2.0) as f32)
@@ -205,6 +212,10 @@ pub fn build(net: &Net, z: f64, shown: &dyn Fn(&str) -> bool, st: &Style) -> (Ve
 
 /// Trait à jointures arrondies (éventail de triangles aux angles) pour des rubans propres.
 pub fn push_line(v: &mut Vec<f32>, col: &mut Vec<u8>, idx: &mut Vec<u32>, p: &[(f32, f32)], c: [u8; 4], _ref_per_px: f64) {
+    push_line_cls(v, col, idx, p, c, 0.0);
+}
+
+pub fn push_line_cls(v: &mut Vec<f32>, col: &mut Vec<u8>, idx: &mut Vec<u32>, p: &[(f32, f32)], c: [u8; 4], cls: f32) {
     for w in p.windows(2) {
         let (a, b) = (w[0], w[1]);
         let (dx, dy) = (b.0 - a.0, b.1 - a.1);
@@ -216,7 +227,7 @@ pub fn push_line(v: &mut Vec<f32>, col: &mut Vec<u8>, idx: &mut Vec<u32>, p: &[(
         let (nx, ny) = (-uy, ux);
         let base = (v.len() / 5) as u32;
         for (px, py, ox, oy) in [(a.0, a.1, nx, ny), (a.0, a.1, -nx, -ny), (b.0, b.1, nx, ny), (b.0, b.1, -nx, -ny)] {
-            v.extend_from_slice(&[px, py, ox, oy, 0.0]);
+            v.extend_from_slice(&[px, py, ox, oy, cls]);
             col.extend_from_slice(&c);
         }
         idx.extend_from_slice(&[base, base + 1, base + 2, base + 1, base + 3, base + 2]);
@@ -227,12 +238,12 @@ pub fn push_line(v: &mut Vec<f32>, col: &mut Vec<u8>, idx: &mut Vec<u32>, p: &[(
     }
     for q in p {
         let base = (v.len() / 5) as u32;
-        v.extend_from_slice(&[q.0, q.1, 0.0, 0.0, 0.0]);
+        v.extend_from_slice(&[q.0, q.1, 0.0, 0.0, cls]);
         col.extend_from_slice(&c);
         let n = 10;
         for i in 0..n {
             let a = i as f32 / n as f32 * std::f32::consts::TAU;
-            v.extend_from_slice(&[q.0, q.1, a.cos(), a.sin(), 0.0]);
+            v.extend_from_slice(&[q.0, q.1, a.cos(), a.sin(), cls]);
             col.extend_from_slice(&c);
         }
         for i in 0..n as u32 {

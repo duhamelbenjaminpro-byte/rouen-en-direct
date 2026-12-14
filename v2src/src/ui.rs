@@ -275,6 +275,8 @@ pub(crate) struct Ui {
     pub following: RwSignal<bool>,
     /// carte tournée ou inclinée : affiche la boussole
     pub rotated: RwSignal<bool>,
+    /// plan du réseau affiché
+    pub netplan: RwSignal<bool>,
 }
 
 thread_local! {
@@ -345,6 +347,12 @@ pub fn set_rotated(on: bool) {
         if u.rotated.get_untracked() != on {
             u.rotated.set(on);
         }
+    }
+}
+
+pub fn set_netplan(on: bool) {
+    if let Some(u) = ui() {
+        u.netplan.set(on);
     }
 }
 
@@ -450,6 +458,12 @@ pub fn tabbar_px() -> f64 {
 fn sheet_px(snap: u8) -> f64 {
     let h = web_sys::window().and_then(|w| w.inner_height().ok()).and_then(|v| v.as_f64()).unwrap_or(844.0) - tabbar_px();
     (h * SNAPS[snap as usize]).max(132.0)
+}
+
+pub fn resync_pad() {
+    if let Some(u) = ui() {
+        sync_pad(u.snap.get_untracked());
+    }
 }
 
 fn sync_pad(snap: u8) {
@@ -919,6 +933,7 @@ pub fn App() -> impl IntoView {
         tour: RwSignal::new(None),
         following: RwSignal::new(false),
         rotated: RwSignal::new(false),
+        netplan: RwSignal::new(false),
     };
     UI.with(|x| *x.borrow_mut() = Some(u));
     Effect::new(move |_| sync_pad(u.snap.get()));
@@ -984,6 +999,9 @@ pub fn App() -> impl IntoView {
                 <button aria-label="Zoomer" on:click=move |_| app::zoom_by(1.0)><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
                 <button aria-label="Dézoomer" on:click=move |_| app::zoom_by(-1.0)><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
             </div>
+            <button class="glass round plan" class:on=move || u.netplan.get() aria-pressed=move || u.netplan.get().to_string() aria-label="Plan du réseau" title="Plan du réseau" on:click=move |_| app::toggle_plan()>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h6l4 10h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 17h5l3-6h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/><circle cx="4" cy="7" r="1.8" fill="currentColor"/><circle cx="20" cy="17" r="1.8" fill="currentColor"/><circle cx="4" cy="17" r="1.8" fill="currentColor" opacity=".55"/><circle cx="20" cy="11" r="1.8" fill="currentColor" opacity=".55"/></svg>
+            </button>
             <button class="glass round" class:on=move || u.following.get() aria-pressed=move || u.following.get().to_string() aria-label="Me localiser" on:click=move |_| app::locate(true)>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
             </button>
@@ -1014,6 +1032,7 @@ pub fn App() -> impl IntoView {
             </div>
         </section>
         <crate::panes::TabBar tab=u.tab/>
+        <crate::netplan::NetPlan/>
         <crate::panes::NavBanner nav=u.nav/>
         <crate::panes::TourOverlay tour=u.tour/>
         <Show when=move || u.toast.get().is_some()>
