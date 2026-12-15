@@ -210,8 +210,9 @@ pub async fn boot() {
     wasm_bindgen_futures::spawn_local(crate::extras::poll_bikes());
     wasm_bindgen_futures::spawn_local(crate::extras::check_trips_loop());
     with(refresh_sheet);
+    // position déjà autorisée : la carte s'ouvre sur toi et te suit jusqu'au premier geste
     if web_sys::window().and_then(|w| w.local_storage().ok().flatten()).and_then(|s| s.get_item("rouen-geo").ok().flatten()).as_deref() == Some("precise") {
-        locate(false);
+        locate(true);
     }
 }
 
@@ -1604,7 +1605,10 @@ pub fn locate(fly: bool) {
         }
         if first.get() {
             first.set(false);
-            map::run(move |e| e.fly(me.lat, me.lon, Some(e.cam.zoom.max(15.5)), 650.0));
+            // pas de recentrage si, entre-temps, tu as bougé la carte ou ouvert un arrêt, un bus, une ligne
+            if with(|a| a.follow_me).unwrap_or(false) {
+                map::run(move |e| e.fly(me.lat, me.lon, Some(e.cam.zoom.max(15.5)), 650.0));
+            }
         }
         map::run(move |e| e.dirty = true);
     });
