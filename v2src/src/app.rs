@@ -611,6 +611,8 @@ fn build_sprites(a: &mut App, e: &mut Engine) {
             push(&mut screen, (lx as f32, ly as f32), (sl.w, sl.h), 0.0, sl.uv, [al; 4], 0.0);
         }
     }
+    // bulle des lignes : reste accrochée au point touché
+    crate::peek::track(e);
     // suivi ouvert depuis un tableau de départs : l'arrêt de départ pulse sur la carte
     if let (Some(_), Some(i)) = (&a.sel_veh, a.back_stop) {
         if let Some(p) = e.px(a.net.s[i].1, a.net.s[i].2) {
