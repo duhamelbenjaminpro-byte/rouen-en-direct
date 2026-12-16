@@ -217,10 +217,30 @@ pub fn redraw_detours() {
     draw_detours();
 }
 
+thread_local! {
+    /// lignes dont on dessine les déviations : None = toutes (carte), Some(vide) = aucune (plan sans ligne choisie)
+    static SHOW: RefCell<Option<Vec<String>>> = const { RefCell::new(None) };
+}
+
+/// Une ligne choisie ne montre que ses propres déviations ; le plan du réseau sans ligne choisie n'en montre aucune.
+pub fn detours_for(plan: bool, line: Option<&str>) {
+    let want = match (plan, line) {
+        (_, Some(l)) => Some(vec![l.to_string()]),
+        (true, None) => Some(vec![]),
+        (false, None) => None,
+    };
+    if SHOW.with(|s| *s.borrow() != want) {
+        SHOW.with(|s| *s.borrow_mut() = want);
+        draw_detours();
+    }
+}
+
 /// Traces des bus déviés : pointillés orange par-dessus le réseau.
 fn draw_detours() {
-    let mut trails: Vec<Vec<(f64, f64)>> = DETOURS.with(|d| d.borrow().values().flat_map(|v| v.iter().cloned()).collect());
-    trails.extend(crate::detour::portions());
+    let show = SHOW.with(|s| s.borrow().clone());
+    let keep = |rk: &str| show.as_ref().map(|v| v.iter().any(|x| x == rk)).unwrap_or(true);
+    let mut trails: Vec<Vec<(f64, f64)>> = DETOURS.with(|d| d.borrow().iter().filter(|(k, _)| keep(k)).flat_map(|(_, v)| v.iter().cloned()).collect());
+    trails.extend(crate::detour::portions_of(&keep));
     map::run(move |e| {
         let (mut v, mut c, mut idx) = (vec![], vec![], vec![]);
         let col = [0xe8, 0x7a, 0x00, 255];

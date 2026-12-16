@@ -394,3 +394,27 @@ pub fn debug_track(vid: &str) -> String {
     })
     .unwrap_or_default()
 }
+
+/// Déviations officielles dessinées : longueur de chaque portion, et part qui longe un tracé habituel de sa propre ligne.
+#[wasm_bindgen]
+pub fn debug_portions() -> String {
+    app::with(|a| {
+        let mut out = vec![];
+        crate::detour::each_portion(&mut |rk, p| {
+            let len: f64 = p.windows(2).map(|w| dist(w[0].0, w[0].1, w[1].0, w[1].1)).sum();
+            let own = a.net.r.get(rk).map(|r| {
+                let near = p.iter().filter(|q| r.s.iter().filter_map(|&s| a.net.geo(s)).any(|g| g.proj(q.0, q.1, 0.0).map(|x| x.1 < 40.0).unwrap_or(false))).count();
+                near as f64 / p.len().max(1) as f64
+            });
+            let n = a.net.r.get(rk).map(|r| r.n.clone()).unwrap_or_default();
+            out.push(json!({"ligne": n, "m": len.round(), "sur_sa_ligne": own.map(|x| (x * 100.0).round())}));
+        });
+        json!(out).to_string()
+    })
+    .unwrap_or_default()
+}
+
+#[wasm_bindgen]
+pub fn debug_detour_check() -> String {
+    crate::detour::REJ.with(|x| x.borrow().join("\n"))
+}

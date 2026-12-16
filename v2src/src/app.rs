@@ -431,8 +431,8 @@ fn frame(e: &mut Engine, t: f64) -> bool {
         let ease = 1.0 - (1.0 - kf).powi(3);
         let grow = if a.sel_line.is_some() { 1.0 + 0.6 * ease } else { 1.0 };
         e.set_hw2(0, a.rib_hw * grow as f32);
-        // traces de déviation : estompées quand une ligne est mise en avant
-        e.set_alpha(2, if a.sel_line.is_some() { (1.0 - 0.85 * ease) as f32 } else { 1.0 });
+        // traces de déviation : seulement celles de la ligne choisie ; aucune sur le plan sans ligne choisie
+        crate::more::detours_for(a.plan, a.sel_line.as_deref());
         if kf < 1.0 || wall() - a.focus_t < 900.0 {
             e.dirty = true;
         }

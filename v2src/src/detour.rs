@@ -17,11 +17,14 @@ struct Det {
     /// lignes ayant au moins une course déviée aujourd'hui
     routes: HashSet<String>,
     /// portions qui s'écartent du tracé habituel, pour la carte
-    draw: Vec<Vec<(f64, f64)>>,
+    /// portions déviées à dessiner, avec leur ligne
+    draw: Vec<(String, Vec<(f64, f64)>)>,
 }
 
 thread_local! {
     static D: RefCell<Det> = RefCell::new(Det::default());
+    /// diagnostic : contrôle de cohérence de chaque tracé de déviation
+    pub static REJ: RefCell<Vec<String>> = const { RefCell::new(vec![]) };
 }
 
 pub fn geo(tk: &str) -> Option<Rc<Geo>> {
@@ -38,7 +41,12 @@ pub fn official(rk: &str) -> bool {
 }
 
 pub fn portions() -> Vec<Vec<(f64, f64)>> {
-    D.with(|d| d.borrow().draw.clone())
+    D.with(|d| d.borrow().draw.iter().map(|x| x.1.clone()).collect())
+}
+
+/// Portions déviées des lignes retenues.
+pub fn portions_of(keep: &dyn Fn(&str) -> bool) -> Vec<Vec<(f64, f64)>> {
+    D.with(|d| d.borrow().draw.iter().filter(|x| keep(&x.0)).map(|x| x.1.clone()).collect())
 }
 
 /// Polyligne encodée façon Google (précision 1e-5).
@@ -107,6 +115,8 @@ pub fn ingest(j: &Value, net: &Net) {
     let mut built: HashMap<&str, Rc<Geo>> = HashMap::new();
     let mut drawn: HashSet<(&str, usize)> = HashSet::new();
     let mut spans: HashMap<(&str, usize), Rc<Vec<(f64, f64)>>> = HashMap::new();
+    let mut plausible: HashMap<(&str, String), bool> = HashMap::new();
+    REJ.with(|x| x.borrow_mut().clear());
     for e in ents {
         let tm = &e["tripModifications"];
         let Some(sel) = tm["selectedTrips"].as_array() else { continue };
@@ -129,16 +139,30 @@ pub fn ingest(j: &Value, net: &Net) {
                 let Some(t) = t.as_str() else { continue };
                 let tk = key(t).to_string();
                 let Some(&(shi, _)) = net.t.get(&tk) else { continue };
-                if let Some(rk) = by_route.get(&shi) {
-                    det.routes.insert(rk.clone());
+                let rk = by_route.get(&shi).cloned().unwrap_or_default();
+                // tracés habituels de la ligne (tous sens et variantes) : un point n'est dévié que loin de tous
+                let refs: Vec<&Geo> = net.r.get(&rk).map(|r| r.s.iter().filter_map(|&x| net.geo(x)).collect()).unwrap_or_default();
+                let offr = |p: (f64, f64)| refs.iter().map(|g| off(g, p.0, p.1)).fold(1e9, f64::min);
+                // une déviation suit surtout le tracé habituel : un tracé qui ne le recoupe presque pas est un
+                // rattachement faux (course d'une autre ligne, données incohérentes) et serait dangereux à suivre
+                let ok = *plausible.entry((sid, rk.clone())).or_insert_with(|| {
+                    let on = g.pts.iter().filter(|&&p| offr(p) <= 40.0).count();
+                    let r = !refs.is_empty() && on * 10 >= g.pts.len() * 3;
+                    let n = net.r.get(&rk).map(|r| r.n.clone()).unwrap_or_default();
+                    REJ.with(|x| x.borrow_mut().push(format!("{n} {sid} {on}/{} {}", g.pts.len(), if r { "ok" } else { "REJET" })));
+                    r
+                });
+                if !ok {
+                    continue;
                 }
+                det.routes.insert(rk.clone());
                 // portions déviées : points du nouveau tracé à plus de 40 m du tracé habituel de la course
                 if drawn.insert((sid, shi)) {
-                    if let Some(base) = net.geo(shi) {
+                    {
                         let mut run: Vec<(f64, f64)> = vec![];
                         let mut prev: Option<(f64, f64)> = None;
                         for &p in &g.pts {
-                            if off(base, p.0, p.1) > 40.0 {
+                            if offr(p) > 40.0 {
                                 if run.is_empty() {
                                     if let Some(q) = prev {
                                         run.push(q);
@@ -147,12 +171,12 @@ pub fn ingest(j: &Value, net: &Net) {
                                 run.push(p);
                             } else if !run.is_empty() {
                                 run.push(p);
-                                det.draw.push(std::mem::take(&mut run));
+                                det.draw.push((rk.clone(), std::mem::take(&mut run)));
                             }
                             prev = Some(p);
                         }
                         if run.len() >= 2 {
-                            det.draw.push(run);
+                            det.draw.push((rk.clone(), run));
                         }
                     }
                 }
@@ -160,10 +184,10 @@ pub fn ingest(j: &Value, net: &Net) {
                     .entry((sid, shi))
                     .or_insert_with(|| {
                         let mut v = vec![];
-                        if let Some(base) = net.geo(shi) {
+                        {
                             let mut cur: Option<f64> = None;
                             for (i, &p) in g.pts.iter().enumerate() {
-                                let far = off(base, p.0, p.1) > 40.0;
+                                let far = offr(p) > 40.0;
                                 match (far, cur) {
                                     (true, None) => cur = Some(g.cum[i.saturating_sub(1)]),
                                     (false, Some(a)) => {
@@ -217,4 +241,8 @@ mod tests {
         assert!((p[0].0 - 38.5).abs() < 1e-9 && (p[0].1 + 120.2).abs() < 1e-9);
         assert!((p[2].0 - 43.252).abs() < 1e-9 && (p[2].1 + 126.453).abs() < 1e-9);
     }
+}
+
+pub fn each_portion(f: &mut dyn FnMut(&str, &[(f64, f64)])) {
+    D.with(|d| d.borrow().draw.iter().for_each(|x| f(&x.0, &x.1)));
 }
