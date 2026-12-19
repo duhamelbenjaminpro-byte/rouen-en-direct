@@ -797,7 +797,7 @@ fn LearnSettings(rev: RwSignal<u32>) -> impl IntoView {
             }}</span>
             <button class="mini" on:click=move |_| { crate::learn::forget(); ui::refresh_personal(); ui::toast_with("Apprentissage oublié", crate::moments::Mk::Trash); }>"Oublier"</button>
         </div>
-        <p class="muted">"Entre deux positions GPS publiées par le réseau (souvent vieilles de 30 à 60 s), l'appli place chaque bus d'après ses heures de passage prévues et la vitesse réelle apprise sur chaque tronçon, par type de jour et tranche horaire, corrigée par la circulation du moment mesurée sur les autres bus de la même rue et par la pluie. Sur les voies réservées aux bus et pour le métro, la circulation n'est pas prise en compte. Elle n'apprend que des positions GPS, jamais de ses propres estimations, ignore les lignes perturbées et les terminus, et oublie ce qui n'a pas été revu depuis 45 jours. Tout reste sur ton téléphone."</p>
+        <details class="how"><summary>"Comment c'est calculé"</summary><p>"Entre deux positions GPS publiées par le réseau (souvent vieilles de 30 à 60 s), l'appli place chaque bus d'après ses heures de passage prévues et la vitesse réelle apprise sur chaque tronçon, par type de jour et tranche horaire, corrigée par la circulation du moment mesurée sur les autres bus de la même rue et par la pluie. Sur les voies réservées aux bus et pour le métro, la circulation n'est pas prise en compte. Elle n'apprend que des positions GPS, jamais de ses propres estimations, ignore les lignes perturbées et les terminus, et oublie ce qui n'a pas été revu depuis 45 jours. Tout reste sur ton téléphone."</p></details>
     }
 }
 
@@ -839,6 +839,6 @@ fn TrafficSettings() -> impl IntoView {
                 <button class="mini" on:click=move |_| { crate::traffic::set_key(None); has.set(false); ui::toast("Clé retirée"); }>"Retirer"</button>
             </div>
         </Show>
-        <p class="muted">"Facultatif. Avec une clé gratuite créée sur developer.tomtom.com, l'appli lit la vitesse des voitures toutes les 5 minutes autour des bus en circulation et la compare à ce qu'elle observe d'habitude à la même heure. Les voies réservées et le métro ne sont jamais concernés. La clé reste sur ce téléphone et n'est envoyée qu'à TomTom."</p>
+        <p class="muted">"Facultatif : une clé gratuite TomTom affine la vitesse des bus selon la circulation. Elle reste sur ce téléphone."</p><details class="how"><summary>"Comment ça marche"</summary><p>"Avec une clé gratuite créée sur developer.tomtom.com, l'appli lit la vitesse des voitures toutes les 5 minutes autour des bus en circulation et la compare à ce qu'elle observe d'habitude à la même heure. Les voies réservées et le métro ne sont jamais concernés. La clé n'est envoyée qu'à TomTom."</p></details>
     }
 }

@@ -198,12 +198,18 @@ pub fn NetPlan() -> impl IntoView {
                                 <LineChip c=l.chip.clone() big=true/>
                                 <div class="np-dirs">
                                     {if dirs.len() >= 2 {
-                                        view! { <div class="seg scrollx" role="tablist">{dirs.iter().enumerate().map(|(d, h)| {
-                                            let h = h.clone();
-                                            view! { <button role="tab" class:on=d == dir aria-selected=(d == dir).to_string() on:click=move |_| app::set_line_dir(d)>{format!("Vers {h}")}</button> }
-                                        }).collect_view()}</div> }.into_any()
+                                        // un seul bouton : le terminus en entier, et le sens s'inverse d'un toucher
+                                        let n_d = dirs.len();
+                                        let h = dirs.get(dir).cloned().unwrap_or_default();
+                                        let next = dirs.get((dir + 1) % n_d).cloned().unwrap_or_default();
+                                        view! {
+                                            <button class="np-dir" aria-label=format!("Sens vers {h}. Passer au sens vers {next}") on:click=move |_| app::set_line_dir((dir + 1) % n_d)>
+                                                <span class="np-dir-t" style=format!("--k:{dir}")><small>"Vers"</small><strong>{h.clone()}</strong></span>
+                                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v14m0 0l-3-3m3 3l3-3M17 20V6m0 0l-3 3m3-3l3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                            </button>
+                                        }.into_any()
                                     } else {
-                                        view! { <strong>{dirs.first().map(|h| format!("Vers {h}")).unwrap_or_default()}</strong> }.into_any()
+                                        view! { <span class="np-dir-t solo"><small>"Vers"</small><strong>{dirs.first().cloned().unwrap_or_default()}</strong></span> }.into_any()
                                     }}
                                 </div>
                                 <button class="np-x" aria-label="Revenir à toutes les lignes" on:click=move |_| app::plan_unfocus()>

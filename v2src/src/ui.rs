@@ -844,7 +844,14 @@ pub fn App() -> impl IntoView {
             </button>
         </div>
         <section class="sheet glass" style=sheet_style aria-label="Accueil">
-            <div class="handle" on:pointerdown=down on:pointermove=mv on:pointerup=up on:pointercancel=up role="button" aria-label="Agrandir ou réduire le panneau"><i></i></div>
+            <div class="handle" on:pointerdown=down on:pointermove=mv on:pointerup=up on:pointercancel=up role="button" tabindex="0" aria-label="Agrandir ou réduire le panneau"
+                on:keydown=move |ev: leptos::ev::KeyboardEvent| {
+                    // au clavier : Entrée ou Espace alternent les hauteurs, comme un toucher
+                    if ev.key() == "Enter" || ev.key() == " " {
+                        ev.prevent_default();
+                        u.snap.update(|s| *s = if *s == 0 { 1 } else if *s == 1 { 2 } else { 0 });
+                    }
+                }><i></i></div>
             <div class="scroll">
                 // l'accueil n'est pas reconstruit à chaque rafraîchissement : un champ en cours de saisie garde son texte
                 <crate::panes::FreeBar free=u.free/>

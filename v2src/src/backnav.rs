@@ -43,4 +43,18 @@ pub fn install() {
         let _ = w.add_event_listener_with_callback("popstate", f.as_ref().unchecked_ref());
     }
     f.forget();
+    // Échap au clavier : même chemin que le geste retour (bulle, écran ouvert, plan), sauf pendant la saisie
+    let k = Closure::<dyn FnMut(web_sys::KeyboardEvent)>::new(move |ev: web_sys::KeyboardEvent| {
+        if ev.key() != "Escape" || ev.default_prevented() {
+            return;
+        }
+        let typing = ev.target().and_then(|t| t.dyn_into::<web_sys::Element>().ok()).map(|e| matches!(e.tag_name().as_str(), "INPUT" | "TEXTAREA" | "SELECT")).unwrap_or(false);
+        if !typing && !crate::app::is_root() {
+            crate::app::nav_back();
+        }
+    });
+    if let Some(w) = web_sys::window() {
+        let _ = w.add_event_listener_with_callback("keydown", k.as_ref().unchecked_ref());
+    }
+    k.forget();
 }
