@@ -203,7 +203,7 @@ pub fn NetPlan() -> impl IntoView {
                                         let h = dirs.get(dir).cloned().unwrap_or_default();
                                         let next = dirs.get((dir + 1) % n_d).cloned().unwrap_or_default();
                                         view! {
-                                            <button class="np-dir" aria-label=format!("Sens vers {h}. Passer au sens vers {next}") on:click=move |_| app::set_line_dir((dir + 1) % n_d)>
+                                            <button class="np-dir" title=format!("Passer au sens vers {next}") on:click=move |_| app::set_line_dir((dir + 1) % n_d)>
                                                 <span class="np-dir-t" style=format!("--k:{dir}")><small>"Vers"</small><strong>{h.clone()}</strong></span>
                                                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v14m0 0l-3-3m3 3l3-3M17 20V6m0 0l-3 3m3-3l3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                                             </button>
@@ -239,7 +239,7 @@ pub fn NetPlan() -> impl IntoView {
                                     </div>
                                     {(v.detour == 2).then(|| view! { <p class="np-warn">"Déviation annoncée sur certaines courses : tracé en pointillés orange, arrêts provisoires."</p> })}
                                     {(v.detour == 1).then(|| view! { <p class="np-warn">"Déviation probable : des bus passent hors du tracé habituel."</p> })}
-                                    {(!v.alerts.is_empty()).then(|| { let al = v.alerts.clone(); view! { <details class="np-alerts"><summary>{format!("{} info(s) trafic", al.len())}</summary><crate::ui::Alerts list=al/></details> } })}
+                                    {(!v.alerts.is_empty()).then(|| { let al = v.alerts.clone(); view! { <details class="np-alerts"><summary>{crate::screens::infos(al.len())}</summary><crate::ui::Alerts list=al/></details> } })}
                                 }
                             })}
                             <ol class="np-rail" style=format!("--c:{color}")>
@@ -274,7 +274,7 @@ pub fn NetPlan() -> impl IntoView {
                         <div class="np-chips">{at.lines.into_iter().map(|c| view! { <LineChip c=c/> }).collect_view()}</div>
                     }.into_any(),
                     (None, None) => view! {
-                        <p class="np-hint">"Touchez un tracé ou choisissez une ligne"</p>
+                        <p class="np-hint">"Touche un tracé ou choisis une ligne"</p>
                         <div class="np-groups">
                             {n.all.get().into_iter().map(|(g, v)| view! {
                                 <div class="np-group">

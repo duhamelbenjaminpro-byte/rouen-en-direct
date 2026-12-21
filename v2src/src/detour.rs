@@ -111,6 +111,7 @@ pub fn ingest(j: &Value, net: &Net) {
             by_route.insert(s, k.clone());
         }
     }
+    let numbers = crate::ids::numbers_match();
     let mut det = Det::default();
     let mut built: HashMap<&str, Rc<Geo>> = HashMap::new();
     let mut drawn: HashSet<(&str, usize)> = HashSet::new();
@@ -137,6 +138,10 @@ pub fn ingest(j: &Value, net: &Net) {
             }
             for t in s["tripIds"].as_array().into_iter().flatten() {
                 let Some(t) = t.as_str() else { continue };
+                // ces listes ne donnent que des numéros de course : inutilisables si l'offre a été renumérotée
+                if !numbers {
+                    continue;
+                }
                 let tk = key(t).to_string();
                 let Some(&(shi, _)) = net.t.get(&tk) else { continue };
                 let rk = by_route.get(&shi).cloned().unwrap_or_default();
@@ -213,6 +218,13 @@ pub fn ingest(j: &Value, net: &Net) {
 
 /// Toutes les 5 min (et pas quand l'appli est en arrière-plan) : ~90 ko compressés par requête.
 pub async fn poll() {
+    // les déviations ne citent que des numéros de course : on attend de savoir si ces numéros sont ceux des horaires embarqués
+    for _ in 0..20 {
+        if crate::ids::health().1 > 0 {
+            break;
+        }
+        crate::app::sleep(500).await;
+    }
     loop {
         let vis = web_sys::window().and_then(|w| w.document()).map(|d| !d.hidden()).unwrap_or(true);
         if vis {

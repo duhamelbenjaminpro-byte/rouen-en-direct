@@ -117,7 +117,7 @@ impl Tt {
         Ok(Tt { d0, sv, pat, spj, trf, day: RefCell::new(HashMap::new()) })
     }
 
-    fn day_idx(&self, t: f64) -> i64 {
+    pub fn day_idx(&self, t: f64) -> i64 {
         ((midnight(t) - self.d0) / 86_400_000.0).round() as i64
     }
 

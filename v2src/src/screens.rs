@@ -180,7 +180,7 @@ fn VehBody(vv: Memo<Option<VehView>>) -> impl IntoView {
                     let all = vv.with(|v| v.as_ref().map(|v| v.alerts.clone()).unwrap_or_default());
                     view! {
                         <details class="vs-alert">
-                            <summary>{if n > 1 { format!("{} · et {} autre(s) info(s) trafic", a.head, n - 1) } else { a.head.clone() }}</summary>
+                            <summary>{if n > 1 { format!("{} · et {}", a.head, if n == 2 { "1 autre info trafic".to_string() } else { format!("{} autres infos trafic", n - 1) }) } else { a.head.clone() }}</summary>
                             <Alerts list=all/>
                         </details>
                     }
@@ -188,6 +188,10 @@ fn VehBody(vv: Memo<Option<VehView>>) -> impl IntoView {
             </section>
         </div>
     }
+}
+
+pub fn infos(n: usize) -> String {
+    if n == 1 { "1 info trafic".into() } else { format!("{n} infos trafic") }
 }
 
 fn unreachable_veh() -> VehView {
@@ -301,7 +305,7 @@ fn StopBody(sv: Memo<Option<StopView>>) -> impl IntoView {
                                     let ls = dl.get(k).cloned().unwrap_or_default();
                                     let lbl = format!("{} vers {d}", ls.iter().map(|l| l.0.clone()).collect::<Vec<_>>().join(", "));
                                     view! {
-                                        <button class:on=on aria-pressed=on.to_string() aria-label=lbl on:click=move |_| app::set_dir(&n, Some(d2.clone()))>
+                                        <button class:on=on aria-pressed=on.to_string() title=lbl on:click=move |_| app::set_dir(&n, Some(d2.clone()))>
                                             {ls.into_iter().map(|(nm, bg, fg)| view! { <span class="sb-dl" style=format!("--bg:{bg};--fg:{fg}")>{nm}</span> }).collect_view()}
                                             <span>{d.clone()}</span>
                                         </button>
@@ -324,7 +328,7 @@ fn StopBody(sv: Memo<Option<StopView>>) -> impl IntoView {
                                             <li style=format!("--k:{k}") class=cls class:rt=d.live.is_some()>
                                                 {match d.vid.clone() {
                                                     // un départ en direct se touche : suivi du véhicule
-                                                    Some(id) => view! { <button class="sb-row" aria-label=format!("Suivre le {} vers {}", d.badge, d.head) on:click=move |_| app::select_vehicle(&id, true)>
+                                                    Some(id) => view! { <button class="sb-row" title="Suivre ce véhicule" on:click=move |_| app::select_vehicle(&id, true)>
                                                 <span class="sb-b" style=format!("--bg:{};--fg:{}", d.bg, d.fg)>{d.badge.clone()}</span>
                                                 <span class="sb-h">
                                                     <b>{d.head.clone()}</b>
@@ -335,7 +339,7 @@ fn StopBody(sv: Memo<Option<StopView>>) -> impl IntoView {
                                                     {vd.map(|(_, t)| view! { <em class="sb-vd">{t}</em> })}
                                                 </span>
                                                 <span class="sb-m" class:soon=soon>{if soon { view! { <b>"À quai"</b> }.into_any() } else { view! { <b>{d.mins.clone()}</b><i>"min"</i> }.into_any() }}</span>
-                                            <i class="sb-go-i" aria-hidden="true">"›"</i></button> }.into_any(),
+                                            <i class="sb-go-i chev" aria-hidden="true"></i></button> }.into_any(),
                                                     None => view! { <div class="sb-row">
                                                 <span class="sb-b" style=format!("--bg:{};--fg:{}", d.bg, d.fg)>{d.badge.clone()}</span>
                                                 <span class="sb-h">

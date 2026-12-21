@@ -630,7 +630,7 @@ fn Home(lines: RwSignal<Vec<LineRow>>, h: HomeView) -> impl IntoView {
                     <circle cx="60" cy="14" r="4"/><circle cx="62" cy="40" r="4"/><circle cx="60" cy="32" r="4"/>
                 </svg>
                 <span><b>"Plan du réseau"</b><small>{move || format!("{} lignes, tous leurs arrêts et correspondances", lines.with(|l| l.len()))}</small></span>
-                <i aria-hidden="true">"›"</i>
+                <i class="chev" aria-hidden="true"></i>
             </button>
         </div>
     }

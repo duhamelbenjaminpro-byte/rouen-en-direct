@@ -418,3 +418,16 @@ pub fn debug_portions() -> String {
 pub fn debug_detour_check() -> String {
     crate::detour::REJ.with(|x| x.borrow().join("\n"))
 }
+
+/// Rattachement des courses : numéros justes / total, courses introuvables, incohérences ligne-tracé.
+#[wasm_bindgen]
+pub fn debug_ids() -> String {
+    app::with(|a| {
+        let (s, n) = crate::ids::health();
+        let lost = a.rt.trips.keys().filter(|k| k.starts_with('x')).count();
+        let bad = a.rt.trips.values().filter(|t| a.net.t.get(&t.tk).map(|x| !a.net.r[&t.rk].s.contains(&x.0)).unwrap_or(false)).count();
+        let vl = a.fleet.v.values().filter(|o| o.v.tk.starts_with('x')).count();
+        json!({"memes_numeros": s, "courses": n, "introuvables": lost, "incoherentes": bad, "bus_sans_course": vl, "bus": a.fleet.v.len(), "tt": crate::timetable::get().is_some()}).to_string()
+    })
+    .unwrap_or_default()
+}

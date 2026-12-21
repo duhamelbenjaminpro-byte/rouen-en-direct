@@ -340,7 +340,7 @@ pub fn TripsPane() -> impl IntoView {
                         return view! { <crate::moments::Comet label="Ouverture du coffre chiffré"/> }.into_any();
                     }
                     if trips.is_empty() {
-                        return view! { <crate::moments::Empty kind="trips" text="Aucun trajet programmé. Par exemple : travail, arriver à 8 h 30 du lundi au vendredi. Tu seras prévenu·e quand il faut partir.".to_string()/> }.into_any();
+                        return view! { <crate::moments::Empty kind="trips" text="Aucun trajet programmé. Par exemple : travail, arriver à 8 h 30 du lundi au vendredi. Une notification te dira quand partir.".to_string()/> }.into_any();
                     }
                     view! {
                         <ul class="rows">

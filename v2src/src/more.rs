@@ -146,7 +146,7 @@ pub fn track_detours(a: &App) {
     let now = wall();
     let changed = DTR.with(|d| {
         let mut d = d.borrow_mut();
-        for o in a.fleet.v.values() {
+        for o in a.fleet.v.values().filter(|o| !o.v.depot) {
             let v = &o.v;
             let Some(rk) = v.rk.as_ref() else { continue };
             if v.ts <= 0.0 || now - v.ts > 120_000.0 {

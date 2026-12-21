@@ -126,13 +126,20 @@ impl Rt {
         let mut at: HashMap<usize, Vec<(String, usize)>> = HashMap::new();
         let mut cx = HashSet::new();
         let mut skc: HashMap<String, HashMap<usize, (u32, u32)>> = HashMap::new();
+        let (mut same, mut seen) = (0u32, 0u32);
         for e in j["entity"].as_array().map(|v| v.as_slice()).unwrap_or(&[]) {
             let u = &e["tripUpdate"];
             if !u["trip"].is_object() {
                 continue;
             }
-            let tk = key(&s(&u["trip"]["tripId"])).to_string();
+            let raw = key(&s(&u["trip"]["tripId"])).to_string();
             let rk = key(&s(&u["trip"]["routeId"])).to_string();
+            let seq: Vec<usize> = u["stopTimeUpdate"].as_array().into_iter().flatten().filter_map(|x| net.sid.get(key(&s(&x["stopId"]))).copied()).collect();
+            let tk = crate::ids::canon(net, &raw, &rk, &u["trip"], &seq);
+            if !raw.is_empty() {
+                seen += 1;
+                same += (tk == raw) as u32;
+            }
             if !tk.is_empty() && s(&u["trip"]["scheduleRelationship"]) == "CANCELED" {
                 cx.insert(tk);
                 continue;
@@ -202,6 +209,7 @@ impl Rt {
                 }
             }
         }
+        crate::ids::set_health(same, seen);
         self.trips = trips;
         self.at = at;
         self.cancelled = cx;

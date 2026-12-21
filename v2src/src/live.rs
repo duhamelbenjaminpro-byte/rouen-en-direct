@@ -21,6 +21,20 @@ pub struct Info {
     pub bear: Option<f64>,
     pub lat: f64,
     pub lon: f64,
+    /// garé au dépôt : pas en service, même s'il a déjà un numéro de ligne
+    pub depot: bool,
+}
+
+/// Enceintes des dépôts (lat min, max, lon min, max), repérées le 21/12/2026 d'après les véhicules immobiles en soirée : bus, puis métro.
+const DEPOTS: [(f64, f64, f64, f64); 2] = [(49.4374, 49.4403, 1.1212, 1.1302), (49.4152, 49.4172, 1.0566, 1.0596)];
+
+/// Dans l'enceinte d'un dépôt et à plus de 60 m du tracé de sa ligne (les lignes qui longent le dépôt ne comptent pas).
+fn at_depot(net: &Net, rk: Option<&String>, lat: f64, lon: f64) -> bool {
+    if !DEPOTS.iter().any(|d| lat > d.0 && lat < d.1 && lon > d.2 && lon < d.3) {
+        return false;
+    }
+    let Some(r) = rk.and_then(|k| net.r.get(k)) else { return true };
+    r.s.iter().filter_map(|&i| net.geo(i)).filter_map(|g| g.proj(lat, lon, 0.0)).all(|(_, off)| off > 60.0)
 }
 
 #[derive(Clone, Copy)]
@@ -123,7 +137,7 @@ pub fn parse(j: &Value, net: &Net) -> (f64, Vec<Info>) {
         crate::rt::cut(&mut id, 40);
         let rk0 = key(&s(&tr["routeId"])).to_string();
         let rk = net.r.contains_key(&rk0).then_some(rk0);
-        let tk = key(&s(&tr["tripId"])).to_string();
+        let tk = crate::ids::canon(net, key(&s(&tr["tripId"])), rk.as_deref().unwrap_or(""), tr, &[]);
         let ti = net.t.get(&tk).copied();
         let dir = f(&tr["directionId"]).map(|d| d as usize);
         let shape = match (ti, rk.as_ref()) {
@@ -136,6 +150,7 @@ pub fn parse(j: &Value, net: &Net) -> (f64, Vec<Info>) {
             _ => String::new(),
         };
         let b = f(&ve["position"]["bearing"]);
+        let depot = at_depot(net, rk.as_ref(), lat, lon);
         out.push(Info {
             num: id.rsplit(':').next().unwrap_or(&id).to_string(),
             id,
@@ -151,6 +166,7 @@ pub fn parse(j: &Value, net: &Net) -> (f64, Vec<Info>) {
             bear: b.map(|b| ((b / 10.0).round() * 10.0) % 360.0),
             lat,
             lon,
+            depot,
         });
     }
     (ts_feed, out)

@@ -128,7 +128,7 @@ pub fn LinePeek() -> impl IntoView {
                                     <button on:click=move |_| { clear(); app::select_line(&key) }>
                                         <span class="pk-chip" style=format!("--bg:{};--fg:{}", c.bg, c.fg)>{c.name.clone()}</span>
                                         <span class="pk-l">{label}</span>
-                                        <i aria-hidden="true">"›"</i>
+                                        <i class="chev" aria-hidden="true"></i>
                                     </button>
                                 </li>
                             }

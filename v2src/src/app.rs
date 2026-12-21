@@ -733,9 +733,14 @@ fn build_sprites(a: &mut App, e: &mut Engine) {
             continue;
         }
         let faded = a.sel_line.is_some() && o.v.rk != a.sel_line && !is_sel;
+        // garés au dépôt : discrets, sans pastille, et seulement de près
+        let depot = o.v.depot && !is_sel;
+        if depot && (a.plan || z < 14.0) {
+            continue;
+        }
         let stale = o.v.ts > 0.0 && wall() - o.v.ts > 300_000.0;
-        let alpha = if faded { 0.28 } else if stale { 0.55 } else { 1.0 };
-        let c = r.map(|r| hex(&r.c)).unwrap_or([0x77, 0x77, 0x77]);
+        let alpha = if depot { 0.25 } else if faded { 0.28 } else if stale { 0.55 } else { 1.0 };
+        let c = r.filter(|_| !depot).map(|r| hex(&r.c)).unwrap_or([0x77, 0x77, 0x77]);
         let rp = to_ref(o.disp.0, o.disp.1);
         if z < 11.6 && !is_sel {
             push(&mut screen, (p.0 as f32, p.1 as f32), (7.0, 7.0), 0.0, [0.0; 4], premul(c, alpha), 5.0);
@@ -755,7 +760,7 @@ fn build_sprites(a: &mut App, e: &mut Engine) {
             let sc = body_scale as f32 * if is_sel { 1.15 } else { 1.0 };
             push(&mut ground, rp, (sl.w * sc, sl.h * sc), rot, sl.uv, premul(c, alpha).map(|x| x.max(0.0)), 1.0);
         }
-        if (z >= 12.6 || is_sel) && !faded {
+        if (z >= 12.6 || is_sel) && !faded && !depot {
             if let Some(r) = r {
                 if let Some(sl) = e.atlas.badge(&short_name(r), &css(badge_bg(r)), &css(txt(r)), ring) {
                     // pas de pastilles empilées : la première placée (choisie, puis au premier plan) gagne
@@ -1176,7 +1181,7 @@ pub fn clean_head(h: &str) -> String {
     let mut end = words.len();
     while end > 1 {
         let w = words[end - 1];
-        if w.chars().count() >= 2 && w.chars().all(|c| c.is_uppercase() || c == '-' || c == '\'' || c == '’') {
+        if w.chars().count() >= 2 && w.chars().all(|c| c.is_uppercase() || c == '-' || c == '.' || c == '\'' || c == '’') {
             end -= 1;
         } else {
             break;
@@ -1293,17 +1298,17 @@ pub fn refresh_sheet(a: &mut App) {
         let r = o.v.rk.as_ref().and_then(|k| net.r.get(k));
         let k = kind(r);
         let stop = o.v.stop.map(|i| net.s[i].0.clone());
-        let at = match (o.v.status.as_str(), stop) {
+        let at = if o.v.depot { "Au dépôt".to_string() } else { match (o.v.status.as_str(), stop) {
             ("STOPPED_AT", Some(s)) => format!("À l'arrêt {s}"),
             (_, Some(s)) => format!("Prochain arrêt : {s}"),
             _ => String::new(),
-        };
+        } };
         let next: Vec<ui::NextStop> = a.rt.trips.get(&o.v.tk).filter(|_| !o.no_trip).map(|t| {
             t.s.iter().filter(|x| x.a > now - 30000.0).take(10).map(|x| ui::NextStop { i: x.i, name: net.s[x.i].0.clone(), hm: hm(x.a), inmin: in_min(x.a) }).collect()
         }).unwrap_or_default();
         // course déviée avec tracé officiel : elle avance sur ce tracé (ce n'est pas « sans estimation »)
         let on_detour = o.on_det;
-        let disr = !on_detour && crate::detour::geo(&o.v.tk).is_none() && o.v.rk.as_deref().map(|rk| a.rt.trip_disrupted(rk, &o.v.tk, now) || crate::more::guessed(rk)).unwrap_or(false);
+        let disr = !on_detour && !o.v.depot && crate::detour::geo(&o.v.tk).is_none() && o.v.rk.as_deref().map(|rk| a.rt.trip_disrupted(rk, &o.v.tk, now) || crate::more::guessed(rk)).unwrap_or(false);
         // perle entre l'arrêt quitté et le prochain (arrondie pour ne pas reconstruire la fiche à chaque image)
         let bead = a.rt.trips.get(&o.v.tk).filter(|_| !o.no_trip).and_then(|t| {
             let k = t.s.iter().position(|x| x.a > now - 30000.0)?;
@@ -1435,7 +1440,7 @@ pub fn refresh_sheet(a: &mut App) {
         })
     } else if let Some(k) = a.sel_line.as_ref() {
         let r = &net.r[k];
-        let mut vs: Vec<(String, String, String)> = a.fleet.v.values().filter(|o| o.v.rk.as_deref() == Some(k.as_str())).map(|o| (o.v.id.clone(), clean_head(&o.v.head), o.v.stop.map(|i| net.s[i].0.clone()).unwrap_or_default())).collect();
+        let mut vs: Vec<(String, String, String)> = a.fleet.v.values().filter(|o| !o.v.depot && o.v.rk.as_deref() == Some(k.as_str())).map(|o| (o.v.id.clone(), clean_head(&o.v.head), o.v.stop.map(|i| net.s[i].0.clone()).unwrap_or_default())).collect();
         vs.sort_by(|x, y| x.1.cmp(&y.1).then(x.2.cmp(&y.2)));
         // schéma de la ligne : le parcours le plus complet de chaque destination principale
         let (dirs, stops) = line_diagram(a, k, now);
@@ -1493,7 +1498,7 @@ pub fn refresh_sheet(a: &mut App) {
             let i = *net.by_name.get(n)?.first()?;
             Some(ui::FavStop { i, name: n.clone(), deps: next_deps(a, i, 3) })
         }).collect();
-        let counts = |k: &str| a.fleet.v.values().filter(|o| o.v.rk.as_deref() == Some(k)).count();
+        let counts = |k: &str| a.fleet.v.values().filter(|o| !o.v.depot && o.v.rk.as_deref() == Some(k)).count();
         let fav_lines: Vec<(LineRow, usize)> = line_rows(net).into_iter().filter(|l| a.fav_lines.contains(&l.key)).map(|l| { let c = counts(&l.key); (l, c) }).collect();
         View::Home(ui::HomeView { board: crate::more::board_view(a), located: a.me.is_some(), near, favs, fav_lines, rt_ready: a.rt.ok > 0.0 })
     };

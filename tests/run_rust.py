@@ -54,6 +54,11 @@ async def main():
         csp = await pg.evaluate("document.querySelector('meta[http-equiv=Content-Security-Policy]').content")
         ok('Politique de sécurité stricte (pas de unsafe-inline pour les scripts)', "script-src 'self' 'wasm-unsafe-eval'" in csp and "unsafe-eval'" not in csp.replace("wasm-unsafe-eval'", ''))
 
+        # 1 bis. chaque course du direct est rattachée à la bonne ligne, même si le réseau a renuméroté son offre
+        ids = await dbg(pg, 'debug_ids')
+        ok('Courses en direct rattachées à la bonne ligne', ids['incoherentes'] == 0 and ids['introuvables'] <= 0.05 * max(ids['courses'], 1), str(ids))
+        ok('Horaires embarqués à jour (sinon : python3 tools/maj_donnees.py)', ids['courses'] < 20 or ids['memes_numeros'] >= 0.95 * ids['courses'], f"{ids['memes_numeros']}/{ids['courses']}")
+
         # 2. carte dessinée
         from PIL import Image
         import io
