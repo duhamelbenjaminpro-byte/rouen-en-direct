@@ -1,0 +1,37 @@
+# Chaque nuit : récupère l'offre officielle du réseau Astuce et publie les horaires s'ils ont changé.
+# Le script refuse d'écrire un résultat anormal : le travail échoue alors et l'appli garde les données en place.
+name: Horaires du réseau
+
+on:
+  schedule:
+    - cron: '41 5 * * *' # 5 h 41 UTC : 6 h 41 à Rouen l'hiver, 7 h 41 l'été
+  workflow_dispatch:
+
+permissions:
+  contents: write # enregistrer data/
+  pages: write # demander la publication du site
+
+concurrency:
+  group: horaires
+
+jobs:
+  maj:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Régénérer les horaires
+        shell: bash # arrêt si le script échoue, même suivi de « | tee »
+        run: python3 tools/maj_donnees.py | tee /tmp/bilan.txt
+      - name: Publier s'ils ont changé
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add data/d.json data/tt.json tools/traces_ref.json
+          if git diff --cached --quiet; then echo "Horaires inchangés"; exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          { echo "Horaires du réseau mis à jour"; echo; cat /tmp/bilan.txt; } | git commit -q -F -
+          git push
+          # un envoi fait par une tâche automatique ne déclenche pas la publication : on la demande
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
