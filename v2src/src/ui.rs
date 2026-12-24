@@ -513,7 +513,7 @@ pub(crate) fn Alerts(list: Vec<AlertView>) -> impl IntoView {
 }
 
 #[component]
-fn Mini(d: MiniDep) -> impl IntoView {
+pub fn Mini(d: MiniDep) -> impl IntoView {
     view! {
         <span class="md">
             <Badge name=d.badge bg=d.bg fg=d.fg/>

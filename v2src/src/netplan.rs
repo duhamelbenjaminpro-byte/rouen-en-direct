@@ -1,5 +1,8 @@
 //! Plan du réseau : un mode à part, plein écran, avec sa propre barre et son propre panneau.
 //!
+//! Deux vues : le schéma façon plan de métro (schema.rs), par défaut, et la vraie carte. Sur le schéma, le panneau reste
+//! court et ne défile pas : tout se lit et se touche sur le plan. La liste des arrêts reste à un toucher.
+//!
 //! Vue d'ensemble : toutes les lignes sur la carte et une bande de lignes à choisir. Toucher un tracé ou une ligne
 //! la met en avant (les autres s'estompent, le tracé s'épaissit, les arrêts apparaissent en cascade) et ouvre son
 //! fil d'arrêts : chaque arrêt montre ses correspondances, qui ouvrent à leur tour leur ligne.
@@ -15,6 +18,8 @@ pub struct Chip {
     pub name: String,
     pub bg: String,
     pub fg: String,
+    /// fond des pastilles : couleur de la ligne, ajustée pour que le numéro se lise
+    pub pill: String,
 }
 
 #[derive(Clone, PartialEq, Debug)]
@@ -39,6 +44,7 @@ pub struct PAt {
     pub i: usize,
     pub name: String,
     pub lines: Vec<Chip>,
+    pub deps: Vec<crate::ui::MiniDep>,
 }
 
 #[derive(Clone, Copy)]
@@ -49,6 +55,20 @@ pub struct Np {
     /// arrêt touché sur la vue d'ensemble (sans ligne mise en avant)
     pub at: RwSignal<Option<PAt>>,
     pub all: RwSignal<Vec<(Group, Vec<Chip>)>>,
+    /// schéma (vrai) ou carte réelle
+    pub sch: RwSignal<bool>,
+    /// liste des arrêts dépliée sous le schéma
+    pub list: RwSignal<bool>,
+}
+
+pub fn schema_mode() -> bool {
+    np().map(|n| n.sch.get_untracked()).unwrap_or(false)
+}
+
+pub fn set_schema_mode(on: bool) {
+    if let Some(n) = np() {
+        n.sch.set(on);
+    }
 }
 
 thread_local! {
@@ -61,7 +81,7 @@ pub fn np() -> Option<Np> {
 
 pub fn chip(net: &Net, k: &str) -> Option<Chip> {
     let r = net.r.get(k)?;
-    Some(Chip { key: k.to_string(), name: r.n.clone(), bg: format!("#{}", r.c), fg: { let t = crate::data::txt(r); format!("#{:02x}{:02x}{:02x}", t[0], t[1], t[2]) } })
+    Some(Chip { key: k.to_string(), name: r.n.clone(), bg: format!("#{}", r.c), pill: { let b = crate::data::badge_bg(r); format!("#{:02x}{:02x}{:02x}", b[0], b[1], b[2]) }, fg: { let t = crate::data::txt(r); format!("#{:02x}{:02x}{:02x}", t[0], t[1], t[2]) } })
 }
 
 /// Lignes (hors scolaires) qui desservent chaque nom d'arrêt.
@@ -87,7 +107,7 @@ fn sorted(net: &Net, mut v: Vec<&String>) -> Vec<Chip> {
 }
 
 /// Recalcule le panneau du plan d'après la sélection de l'appli.
-pub fn refresh(net: &Net, sel_line: Option<&str>, sel_stop: Option<usize>, diagram: impl FnOnce() -> (Vec<String>, Vec<crate::ui::LineStop>), dir: usize) {
+pub fn refresh(net: &Net, sel_line: Option<&str>, sel_stop: Option<usize>, deps: Vec<crate::ui::MiniDep>, diagram: impl FnOnce() -> (Vec<String>, Vec<crate::ui::LineStop>), dir: usize) {
     let Some(n) = np() else { return };
     if n.all.with_untracked(|a| a.is_empty()) {
         let mut g: BTreeMap<Group, Vec<&String>> = BTreeMap::new();
@@ -112,11 +132,15 @@ pub fn refresh(net: &Net, sel_line: Option<&str>, sel_stop: Option<usize>, diagr
             .collect();
         Some(PLine { chip: ch, dirs, dir, stops })
     });
-    let at = match (sel_line, sel_stop) {
-        (None, Some(i)) => net.s.get(i).map(|s| PAt { i, name: s.0.clone(), lines: sorted(net, names.get(s.0.as_str()).cloned().unwrap_or_default()) }),
+    // sur le schéma, un arrêt touché ouvre toujours sa fiche ; sur la carte, il se repère dans le fil de la ligne
+    let at = match (sel_line.filter(|_| !crate::schema::wanted()), sel_stop) {
+        (None, Some(i)) => net.s.get(i).map(|s| PAt { i, name: s.0.clone(), lines: sorted(net, names.get(s.0.as_str()).cloned().unwrap_or_default()), deps }),
         _ => None,
     };
     if n.line.get_untracked() != line {
+        if n.line.with_untracked(|l| l.as_ref().map(|l| l.chip.key.clone())) != line.as_ref().map(|l| l.chip.key.clone()) {
+            n.list.set(false);
+        }
         n.line.set(line);
     }
     if n.at.get_untracked() != at {
@@ -152,7 +176,7 @@ fn LineChip(c: Chip, #[prop(optional)] big: bool) -> impl IntoView {
     let k = c.key.clone();
     let label = format!("Ligne {}", c.name);
     view! {
-        <button class="np-chip" class:big=big style=format!("--bg:{};--fg:{}", c.bg, c.fg) aria-label=label on:click=move |_| app::select_line(&k)>{c.name}</button>
+        <button class="np-chip" class:big=big style=format!("--bg:{};--fg:{}", c.pill, c.fg) aria-label=label on:click=move |_| app::select_line(&k)>{c.name}</button>
     }
 }
 
@@ -164,6 +188,8 @@ pub fn NetPlan() -> impl IntoView {
         stop: RwSignal::new(None),
         at: RwSignal::new(None),
         all: RwSignal::new(vec![]),
+        sch: RwSignal::new(true),
+        list: RwSignal::new(false),
     };
     NP.with(|x| x.set(Some(n)));
     // marque le document : l'interface habituelle se retire, celle du plan entre
@@ -173,7 +199,34 @@ pub fn NetPlan() -> impl IntoView {
             let _ = if on { h.class_list().add_1("plan-on") } else { h.class_list().remove_1("plan-on") };
         }
     });
-    let open = move || n.line.with(|l| l.is_some());
+    // le fil complet des arrêts : toujours sur la carte, à la demande sous le schéma
+    let hidden_line = move || n.line.with(|l| l.as_ref().map(|l| !crate::schema::has(Some(&l.chip.key))).unwrap_or(false));
+    let rail = Memo::new(move |_| n.line.with(|l| l.is_some()) && (!n.sch.get() || n.list.get() || hidden_line()));
+    let open = move || rail.get() && (n.at.with(|a| a.is_none()));
+    // glisser sur les numéros : chaque ligne survolée s'allume sur le plan, relâcher la choisit
+    let scrub = RwSignal::new(None::<String>);
+    let under = |ev: &web_sys::PointerEvent| {
+        web_sys::window()?.document()?.element_from_point(ev.client_x() as f32, ev.client_y() as f32)?.closest("[data-k]").ok()??.get_attribute("data-k")
+    };
+    let slide = move |ev: web_sys::PointerEvent| {
+        if ev.buttons() == 0 && ev.pointer_type() == "mouse" {
+            return;
+        }
+        let k = under(&ev);
+        if k.is_some() && k != scrub.get_untracked() {
+            crate::schema::hover(k.as_deref());
+            crate::nav::buzz(&[8]);
+            scrub.set(k);
+        }
+    };
+    let release = move |ev: web_sys::PointerEvent| {
+        let k = under(&ev);
+        crate::schema::hover(None);
+        scrub.set(None);
+        if let Some(k) = k {
+            app::select_line(&k);
+        }
+    };
     // fiche de la ligne calculée par l'appli : favori, visibilité, déviation, infos trafic, véhicules aux arrêts
     let lv = Memo::new(move |_| match crate::ui::ui().map(|u| u.view.get()) {
         Some(crate::ui::View::Line(v)) => Some(v),
@@ -181,17 +234,34 @@ pub fn NetPlan() -> impl IntoView {
     });
     view! {
         <div class="np" class:on=move || n.on.get() aria-hidden=move || (!n.on.get()).to_string()>
+            <canvas id="sch-base" class="sch" aria-hidden="true"></canvas>
+            <canvas id="sch-top" class="sch sch-t" class:tact=move || n.on.get() && n.sch.get() && !hidden_line() aria-label="Plan schématique du réseau"
+                on:pointerdown=move |ev: web_sys::PointerEvent| {
+                    if let Some(t) = ev.current_target().and_then(|t| wasm_bindgen::JsCast::dyn_into::<web_sys::Element>(t).ok()) {
+                        let _ = t.set_pointer_capture(ev.pointer_id());
+                    }
+                    crate::schema::down(ev.pointer_id(), ev.offset_x() as f64, ev.offset_y() as f64);
+                }
+                on:pointermove=move |ev: web_sys::PointerEvent| crate::schema::moved(ev.pointer_id(), ev.offset_x() as f64, ev.offset_y() as f64)
+                on:pointerup=move |ev: web_sys::PointerEvent| crate::schema::up(ev.pointer_id(), ev.offset_x() as f64, ev.offset_y() as f64, false)
+                on:pointercancel=move |ev: web_sys::PointerEvent| crate::schema::up(ev.pointer_id(), 0.0, 0.0, true)
+                on:wheel=move |ev: web_sys::WheelEvent| { ev.prevent_default(); crate::schema::wheel(ev.offset_x() as f64, ev.offset_y() as f64, ev.delta_y()); }></canvas>
             <header class="np-top glass">
                 <h1>"Plan du réseau"</h1>
+                <div class="np-mode" role="group" aria-label="Affichage du plan">
+                    <button aria-pressed=move || n.sch.get().to_string() class:on=move || n.sch.get() on:click=move |_| app::plan_mode(true)>"Schéma"</button>
+                    <button aria-pressed=move || (!n.sch.get()).to_string() class:on=move || !n.sch.get() on:click=move |_| app::plan_mode(false)>"Carte"</button>
+                </div>
                 <button class="np-x" aria-label="Fermer le plan" on:click=move |_| app::toggle_plan()>
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
                 </button>
             </header>
-            <section class="np-panel glass" class:open=open aria-label="Lignes du réseau">
-                {move || match (n.line.get(), n.at.get()) {
+            <section id="np-panel" class="np-panel glass" class:open=open class:sk=move || n.sch.get() && !hidden_line() aria-label="Lignes du réseau">
+                {move || match (n.line.get().filter(|_| n.at.with(|a| a.is_none())), n.at.get()) {
                     (Some(l), _) => {
                         let color = l.chip.bg.clone();
                         let dirs = l.dirs.clone();
+                        let stops = l.stops.clone();
                         let dir = l.dir;
                         view! {
                             <div class="np-head">
@@ -217,12 +287,18 @@ pub fn NetPlan() -> impl IntoView {
                                 </button>
                             </div>
                             {move || lv.get().map(|v| {
+                                let can = crate::schema::has(Some(&v.key));
                                 let (k1, k2) = (v.key.clone(), v.key.clone());
                                 let hidden = v.hidden;
                                 let count = match v.count { 0 => "Aucun véhicule en service".to_string(), 1 => "1 véhicule en service".to_string(), c => format!("{c} véhicules en service") };
                                 view! {
                                     <div class="np-acts">
                                         <span class="np-count">{count}</span>
+                                        {move || (can && n.sch.get()).then(|| view! {
+                                            <button class="np-eye" class:lit=move || n.list.get() aria-expanded=move || n.list.get().to_string() aria-label="Liste des arrêts" title="Liste des arrêts" on:click=move |_| n.list.update(|l| *l = !*l)>
+                                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M11 6h9M11 12h9M11 18h9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="6" cy="6" r="2.6" fill="currentColor"/><circle cx="6" cy="18" r="2.6" fill="currentColor"/></svg>
+                                            </button>
+                                        })}
                                         <crate::ui::Star icon=true on=v.fav label="Ajouter à mes lignes" f=Box::new(move || app::toggle_fav_line(&k1))/>
                                         <button class="np-eye" class:on=hidden aria-pressed=hidden.to_string() aria-label=if hidden { "Afficher sur la carte" } else { "Masquer sur la carte" } title=if hidden { "Afficher sur la carte" } else { "Masquer sur la carte" } on:click=move |_| {
                                             let k3 = k2.clone();
@@ -242,8 +318,9 @@ pub fn NetPlan() -> impl IntoView {
                                     {(!v.alerts.is_empty()).then(|| { let al = v.alerts.clone(); view! { <details class="np-alerts"><summary>{crate::screens::infos(al.len())}</summary><crate::ui::Alerts list=al/></details> } })}
                                 }
                             })}
+                            <Show when=move || rail.get()>
                             <ol class="np-rail" style=format!("--c:{color}")>
-                                {l.stops.into_iter().enumerate().map(|(k, s)| {
+                                {stops.clone().into_iter().enumerate().map(|(k, s)| {
                                     let i = s.i;
                                     let corr = s.corr.clone();
                                     let cls = if s.veh > 0 { "veh" } else { "" };
@@ -261,28 +338,57 @@ pub fn NetPlan() -> impl IntoView {
                                     }
                                 }).collect_view()}
                             </ol>
+                            </Show>
                         }.into_any()
                     }
                     (None, Some(at)) => view! {
                         <div class="np-head">
                             <h2>{at.name.clone()}</h2>
-                            <button class="np-x" aria-label="Revenir à toutes les lignes" on:click=move |_| app::plan_unfocus()>
+                            <button class="np-go" on:click=move |_| app::route_to_stop(at.i)>"Y aller"</button>
+                            <button class="np-x" aria-label="Fermer la fiche de l'arrêt" on:click=move |_| app::plan_unstop()>
                                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
                             </button>
                         </div>
-                        <p class="np-hint">"Lignes qui passent ici"</p>
+                        <div class="np-deps">
+                            {if at.deps.is_empty() {
+                                view! { <p class="np-none">"Aucun passage annoncé pour l'instant"</p> }.into_any()
+                            } else {
+                                at.deps.into_iter().map(|d| view! { <crate::ui::Mini d=d/> }).collect_view().into_any()
+                            }}
+                        </div>
                         <div class="np-chips">{at.lines.into_iter().map(|c| view! { <LineChip c=c/> }).collect_view()}</div>
                     }.into_any(),
                     (None, None) => view! {
-                        <p class="np-hint">"Touche un tracé ou choisis une ligne"</p>
-                        <div class="np-groups">
-                            {n.all.get().into_iter().map(|(g, v)| view! {
-                                <div class="np-group">
-                                    <span class="np-gl">{g.label()}</span>
-                                    <div class="np-chips scrollx">{v.into_iter().map(|c| view! { <LineChip c=c/> }).collect_view()}</div>
+                        // toutes les lignes d'un coup, sans défiler
+                        {{
+                            let (main, rest): (Vec<Chip>, Vec<Chip>) = n.all.get().into_iter().flat_map(|(_, v)| v).partition(|c| crate::schema::has(Some(&c.key)));
+                            view! {
+                                <div class="np-grid" class:busy=move || scrub.with(|s| s.is_some()) on:pointerdown=move |ev: web_sys::PointerEvent| {
+                                        // le doigt doit pouvoir passer d'un numéro à l'autre
+                                        if let Some(t) = ev.target().and_then(|t| wasm_bindgen::JsCast::dyn_into::<web_sys::Element>(t).ok()) {
+                                            let _ = t.release_pointer_capture(ev.pointer_id());
+                                        }
+                                        slide(ev);
+                                    } on:pointermove=slide on:pointerup=release
+                                    on:pointercancel=move |_| { crate::schema::hover(None); scrub.set(None); }
+                                    on:pointerleave=move |_| { crate::schema::hover(None); scrub.set(None); }>
+                                    {main.into_iter().map(|c| {
+                                        let (k, k2) = (c.key.clone(), c.key.clone());
+                                        let lbl = format!("Ligne {}", c.name);
+                                        let wide = c.name.len() > 3;
+                                        view! {
+                                            <button class="np-cell" class:w2=wide class:hot=move || scrub.with(|s| s.as_deref() == Some(k2.as_str())) data-k=c.key.clone() style=format!("--bg:{};--fg:{}", c.pill, c.fg) aria-label=lbl
+                                                on:click=move |ev: web_sys::MouseEvent| if ev.detail() == 0 { app::select_line(&k) }>{c.name}</button>
+                                        }
+                                    }).collect_view()}
                                 </div>
-                            }).collect_view()}
-                        </div>
+                                {(!rest.is_empty()).then(|| view! {
+                                    <details class="np-rest"><summary>{format!("{} autres lignes, visibles sur la carte", rest.len())}</summary>
+                                        <div class="np-chips">{rest.into_iter().map(|c| view! { <LineChip c=c/> }).collect_view()}</div>
+                                    </details>
+                                })}
+                            }
+                        }}
                     }.into_any(),
                 }}
             </section>

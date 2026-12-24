@@ -531,6 +531,15 @@ impl Engine {
         self.cam.project(x, y, 0.0)
     }
 
+    /// Termine tout de suite le déplacement de caméra en cours.
+    pub fn settle(&mut self) {
+        if let Some(a) = self.anim.take() {
+            self.cam = a.to;
+            self.moved();
+            self.dirty = true;
+        }
+    }
+
     pub fn fly(&mut self, lat: f64, lon: f64, zoom: Option<f64>, dur: f64) {
         let (x, y) = merc(lat, lon);
         let mut to = self.cam;
@@ -639,7 +648,8 @@ impl Engine {
             self.on_frame = Some(h);
         }
         self.step_relief(t, &need);
-        if !self.dirty {
+        // le plan schématique couvre tout l'écran : la carte attend dessous
+        if !self.dirty || crate::schema::covers() {
             return;
         }
         self.dirty = false;

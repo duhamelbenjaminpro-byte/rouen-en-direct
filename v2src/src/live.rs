@@ -238,6 +238,13 @@ const GPS_HOLD: f64 = 180_000.0;
 /// vitesse maximale crédible en ville (54 km/h), TEOR et métro compris
 const VMAX: f64 = 15.0;
 
+impl Veh {
+    /// Avancée affichée le long du tracé habituel (m).
+    pub fn along(&self) -> Option<f64> {
+        if self.on_det { None } else { self.last_d.or(self.g_d) }
+    }
+}
+
 impl Fleet {
     pub fn ingest(&mut self, list: Vec<Info>, net: &Net, now: f64) {
         let mut seen = std::collections::HashSet::new();

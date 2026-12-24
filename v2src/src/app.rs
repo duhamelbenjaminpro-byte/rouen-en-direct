@@ -174,6 +174,9 @@ pub async fn boot() {
         if let Ok(t) = crate::net::fetch_text("data/allure.json", false, 30000).await {
             crate::trajet::parse(&t);
         }
+        if let Ok(t) = crate::net::fetch_text("data/plan.json", false, 30000).await {
+            crate::schema::parse(&t);
+        }
     });
     wasm_bindgen_futures::spawn_local(poll_positions());
     wasm_bindgen_futures::spawn_local(poll_trips());
@@ -972,30 +975,35 @@ pub fn toggle_plan() {
         ui::set_snap(0);
         ui::resync_pad();
     }
-    if on {
-        // cadre l'ensemble du réseau structurant
-        let bb = with(|a| {
-            let (mut x0, mut y0, mut x1, mut y1) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
-            for r in a.net.r.values() {
-                if !matches!(crate::data::group(r), crate::data::Group::Metro | crate::data::Group::Teor | crate::data::Group::Fast) {
-                    continue;
-                }
-                for &i in &r.st {
-                    let (x, y) = merc(a.net.s[i].1, a.net.s[i].2);
-                    x0 = x0.min(x);
-                    y0 = y0.min(y);
-                    x1 = x1.max(x);
-                    y1 = y1.max(y);
-                }
-            }
-            (x0 < x1).then_some((x0, y0, x1, y1))
-        })
-        .flatten();
-        if let Some(b) = bb {
-            map::run(move |e| fit(e, b));
-        }
+    if on && !crate::schema::wanted() {
+        frame_all();
     }
     map::run(|e| e.dirty = true);
+}
+
+/// Cadre la carte sur le réseau structurant.
+fn frame_all() {
+    // cadre l'ensemble du réseau structurant
+    let bb = with(|a| {
+        let (mut x0, mut y0, mut x1, mut y1) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
+        for r in a.net.r.values() {
+            if !matches!(crate::data::group(r), crate::data::Group::Metro | crate::data::Group::Teor | crate::data::Group::Fast) {
+                continue;
+            }
+            for &i in &r.st {
+                let (x, y) = merc(a.net.s[i].1, a.net.s[i].2);
+                x0 = x0.min(x);
+                y0 = y0.min(y);
+                x1 = x1.max(x);
+                y1 = y1.max(y);
+            }
+        }
+        (x0 < x1).then_some((x0, y0, x1, y1))
+    })
+    .flatten();
+    if let Some(b) = bb {
+        map::run(move |e| fit(e, b));
+    }
 }
 
 /// Plan : marge basse de la carte selon le panneau (bande de lignes, ou fil d'arrêts ouvert).
@@ -1034,6 +1042,42 @@ pub fn plan_stop(i: usize) {
     }
 }
 
+/// Plan schématique : un arrêt touché.
+pub fn plan_station(name: &str, ll: (f64, f64)) {
+    with(|a| {
+        a.sel_stop = a.net.by_name.get(name).and_then(|v| v.iter().copied().min_by(|x, y| {
+            let d = |i: usize| dist(a.net.s[i].1, a.net.s[i].2, ll.0, ll.1);
+            d(*x).total_cmp(&d(*y))
+        }));
+        refresh_sheet(a);
+    });
+}
+
+/// Plan schématique : un toucher à côté referme la fiche d'arrêt, puis la ligne.
+pub fn plan_unstop() {
+    if with(|a| a.sel_stop.take().is_some()).unwrap_or(false) {
+        with(refresh_sheet);
+    } else {
+        plan_unfocus();
+    }
+}
+
+/// Passe du schéma à la carte réelle, et inversement.
+pub fn plan_mode(schema: bool) {
+    crate::netplan::set_schema_mode(schema);
+    let line = with(|a| a.sel_line.clone()).flatten();
+    if !schema {
+        // la carte se place d'abord, sans vol : les lignes du plan partent vers leur vraie place
+        match line {
+            Some(k) => frame_line(&k),
+            None => frame_all(),
+        }
+        map::run(|e| e.settle());
+    }
+    with(refresh_sheet);
+    map::run(|e| e.dirty = true);
+}
+
 pub fn select_line(k: &str) {
     unfollow_me();
     // une ligne s'ouvre toujours dans le plan du réseau, son écran à elle
@@ -1053,7 +1097,14 @@ pub fn select_line(k: &str) {
         a.follow = false;
         refresh_sheet(a);
     });
-    // cadrer la ligne
+    if crate::schema::wanted() {
+        return;
+    }
+    frame_line(k);
+}
+
+/// Cadre la carte sur une ligne.
+fn frame_line(k: &str) {
     let bb = with(|a| {
         let r = a.net.r.get(k)?;
         let (mut x0, mut y0, mut x1, mut y1) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
@@ -1321,10 +1372,21 @@ fn next_deps(a: &App, i: usize, n: usize) -> Vec<ui::MiniDep> {
 
 pub fn refresh_sheet(a: &mut App) {
     let now = wall();
+    // plan schématique : affiché tant que le plan est ouvert, sauf en mode carte, ligne absente du schéma ou véhicule suivi
+    let sch = a.plan && crate::netplan::schema_mode() && a.sel_veh.is_none() && crate::schema::has(a.sel_line.as_deref());
+    if sch != crate::schema::wanted() {
+        if sch {
+            crate::schema::open(&a.net, a.sel_line.as_deref());
+        } else {
+            crate::schema::close();
+        }
+    }
     if a.plan {
         let k = a.sel_line.clone();
         let dir = a.line_dir;
-        crate::netplan::refresh(&a.net, k.as_deref(), a.sel_stop, || k.as_deref().map(|k| line_diagram(a, k, now)).unwrap_or_default(), dir);
+        crate::schema::sync(k.as_deref(), a.sel_stop.map(|i| a.net.s[i].0.as_str()));
+        let deps = a.sel_stop.map(|i| next_deps(a, i, 5)).unwrap_or_default();
+        crate::netplan::refresh(&a.net, k.as_deref(), a.sel_stop, deps, || k.as_deref().map(|k| line_diagram(a, k, now)).unwrap_or_default(), dir);
         plan_pad(a.sel_line.is_some() || a.sel_stop.is_some());
     }
     if let Some(id) = a.sel_bike.clone() {
@@ -1396,7 +1458,7 @@ pub fn refresh_sheet(a: &mut App) {
             lat: o.disp.0,
             lon: o.disp.1,
         })
-    } else if let Some(i) = a.sel_stop {
+    } else if let Some(i) = a.sel_stop.filter(|_| !a.plan) {
         let gr = net.stop_group(i);
         let set: std::collections::HashSet<usize> = gr.iter().copied().collect();
         let lines: Vec<LineRow> = line_rows(net).into_iter().filter(|l| net.r[&l.key].st.iter().any(|s| set.contains(s))).collect();
@@ -1742,6 +1804,9 @@ pub fn debug_view(lat: f64, lon: f64, zoom: f64, bearing: f64, pitch: f64) {
 /// « Y aller » depuis une fiche d'arrêt : ouvre l'itinéraire vers cet arrêt.
 pub fn route_to_stop(i: usize) {
     let p = with(|a| (a.net.s[i].0.clone(), a.net.s[i].1, a.net.s[i].2));
+    if with(|a| a.plan).unwrap_or(false) {
+        toggle_plan();
+    }
     if let Some((name, lat, lon)) = p {
         go_to(crate::plan::Pt { label: name, lat, lon, me: false });
     }
@@ -1845,7 +1910,7 @@ pub fn nav_back() {
     if sel {
         crate::screens::leave();
     } else if plan && focus {
-        plan_unfocus();
+        plan_unstop();
     } else if plan {
         toggle_plan();
     } else if !tab_home {

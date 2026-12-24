@@ -10,6 +10,7 @@ pub mod ids;
 pub mod nav;
 pub mod nav_ui;
 pub mod relief;
+pub mod schema;
 pub mod trajet;
 mod learn;
 pub mod live;
