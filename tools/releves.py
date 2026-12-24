@@ -49,7 +49,7 @@ while time.time()-t0<float(sys.argv[1]):
             if k not in seen: seen.add(k);pos.write(json.dumps(r)+'\n')
     except Exception as x: print('cw',x,flush=True)
     pos.flush()
-    if a-lt>14:
+    if a-lt>22:
         lt=a;b=get(B+'trip-updates.json')
         if b[:1]==b'{': gzip.open(f'{OUT}/tu_{int(time.time())}.gz','wb',4).write(b)
-    time.sleep(max(0,4-(time.time()-a)))
+    time.sleep(max(0,8-(time.time()-a)))

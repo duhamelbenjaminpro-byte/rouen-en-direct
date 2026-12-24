@@ -1,0 +1,56 @@
+# Chaque samedi : réentraîne le calcul de position avec les relevés des dernières semaines.
+# Le nouveau modèle est jugé sur la dernière journée, jamais vue ; il n'est publié que s'il fait mieux que celui en service.
+name: Modèle de position
+
+on:
+  schedule:
+    - cron: '17 3 * * 6'
+  workflow_dispatch:
+
+permissions:
+  contents: write # enregistrer data/allure.json
+  actions: read # relire les relevés
+  pages: write # demander la publication du site
+
+concurrency:
+  group: modele
+
+jobs:
+  modele:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Reprendre les relevés
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/releves"
+          for id in $(gh run list --workflow releves.yml --status success --limit 80 --json databaseId --jq '.[].databaseId'); do
+            gh run download "$id" -n passages -D "$RUNNER_TEMP/releves/$id" 2>/dev/null || true # sans relevé, ou périmé
+          done
+          ls "$RUNNER_TEMP/releves" | wc -l
+      - name: Réentraîner et comparer
+        shell: bash
+        run: |
+          shopt -s nullglob
+          dossiers=("$RUNNER_TEMP"/releves/*/)
+          if [ ${#dossiers[@]} -lt 4 ]; then echo "Pas encore assez de relevés (${#dossiers[@]})"; exit 0; fi
+          pip install -q numpy==2.2.6 scikit-learn==1.7.2
+          python3 tools/modele_positions.py "${dossiers[@]}" | tee "$RUNNER_TEMP/bilan.txt"
+      - name: Vérifier que l'appli lit ce modèle
+        run: |
+          if git diff --quiet data/allure.json; then exit 0; fi
+          cd v2src && cargo test --release --lib trajet
+      - name: Publier s'il est meilleur
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add data/allure.json tests/allure_cas.json
+          if git diff --cached --quiet; then echo "Modèle inchangé"; exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          { echo "Calcul de position des bus réentraîné"; echo; cat "$RUNNER_TEMP/bilan.txt"; } | git commit -q -F -
+          git pull -q --rebase
+          git push
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"

@@ -1,0 +1,54 @@
+# En semaine, trois fois par jour : enregistre 1 h 30 de positions des véhicules (données ouvertes du réseau).
+# Le résumé est gardé 45 jours à côté du dépôt et sert à modele.yml chaque samedi.
+name: Relevés du réseau
+
+on:
+  schedule: # GitHub lance souvent ces tâches avec plusieurs heures de retard : horaires avancés exprès
+    - cron: '13 0 * * 1-5'
+    - cron: '43 3 * * 1-5'
+    - cron: '27 8 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      duree:
+        description: Durée en secondes
+        default: '5400'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: releves
+
+jobs:
+  releve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Attendre que les bus roulent
+        id: heure
+        env:
+          TZ: Europe/Paris
+        run: |
+          m=$((10#$(date +%H) * 60 + 10#$(date +%M)))
+          echo "Il est $(date +%H:%M) à Rouen"
+          if [ $m -ge 390 ] && [ $m -le 1200 ]; then echo "ok=1" >> "$GITHUB_OUTPUT"
+          elif [ $m -ge 270 ] && [ $m -lt 390 ]; then sleep $(((390 - m) * 60)); echo "ok=1" >> "$GITHUB_OUTPUT"
+          else echo "Trop peu de bus à cette heure : pas d'enregistrement"; fi
+      - name: Enregistrer puis résumer
+        if: steps.heure.outputs.ok
+        env:
+          DUREE: ${{ inputs.duree || '5400' }}
+        run: |
+          pip install -q numpy==2.2.6
+          python3 tools/releves.py "$DUREE" releve
+          python3 tools/modele_positions.py compacter releve
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: steps.heure.outputs.ok
+        with:
+          name: passages
+          path: releve/passages.json.gz
+          retention-days: 45
+          if-no-files-found: error

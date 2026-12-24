@@ -1,19 +1,24 @@
 """Apprend à placer un bus entre deux relevés GPS, d'après des relevés enregistrés par releves.py.
 
-Usage : python3 tools/modele_positions.py DOSSIER [DOSSIER…]        écrit data/allure.json
+Usage :
+  python3 tools/modele_positions.py compacter DOSSIER       résume un enregistrement brut dans DOSSIER/passages.json.gz
+  python3 tools/modele_positions.py DOSSIER [DOSSIER…]      réentraîne et écrit data/allure.json si le résultat est meilleur
+
+Le résumé ne dépend plus des numéros de course (le réseau les change à chaque export) : il sert encore des semaines après.
 
 Deux ingrédients :
 - l'allure habituelle (secondes pour 20 m) de chaque case de rue de 40 m et de chaque cap, arrêts et feux compris ;
-- de petits arbres de décision qui combinent cette allure, la vitesse récente du bus, l'horaire en direct et la
-  distance aux prochains arrêts. L'erreur annoncée est mesurée sur des courses jamais vues, avec une allure apprise
-  seulement sur des passages antérieurs."""
-import bisect, glob, gzip, json, math, os, sys
+- de petits arbres de décision qui combinent cette allure, la vitesse récente du bus, l'horaire en direct, son retard
+  et la distance aux prochains arrêts.
+
+Contrôle avant d'écrire : le nouveau modèle et celui en service sont comparés sur la dernière journée enregistrée,
+qu'aucun des deux n'a vue. Le modèle en service reste en place s'il fait aussi bien."""
+import bisect, glob, gzip, json, math, os, random, sys, time
 from collections import defaultdict
 import numpy as np
-from sklearn.ensemble import HistGradientBoostingRegressor
-from sklearn.model_selection import GroupKFold
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SORTIE = ROOT + '/data/allure.json'
 d = json.load(open(ROOT + '/data/d.json'))
 tt = json.load(open(ROOT + '/data/tt.json'))
 KY = 111_320.0
@@ -106,10 +111,10 @@ def stops(s):
     return ST[s]
 
 
-# ---------- relevés ----------
-T, TU = [], []
-for D in sys.argv[1:]:
-    fx, tr = {}, defaultdict(list)
+# ---------- relevés bruts vers passages ----------
+def compacter(D):
+    global TU, tts
+    fx, tr, T, TU = {}, defaultdict(list), [], []
     for l in open(D + '/pos.jsonl'):
         try:
             _, r, v, ts, la, lo, t = json.loads(l)
@@ -126,7 +131,7 @@ for D in sys.argv[1:]:
             x, o = proj(s, la, lo, frm)
             if x is None or o > 60 or out and (x < out[-1][1] - 20 or ts - out[-1][0] < 3):
                 continue
-            out.append((ts, max(x, out[-1][1] if out else x)))
+            out.append((ts, round(max(x, out[-1][1] if out else x), 1)))
             frm = x - 150
         if len(out) >= 3 and out[-1][1] - out[0][1] > 100:
             T.append((t, s, out))
@@ -144,8 +149,19 @@ for D in sys.argv[1:]:
                 g = lambda q, a, b: int((q.get(a) or q.get(b) or {}).get('time', 0))
                 m[k] = [(d['sid'].get((q.get('stopId') or ':').split(':', 1)[-1]), g(q, 'arrival', 'departure'), g(q, 'departure', 'arrival')) for q in u.get('stopTimeUpdate', [])]
         TU.append((int(f.split('_')[-1][:-3]), m))
-TU.sort(key=lambda x: x[0])
-tts = [a for a, _ in TU]
+    TU.sort(key=lambda x: x[0])
+    tts = [a for a, _ in TU]
+    out = []
+    for t, s, f in T:
+        cu = []
+        for i, (ts, x) in enumerate(f[:-1]):
+            c, lag = curve(t, s, ts + 18, ts, x)
+            cu.append([round(lag), [round(c(b) - x, 1) for b, _ in f[i + 1:i + 5]] if c else None])
+        out.append({'s': s, 'len': round(geo(s)[1][-1]), 'st': [round(q, 1) for q in stops(s)], 'rail': bool(rail(s)), 'fx': f, 'cu': cu})
+    with gzip.open(D + '/passages.json.gz', 'wt') as h:
+        json.dump(out, h, separators=(',', ':'))
+    print(len(out), 'courses,', sum(len(c['fx']) for c in out), 'relevés')
+    return out
 
 
 def curve(t, s, seen, ts, x0):
@@ -187,16 +203,36 @@ def curve(t, s, seen, ts, x0):
 
 
 # ---------- allure par case : une valeur par course ----------
-F = defaultdict(dict)
-for n, (t, s, f) in enumerate(T):
-    xs = np.maximum.accumulate(np.array([a[1] for a in f], float) + np.arange(len(f)) * 1e-6)
-    ts = np.array([a[0] for a in f], float)
-    k0, k1 = int(xs[0] // STEP) + 1, int(xs[-1] // STEP)
-    if k1 > k0:
-        e = np.interp(np.arange(k0, k1 + 1) * float(STEP), xs, ts)
-        for k in range(k0, k1):
-            F[cell(s, k)].setdefault(n, []).append((min(e[k - k0 + 1] - e[k - k0], 90), e[k - k0]))
-FS = {q: np.array([(n, np.mean([a for a, _ in l]), l[0][1]) for n, l in v.items()]) for q, v in F.items()}
+def allures(T):
+    F = defaultdict(dict)
+    for n, c in enumerate(T):
+        f, s = c['fx'], c['s']
+        xs = np.array([a[1] for a in f], float) + np.arange(len(f)) * 1e-6
+        ts = np.array([a[0] for a in f], float)
+        k0, k1 = int(xs[0] // STEP) + 1, int(xs[-1] // STEP)
+        if k1 > k0:
+            e = np.interp(np.arange(k0, k1 + 1) * float(STEP), xs, ts)
+            for k in range(k0, k1):
+                F[cell(s, k)].setdefault(n, []).append(min(e[k - k0 + 1] - e[k - k0], 90))
+    # par case : somme, nombre, et valeur de chaque course (pour l'exclure de sa propre prévision)
+    o = {}
+    for q, v in F.items():
+        m = {n: sum(l) / len(l) for n, l in v.items()}
+        o[q] = (sum(m.values()), len(m), m)
+    return o
+
+
+def sans(FS, n=None):
+    """Allure d'une case, sans la course n."""
+    def get(q):
+        a = FS.get(q)
+        if a is None:
+            return None
+        x, k = a[0], a[1]
+        if n in a[2]:
+            x, k = x - a[2][n], k - 1
+        return (x / k, k) if k else None
+    return get
 
 
 def forecast(s, x, hs, v2, get):
@@ -225,26 +261,19 @@ def forecast(s, x, hs, v2, get):
     return out
 
 
-def rows(past):
-    X, y, g, H1, V = [], [], [], [], []
-    for n, (t, s, f) in enumerate(T):
-        st, L = stops(s), geo(s)[1][-1]
-        for i in range(0, len(f) - 1):
+def rows(T, qui, get):
+    """Cas d'apprentissage des courses `qui` ; get(n) : allures à utiliser pour la course n."""
+    X, y, g, H1 = [], [], [], []
+    for n in qui:
+        c = T[n]
+        s, f, st, lu = c['s'], c['fx'], c['st'], get(n)
+        for i in range(len(f) - 1):
             ts, x = f[i]
-            nxt = [(b - ts, z - x) for b, z in f[i + 1:i + 5] if 8 <= b - ts <= 100]
+            lag, cus = c['cu'][i]
+            lag = lag if lag == 999 else max(-600, min(600, lag))
+            nxt = [(b - ts, z - x, cus[j] if cus else None) for j, (b, z) in enumerate(f[i + 1:i + 5]) if 8 <= b - ts <= 100]
             if not nxt:
                 continue
-            c, lag = curve(t, s, ts + 18, ts, x)
-            lag = lag if lag == 999 else max(-600, min(600, lag))
-
-            def get(q):
-                a = FS.get(q)
-                if a is None:
-                    return None
-                m = a[:, 0] != n
-                if past:
-                    m &= a[:, 2] < ts - 30
-                return (a[m, 1].mean(), m.sum()) if m.any() else None
             k = bisect.bisect_right(st, x + 12)
             near = min((abs(x - q) for q in st), default=300)
             # chaque cas compte deux fois : véhicule déjà suivi, et véhicule vu pour la première fois (vitesse inconnue)
@@ -255,54 +284,115 @@ def rows(past):
                 if vu:
                     v = (x - f[i - 1][1]) / (ts - f[i - 1][0])
                     v2 = (x - f[i - 2][1]) / (ts - f[i - 2][0]) if i > 1 else v
-                    still = min(200, ts - next((a for a, z in reversed(f[:i + 1]) if z < x - 8), f[0][0]))
+                    still = min(200, ts - next((a for a, z in reversed(f[max(0, i - 8):i + 1]) if z < x - 8), f[max(0, i - 8)][0]))
                 w = v2 if vu else 6
-                pf = forecast(s, x, [h for h, _ in nxt], w, get)
-                for j, ((h, dy), (p, kn)) in enumerate(zip(nxt, pf)):
-                    cu = min(max((c(ts + h) - x) if c else w * h, 0), 15 * h)
-                    X.append([h, v, v2, still, cu, p, kn, min(st[k] - x, 1500) if k < len(st) else 1500, min(st[k + 1] - x, 1500) if k + 1 < len(st) else 1500, min(near, 300), rail(s), lag])
+                pf = forecast(s, x, [q[0] for q in nxt], w, lu)
+                for j, ((h, dy, cu), (p, kn)) in enumerate(zip(nxt, pf)):
+                    cu = min(max(w * h if cu is None else cu, 0), 15 * h)
+                    X.append([h, v, v2, still, cu, p, kn, min(st[k] - x, 1500) if k < len(st) else 1500, min(st[k + 1] - x, 1500) if k + 1 < len(st) else 1500, min(near, 300), c['rail'], lag])
                     y.append(dy)
                     g.append(n)
                     H1.append(j == 0)
-                    V.append(vu)
-    return np.array(X, float), np.array(y), np.array(g), np.array(H1), np.array(V)
+    return np.array(X, float), np.array(y), np.array(g), np.array(H1)
 
 
-def rep(n, p, y, m):
+def ecart(nom, p, y, m):
     a = np.abs(p - y)[m]
-    print(f'{n:44s} médiane {np.median(a):5.1f} m   90 % sous {np.quantile(a, .9):5.1f} m   à moins de 50 m : {100 * (a < 50).mean():.0f} %')
+    r = (float(np.median(a)), float(np.quantile(a, .9)))
+    print(f'  {nom:16s} médiane {r[0]:5.1f} m   90 % sous {r[1]:5.1f} m   à moins de 50 m : {100 * (a < 50).mean():.0f} %')
+    return r
 
 
-HP = dict(loss='absolute_error', max_iter=160, learning_rate=0.1, max_leaf_nodes=15, min_samples_leaf=60)
-for past in (True, False):
-    X, y, g, H1, V = rows(past)
-    p = np.zeros(len(y))
-    for a, b in GroupKFold(5).split(X, y, g):
-        p[b] = HistGradientBoostingRegressor(**HP).fit(X[a], y[a]).predict(X[b])
-    print('allure apprise sur les passages antérieurs' if past else 'allure apprise sur toutes les autres courses', len(T), 'courses', len(y), 'cas')
-    ref = 0.5 * X[:, 4] + 0.5 * np.minimum(np.where(X[:, 2] > 0.5, X[:, 2], 5), 15) * X[:, 0]
-    for nom, q in (('véhicule suivi', H1 & V), ('première apparition', H1 & ~V)):
-        rep(f'  {nom}, ancien calcul (à froid)', ref, y, q)
-        rep(f'  {nom}, nouveau modèle', p, y, q)
-        print('    biais', round(float(np.median((p - y)[q])), 1))
+def exporter(m, FS, n):
+    trees, cells = [], []
+    for it in m._predictors:
+        a = []
+        for q in it[0].nodes:
+            a += [-1, round(float(q['value']), 2), 0, 0] if q['is_leaf'] else [int(q['feature_idx']), float('%.7g' % q['num_threshold']), int(q['left']), int(q['right'])]
+        trees.append(a)
+    # coordonnées en écarts : fichier plus petit
+    px = py = 0
+    for q, a in sorted(FS.items()):
+        cells += [q[0] - px, q[1] - py, q[2], round(a[0] / a[1] * 10), min(a[1], 20)]
+        px, py = q[0], q[1]
+    return {'base': round(float(np.ravel(m._baseline_prediction)[0]), 3), 'trees': trees, 'cells': cells, 'n': n}
 
-m = HistGradientBoostingRegressor(**HP).fit(X, y)
-trees = []
-for it in m._predictors:
-    a = []
-    for q in it[0].nodes:
-        a += [-1, round(float(q['value']), 2), 0, 0] if q['is_leaf'] else [int(q['feature_idx']), float('%.7g' % q['num_threshold']), int(q['left']), int(q['right'])]
-    trees.append(a)
-cells = []
-for q, a in sorted(FS.items()):
-    cells += [q[0], q[1], q[2], round(float(a[:, 1].mean()) * 10), int(min(len(a), 20))]
-# coordonnées en écarts : fichier plus petit
-px = py = 0
-for i in range(0, len(cells), 5):
-    cells[i], px = cells[i] - px, cells[i]
-    cells[i + 1], py = cells[i + 1] - py, cells[i + 1]
-out = {'base': round(float(np.ravel(m._baseline_prediction)[0]), 3), 'trees': trees, 'cells': cells, 'n': len(T)}
-json.dump(out, open(ROOT + '/data/allure.json', 'w'), separators=(',', ':'))
-# cas de contrôle pour les tests Rust
-json.dump({'x': X[::max(1, len(X) // 40)].tolist(), 'y': m.predict(X[::max(1, len(X) // 40)]).tolist()}, open(ROOT + '/tests/allure_cas.json', 'w'))
-print(len(cells) // 5, 'cases', os.path.getsize(ROOT + '/data/allure.json') // 1024, 'ko')
+
+def lire(o):
+    """Allures et arbres d'un modèle exporté : exactement ce que fait l'appli."""
+    al, x, y = {}, 0, 0
+    c = o['cells']
+    for i in range(0, len(c), 5):
+        x += c[i]
+        y += c[i + 1]
+        al[(x, y, c[i + 2])] = (c[i + 3] / 10, c[i + 4])
+
+    def predire(X):
+        r = np.full(len(X), o['base'], float)
+        ix = np.arange(len(X))
+        for a in o['trees']:
+            a = np.array(a).reshape(-1, 4)
+            n = np.zeros(len(X), int)
+            while True:
+                k = a[n, 0].astype(int)
+                b = k >= 0
+                if not b.any():
+                    break
+                n = np.where(b, np.where(X[ix, np.maximum(k, 0)] <= a[n, 1], a[n, 2], a[n, 3]).astype(int), n)
+            r += a[n, 1]
+        return r
+    return al, predire
+
+
+HP = dict(loss='absolute_error', max_iter=160, learning_rate=0.1, max_leaf_nodes=15, min_samples_leaf=60, random_state=0)
+MAXI = 4000  # courses utilisées pour les arbres (l'allure des rues, elle, utilise tout)
+
+
+def apprendre(T):
+    from sklearn.ensemble import HistGradientBoostingRegressor
+    FS = allures(T)
+    qui = list(range(len(T)))
+    random.Random(0).shuffle(qui)
+    X, y, _, _ = rows(T, sorted(qui[:MAXI]), lambda n: sans(FS, n))
+    m = HistGradientBoostingRegressor(**HP).fit(X, y)
+    return m, FS, X
+
+
+def main(dossiers):
+    T = []
+    for D in dossiers:
+        f = D + '/passages.json.gz'
+        T += json.load(gzip.open(f, 'rt')) if os.path.exists(f) else compacter(D)
+    # un tracé modifié depuis l'enregistrement fausserait les distances
+    T = [c for c in T if c['s'] < len(d['sh']) and abs(geo(c['s'])[1][-1] - c['len']) < 5]
+    jour = lambda c: time.strftime('%Y-%m-%d', time.gmtime(c['fx'][0][0]))
+    jours = sorted({jour(c) for c in T})
+    print(len(T), 'courses,', len(jours), 'jours :', ', '.join(jours))
+    if len(jours) < 2:
+        sys.exit('Il faut au moins deux jours de relevés pour juger le nouveau modèle.')
+    ancien, neuf = [c for c in T if jour(c) != jours[-1]], [c for c in T if jour(c) == jours[-1]]
+    if len(ancien) < 300 or len(neuf) < 100:
+        sys.exit('Trop peu de courses pour juger le nouveau modèle.')
+    m, FS, _ = apprendre(ancien)
+    res = []
+    print('Essai sur le', jours[-1], ':', len(neuf), 'courses jamais vues')
+    for nom, o in (('en service', json.load(open(SORTIE))), ('nouveau', exporter(m, FS, len(ancien)))):
+        al, predire = lire(o)
+        X, y, _, H1 = rows(neuf, range(len(neuf)), lambda n: al.get)
+        res.append(ecart(nom, predire(X), y, H1))
+    if not (res[1][0] < res[0][0] - 0.3 and res[1][1] < res[0][1] * 1.03):
+        print('Pas mieux : le modèle en service reste en place.')
+        return
+    m, FS, X = apprendre(T)
+    json.dump(exporter(m, FS, len(T)), open(SORTIE, 'w'), separators=(',', ':'))
+    # cas de contrôle pour les tests Rust
+    X = X[::max(1, len(X) // 40)]
+    json.dump({'x': X.tolist(), 'y': m.predict(X).tolist()}, open(ROOT + '/tests/allure_cas.json', 'w'))
+    print('Nouveau modèle écrit :', len(FS), 'portions de rue,', os.path.getsize(SORTIE) // 1024, 'ko')
+
+
+if __name__ == '__main__':
+    if sys.argv[1] == 'compacter':
+        compacter(sys.argv[2])
+    else:
+        main(sys.argv[1:])
