@@ -240,16 +240,6 @@ impl Default for PlanView {
     }
 }
 
-#[derive(Clone, PartialEq, Debug)]
-pub struct NavView {
-    pub arrived: bool,
-    pub text: String,
-    pub dist: String,
-    pub arr: String,
-    pub step: usize,
-    pub total: usize,
-}
-
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Tab {
     Lines,
@@ -281,7 +271,7 @@ pub(crate) struct Ui {
     pub tab: RwSignal<Tab>,
     pub plan: RwSignal<PlanView>,
     pub free: RwSignal<crate::extras::Free>,
-    pub nav: RwSignal<Option<NavView>>,
+    pub nav: RwSignal<Option<crate::nav::NavView>>,
     /// incrémenté quand lieux, trajets ou réglages changent
     pub rev: RwSignal<u32>,
     pub tour: RwSignal<Option<usize>>,
@@ -347,7 +337,7 @@ pub fn set_free(f: crate::extras::Free) {
     }
 }
 
-pub fn set_nav(n: Option<NavView>) {
+pub fn set_nav(n: Option<crate::nav::NavView>) {
     if let Some(u) = ui() {
         if u.nav.get_untracked() != n {
             u.nav.set(n);
@@ -774,11 +764,13 @@ pub fn App() -> impl IntoView {
     });
     // geste retour du téléphone : une entrée d'historique tant qu'on n'est pas à la racine
     crate::backnav::install();
+    crate::nav_ui::install();
+    let guiding = Memo::new(move |_| u.nav.with(|n| n.is_some()));
     Effect::new(move |_| {
         let k = kind.get();
         let tab = u.tab.get();
         let plan = u.netplan.get();
-        let root = (k == 0 || k == 1) && tab == Tab::Lines && !plan;
+        let root = (k == 0 || k == 1) && tab == Tab::Lines && !plan && !guiding.get();
         crate::backnav::sync(root);
     });
     // glisser la poignée de la feuille
@@ -872,7 +864,7 @@ pub fn App() -> impl IntoView {
         <crate::panes::TabBar tab=u.tab/>
         <crate::netplan::NetPlan/>
         <crate::peek::LinePeek/>
-        <crate::panes::NavBanner nav=u.nav/>
+        <crate::nav_ui::NavScreen nav=u.nav/>
         <crate::panes::TourOverlay tour=u.tour/>
         <Show when=move || u.toast.get().is_some()>
             {move || u.toast.get().map(|(t, mk)| view! {

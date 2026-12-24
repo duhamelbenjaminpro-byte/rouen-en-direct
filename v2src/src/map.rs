@@ -77,6 +77,21 @@ void main(){
   if(v_mode==5){ // arrêt : rond blanc cerclé de couleur
     float out_ = 1.0-smoothstep(1.0-u_aa,1.0,r); float inn = 1.0-smoothstep(0.58-u_aa,0.58,r);
     vec3 c = mix(v_col.rgb, vec3(1.0), inn); o = vec4(c*out_, out_); return; }
+  if(v_mode==6){ // flèche de guidage : pointe vers le haut du lutin, disque clair, ombre
+    float sh = (1.0-smoothstep(0.55,1.0,r))*0.35;
+    float disc = 1.0-smoothstep(0.66-u_aa,0.66,r);
+    vec2 q = v_q/0.66; q.y += 0.04;
+    float ax = abs(q.x);
+    // triangle à base creusée
+    float t = max(ax*0.89 + q.y*0.46 - 0.30, 0.0 - 1.0);
+    float tip = ax*0.90 - (q.y+0.62)*0.44;
+    float base = q.y - (0.50 - (0.46-ax)*0.62*step(ax,0.46));
+    float ar = 1.0-smoothstep(-u_aa*0.6, u_aa*0.6, max(tip, base));
+    vec3 c = mix(vec3(1.0), v_col.rgb, ar) + 0.0*t;
+    o = vec4(c*disc,disc) + vec4(0.0,0.0,0.0,sh*(1.0-disc)); return; }
+  if(v_mode==7){ // pastille du chemin à pied : disque net et halo
+    float core = 1.0-smoothstep(0.42-u_aa,0.42+u_aa*0.5,r); float gl = pow(1.0-min(r,1.0),2.0)*0.45*(1.0-core);
+    o = vec4(v_col.rgb*(core+gl), v_col.a*(core+gl)); return; }
   o = vec4(0.0);
 }"#;
 
@@ -92,6 +107,21 @@ struct TileGpu {
     line: Option<(WebGlVertexArrayObject, i32)>,
     labels: Vec<Label>,
     bufs: Vec<WebGlBuffer>,
+    /// bâtiments à mettre en volume, lots déjà prêts, nombre de bâtiments traités
+    raw3: Vec<crate::relief::Bld>,
+    vol: Vec<(WebGlVertexArrayObject, i32)>,
+    vol_n: usize,
+}
+
+/// Tracé du guidage.
+pub struct Route {
+    vao: WebGlVertexArrayObject,
+    n: i32,
+    bufs: Vec<WebGlBuffer>,
+    /// mètres parcourus, position de la lueur (m), opacité
+    pub done: f64,
+    pub pulse: f64,
+    pub alpha: f32,
 }
 
 pub struct Lines {
@@ -139,6 +169,14 @@ pub struct Engine {
     fill: Prog,
     line: Prog,
     spr: Prog,
+    vol: Prog,
+    rte: Prog,
+    /// ville en relief : demandée, rayon de la vague (m) et son centre (Mercator)
+    pub relief: bool,
+    wave: f64,
+    wave_c: (f64, f64),
+    wave_t: f64,
+    pub route: Option<Route>,
     quad: WebGlBuffer,
     inst: WebGlBuffer,
     spr_vao: WebGlVertexArrayObject,
@@ -223,6 +261,8 @@ impl Engine {
         let fill = Prog::new(&g, FILL_VS, FILL_FS, &["u_m", "u_org", "u_sc", "u_z", "u_col", "u_use"])?;
         let line = Prog::new(&g, LINE_VS, LINE_FS, &["u_m", "u_org", "u_sc", "u_hw", "u_extra", "u_case", "u_fade"])?;
         let spr = Prog::new(&g, SPR_VS, SPR_FS, &["u_m", "u_org", "u_sc", "u_ground", "u_vp", "u_tex", "u_aa"])?;
+        let vol = Prog::new(&g, crate::relief::VS, crate::relief::FS, &["u_m", "u_org", "u_sc", "u_ppm", "u_c", "u_wave", "u_far", "u_land", "u_lo", "u_hi", "u_roof", "u_a"])?;
+        let rte = Prog::new(&g, crate::relief::RVS, crate::relief::RFS, &["u_m", "u_org", "u_sc", "u_w", "u_hw", "u_ppm", "u_done", "u_pulse", "u_a", "u_dim", "u_case", "u_glow"])?;
         let quad = gl::f32buf(&g, &[-1., -1., 1., -1., -1., 1., 1., 1.], G::STATIC_DRAW).ok_or("buf")?;
         let inst = g.create_buffer().ok_or("buf")?;
         let spr_vao = gl::vao(&g).ok_or("vao")?;
@@ -253,6 +293,13 @@ impl Engine {
             fill,
             line,
             spr,
+            vol,
+            rte,
+            relief: false,
+            wave: 0.0,
+            wave_c: (cx, cy),
+            wave_t: 0.0,
+            route: None,
             quad,
             inst,
             spr_vao,
@@ -390,7 +437,7 @@ impl Engine {
         } else {
             make_lines(g, &self.line, &m.lv, &m.lcol, &m.lidx, &mut bufs)
         };
-        self.tiles.insert(k, TileGpu { fill, bld, line, labels: m.labels, bufs });
+        self.tiles.insert(k, TileGpu { fill, bld, line, labels: m.labels, bufs, raw3: m.bld, vol: vec![], vol_n: 0 });
         self.dirty = true;
     }
 
@@ -591,6 +638,7 @@ impl Engine {
             }
             self.on_frame = Some(h);
         }
+        self.step_relief(t, &need);
         if !self.dirty {
             return;
         }
@@ -605,7 +653,8 @@ impl Engine {
         g.viewport(0, 0, self.canvas.width() as i32, self.canvas.height() as i32);
         let land = rgba(self.theme.land);
         g.clear_color(land[0], land[1], land[2], 1.0);
-        g.clear(G::COLOR_BUFFER_BIT);
+        g.depth_mask(true);
+        g.clear(G::COLOR_BUFFER_BIT | G::DEPTH_BUFFER_BIT);
         g.disable(G::DEPTH_TEST);
         g.enable(G::BLEND);
         g.blend_func(G::ONE, G::ONE_MINUS_SRC_ALPHA);
@@ -657,6 +706,7 @@ impl Engine {
             }
         }
         // bâtiments, en fondu entre z 14,5 et 15,5
+        // en relief, l'emprise au sol reste dessinée dessous (ombre portée) et donne le contour avant la vague
         let ba = ((c.zoom - 14.5) as f32).clamp(0.0, 1.0);
         if ba > 0.0 {
             let b = rgba(self.theme.building);
@@ -746,6 +796,12 @@ impl Engine {
             draw_lines(o, if i == 0 && self.fade_prev.is_some() { k } else { 1.0 });
         }
         g.uniform1f(self.line.u("u_fade"), 1.0);
+        // tracé du guidage au sol, ville en relief, puis tracé en transparence à travers les bâtiments
+        self.draw_route(&m, ro, rs, 1.0);
+        if self.wave > 1.0 && c.zoom > 14.6 {
+            self.draw_relief(&m, &draw, &org);
+            self.draw_route(&m, ro, rs, if self.theme.dark { 0.36 } else { 0.55 });
+        }
         // étiquettes du fond de carte, sous les véhicules
         let mut lab = vec![];
         if self.labels_on {
@@ -786,6 +842,154 @@ impl Engine {
         self.screen = screen;
         g.bind_vertex_array(None);
         let _ = &self.quad;
+    }
+
+    /// Vague du relief et mise en volume des tuiles proches, par petits lots pour ne pas saccader.
+    fn step_relief(&mut self, t: f64, need: &[(u8, u32, u32)]) {
+        let dt = ((t - self.wave_t) / 1000.0).clamp(0.0, 0.1);
+        self.wave_t = t;
+        let w0 = self.wave;
+        if self.relief {
+            if w0 == 0.0 {
+                self.wave_c = (self.cam.cx, self.cam.cy);
+            }
+            self.wave = (w0 + (140.0 + w0 * 1.7) * dt).min(4000.0);
+        } else {
+            self.wave = (w0.min(1200.0) - (w0.min(1200.0) * 6.0 + 60.0) * dt).max(0.0);
+        }
+        if self.wave != w0 {
+            self.dirty = true;
+        }
+        if !self.relief {
+            return;
+        }
+        for k in need.iter().take(12) {
+            let Some(tl) = self.tiles.get_mut(k) else { continue };
+            if tl.vol_n >= tl.raw3.len() {
+                continue;
+            }
+            let end = (tl.vol_n + 260).min(tl.raw3.len());
+            let (v, ix) = crate::relief::extrude(&tl.raw3[tl.vol_n..end]);
+            tl.vol_n = end;
+            if end == tl.raw3.len() {
+                tl.raw3 = vec![];
+                tl.vol_n = 0;
+            }
+            if !ix.is_empty() {
+                let g = &self.g;
+                if let Some(vao) = gl::vao(g) {
+                    if let Some(b) = gl::f32buf(g, &v, G::STATIC_DRAW) {
+                        gl::attr(g, g.get_attrib_location(&self.vol.p, "a_p") as u32, 4, 0, 0);
+                        tl.bufs.push(b);
+                    }
+                    if let Some(b) = gl::idxbuf(g, &ix) {
+                        tl.bufs.push(b);
+                    }
+                    g.bind_vertex_array(None);
+                    tl.vol.push((vao, ix.len() as i32));
+                }
+            }
+            self.dirty = true;
+            break;
+        }
+    }
+
+    pub fn px_per_m(&self) -> f64 {
+        self.cam.world() * crate::camera::meters_per_unit(49.44).recip()
+    }
+
+    fn draw_relief(&self, m: &[f32], draw: &[(u8, u32, u32)], org: &dyn Fn(&(u8, u32, u32)) -> ([f32; 2], f32)) {
+        let (g, p, c) = (&self.g, &self.vol, self.cam);
+        g.use_program(Some(&p.p));
+        g.uniform_matrix4fv_with_f32_array(p.u("u_m"), false, m);
+        g.uniform1f(p.u("u_ppm"), self.px_per_m() as f32);
+        let w = c.world();
+        g.uniform2f(p.u("u_c"), ((self.wave_c.0 - c.cx) * w) as f32, ((self.wave_c.1 - c.cy) * w) as f32);
+        g.uniform1f(p.u("u_wave"), self.wave as f32);
+        g.uniform1f(p.u("u_far"), (4200.0 / self.px_per_m()).clamp(500.0, 2600.0) as f32);
+        let set = |n: &str, v: u32| {
+            let q = rgba(style::hx(v));
+            g.uniform3f(p.u(n), q[0], q[1], q[2]);
+        };
+        let l = rgba(self.theme.land);
+        g.uniform3f(p.u("u_land"), l[0], l[1], l[2]);
+        let (lo, hi, roof) = if self.theme.dark { (0x1a1f29, 0x323b4b, 0x3a4456) } else { (0xb9c2ce, 0xdfe4ea, 0xf8fafc) };
+        set("u_lo", lo);
+        set("u_hi", hi);
+        set("u_roof", roof);
+        g.uniform1f(p.u("u_a"), if self.theme.dark { 0.86 } else { 0.84 });
+        g.enable(G::DEPTH_TEST);
+        g.depth_func(G::LEQUAL);
+        // profondeur d'abord : chaque pixel n'est coloré qu'une fois, la transparence reste propre
+        for pass in 0..2 {
+            let on = pass == 1;
+            g.color_mask(on, on, on, on);
+            for k in draw {
+                let t = &self.tiles[k];
+                if t.vol.is_empty() {
+                    continue;
+                }
+                let (o, s) = org(k);
+                g.uniform2f(p.u("u_org"), o[0], o[1]);
+                g.uniform1f(p.u("u_sc"), s);
+                for (v, n) in &t.vol {
+                    g.bind_vertex_array(Some(v));
+                    g.draw_elements_with_i32(G::TRIANGLES, *n, G::UNSIGNED_INT, 0);
+                }
+            }
+        }
+        g.disable(G::DEPTH_TEST);
+    }
+
+    /// Remplace le tracé du guidage (None : retiré).
+    pub fn set_route(&mut self, parts: Option<&[(Vec<(f64, f64)>, f64, [u8; 3], bool)]>) {
+        let old = self.route.take();
+        let (done, pulse, alpha) = old.as_ref().map(|o| (o.done, o.pulse, o.alpha)).unwrap_or((0.0, -1e6, 0.0));
+        if let Some(o) = old {
+            for b in &o.bufs {
+                self.g.delete_buffer(Some(b));
+            }
+            self.g.delete_vertex_array(Some(&o.vao));
+        }
+        self.dirty = true;
+        let Some(parts) = parts else { return };
+        let (v, ix) = crate::relief::strip(parts);
+        let g = &self.g;
+        let Some(vao) = gl::vao(g) else { return };
+        let mut bufs = vec![];
+        if let Some(b) = gl::f32buf(g, &v, G::STATIC_DRAW) {
+            let st = (crate::relief::RSTRIDE * 4) as i32;
+            for (n, sz, off) in [("a_pos", 2, 0), ("a_off", 2, 2), ("a_sd", 2, 4), ("a_col", 3, 6), ("a_kind", 1, 9)] {
+                gl::attr(g, g.get_attrib_location(&self.rte.p, n) as u32, sz, st, off * 4);
+            }
+            bufs.push(b);
+        }
+        bufs.extend(gl::idxbuf(g, &ix));
+        g.bind_vertex_array(None);
+        self.route = Some(Route { vao, n: ix.len() as i32, bufs, done, pulse, alpha });
+    }
+
+    fn draw_route(&self, m: &[f32], ro: [f32; 2], rs: f32, a: f32) {
+        let Some(r) = self.route.as_ref().filter(|r| r.n > 0) else { return };
+        let (g, p) = (&self.g, &self.rte);
+        let z = self.cam.zoom as f32;
+        let hw = (2.6 + (z - 13.0).clamp(0.0, 5.0) * 1.15).max(2.4);
+        g.use_program(Some(&p.p));
+        g.uniform_matrix4fv_with_f32_array(p.u("u_m"), false, m);
+        g.uniform2f(p.u("u_org"), ro[0], ro[1]);
+        g.uniform1f(p.u("u_sc"), rs);
+        g.uniform1f(p.u("u_hw"), hw);
+        g.uniform1f(p.u("u_w"), hw * 3.4);
+        g.uniform1f(p.u("u_ppm"), self.px_per_m() as f32);
+        g.uniform1f(p.u("u_done"), r.done as f32);
+        g.uniform1f(p.u("u_pulse"), r.pulse as f32);
+        g.uniform1f(p.u("u_a"), a * r.alpha);
+        g.uniform1f(p.u("u_glow"), if a < 1.0 { 0.0 } else if self.theme.dark { 1.0 } else { 0.55 });
+        let (d, c) = if self.theme.dark { ([0.30, 0.34, 0.40], [0.04, 0.05, 0.06]) } else { ([0.70, 0.74, 0.79], [1.0, 1.0, 1.0]) };
+        g.uniform3f(p.u("u_dim"), d[0], d[1], d[2]);
+        g.uniform3f(p.u("u_case"), c[0], c[1], c[2]);
+        g.bind_vertex_array(Some(&r.vao));
+        g.draw_elements_with_i32(G::TRIANGLES, r.n, G::UNSIGNED_INT, 0);
     }
 
     fn layout_labels(&mut self, draw: &[(u8, u32, u32)], tz: u8, out: &mut Vec<f32>) {

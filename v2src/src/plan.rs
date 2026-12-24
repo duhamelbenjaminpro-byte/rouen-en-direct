@@ -22,6 +22,13 @@ impl Pt {
     }
 }
 
+/// Chemin à pied par les rues : tracé et virages (point, sens, nom de la rue suivie ensuite).
+#[derive(Clone, Default)]
+pub struct Foot {
+    pub pts: Vec<(f64, f64)>,
+    pub turns: Vec<((f64, f64), &'static str, String)>,
+}
+
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum When {
     Now,
@@ -40,7 +47,7 @@ pub struct State {
 
 thread_local! {
     /// tracés à pied réels (OSRM), par segment
-    static WALK: RefCell<HashMap<String, Option<Vec<(f64, f64)>>>> = RefCell::new(HashMap::new());
+    static WALK: RefCell<HashMap<String, Option<Foot>>> = RefCell::new(HashMap::new());
     pub static ST: RefCell<State> = RefCell::new(State { from: Pt::me(), to: None, when: When::Now, res: vec![], sel: None, at: 0.0 });
 }
 
@@ -104,7 +111,7 @@ pub fn clear() {
     publish();
 }
 
-fn resolve(p: &Pt) -> Option<(f64, f64)> {
+pub fn resolve(p: &Pt) -> Option<(f64, f64)> {
     if p.me {
         app::with(|a| a.me.map(|m| (m.lat, m.lon))).flatten()
     } else {
@@ -349,40 +356,23 @@ fn draw() {
                 match l {
                     Leg::WalkStart { to: st, .. } => {
                         let p = (net.s[*st].1, net.s[*st].2);
-                        parts.push((walk_path(cur, p), [0x8a, 0x94, 0xa3], true));
+                        parts.push((walk_path(cur, p).pts, [0x8a, 0x94, 0xa3], true));
                         cur = p;
                     }
                     Leg::Walk { to: st, .. } => {
                         let p = (net.s[*st].1, net.s[*st].2);
-                        parts.push((vec![cur, p], [0x8a, 0x94, 0xa3], true));
+                        parts.push((walk_path(cur, p).pts, [0x8a, 0x94, 0xa3], true));
                         cur = p;
                     }
                     Leg::Ride { pi, bj, j: jj, .. } => {
                         let p = &tt.pat[*pi];
                         let r = net.r.get(&p.rk)?;
-                        let (a, b) = (p.st[*bj], p.st[*jj]);
-                        let mut pts = vec![];
-                        if p.sh >= 0 {
-                            if let Some(g) = net.geo(p.sh as usize) {
-                                let da = g.proj(net.s[a].1, net.s[a].2, 0.0).map(|x| x.0).unwrap_or(0.0);
-                                let db = g.proj(net.s[b].1, net.s[b].2, da).map(|x| x.0).unwrap_or(da);
-                                pts.push(g.at(da));
-                                for (k, q) in g.pts.iter().enumerate() {
-                                    if g.cum[k] > da && g.cum[k] < db {
-                                        pts.push(*q);
-                                    }
-                                }
-                                pts.push(g.at(db));
-                            }
-                        }
-                        if pts.len() < 2 {
-                            pts = p.st[*bj..=*jj].iter().map(|&s| (net.s[s].1, net.s[s].2)).collect();
-                        }
+                        let pts = ride_path(net, p, *bj, *jj);
                         cur = *pts.last().unwrap_or(&cur);
                         parts.push((pts, hex(&r.c), false));
                     }
                     Leg::WalkEnd { .. } => {
-                        parts.push((walk_path(cur, to), [0x8a, 0x94, 0xa3], true));
+                        parts.push((walk_path(cur, to).pts, [0x8a, 0x94, 0xa3], true));
                     }
                 }
             }
@@ -428,7 +418,7 @@ fn draw() {
         }
         let halo = if e.theme.dark { [0.06, 0.07, 0.08, 1.0] } else { [1.0, 1.0, 1.0, 1.0] };
         e.set_overlay(1, &v, &c, &idx, 3.4, Some(halo));
-        if x0 < x1 && !NOFIT.with(|n| n.replace(false)) && !crate::extras::nav_on() {
+        if x0 < x1 && !NOFIT.with(|n| n.replace(false)) && !crate::nav::on() {
             app::with(|a| a.follow_me = false);
             ui::set_following(false);
             app::fit(e, (x0, y0, x1, y1));
@@ -436,18 +426,38 @@ fn draw() {
     });
 }
 
+/// Tracé d'une course entre deux de ses arrêts.
+pub fn ride_path(net: &Net, p: &timetable::Pattern, bj: usize, jj: usize) -> Vec<(f64, f64)> {
+    let (a, b) = (p.st[bj], p.st[jj]);
+    let mut pts = vec![];
+    if p.sh >= 0 {
+        if let Some(g) = net.geo(p.sh as usize) {
+            let da = g.proj(net.s[a].1, net.s[a].2, 0.0).map(|x| x.0).unwrap_or(0.0);
+            let db = g.proj(net.s[b].1, net.s[b].2, da).map(|x| x.0).unwrap_or(da);
+            pts.push(g.at(da));
+            pts.extend(g.pts.iter().enumerate().filter(|(k, _)| g.cum[*k] > da && g.cum[*k] < db).map(|(_, q)| *q));
+            pts.push(g.at(db));
+        }
+    }
+    if pts.len() < 2 {
+        pts = p.st[bj..=jj].iter().map(|&s| (net.s[s].1, net.s[s].2)).collect();
+    }
+    pts
+}
+
 /// Chemin piéton par les rues ; en attendant la réponse (ou sans réseau), la ligne droite.
-fn walk_path(a: (f64, f64), b: (f64, f64)) -> Vec<(f64, f64)> {
+pub fn walk_path(a: (f64, f64), b: (f64, f64)) -> Foot {
+    let direct = Foot { pts: vec![a, b], turns: vec![] };
     if dist(a.0, a.1, b.0, b.1) < 25.0 {
-        return vec![a, b];
+        return direct;
     }
     let k = format!("{:.5},{:.5};{:.5},{:.5}", a.1, a.0, b.1, b.0);
     if let Some(v) = WALK.with(|w| w.borrow().get(&k).cloned()) {
-        return v.unwrap_or_else(|| vec![a, b]);
+        return v.unwrap_or(direct);
     }
     WALK.with(|w| w.borrow_mut().insert(k.clone(), None));
     wasm_bindgen_futures::spawn_local(async move {
-        let url = format!("https://routing.openstreetmap.de/routed-foot/route/v1/foot/{k}?overview=full&geometries=geojson");
+        let url = format!("https://routing.openstreetmap.de/routed-foot/route/v1/foot/{k}?overview=full&geometries=geojson&steps=true");
         let Ok(t) = crate::net::fetch_text(&url, false, 8000).await else { return };
         let j: serde_json::Value = serde_json::from_str(&t).unwrap_or_default();
         let pts: Vec<(f64, f64)> = j["routes"][0]["geometry"]["coordinates"]
@@ -459,11 +469,31 @@ fn walk_path(a: (f64, f64), b: (f64, f64)) -> Vec<(f64, f64)> {
             let mut v = vec![a];
             v.extend(pts);
             v.push(b);
-            WALK.with(|w| w.borrow_mut().insert(k, Some(v)));
+            let turns = j["routes"][0]["legs"][0]["steps"].as_array().into_iter().flatten().filter_map(turn).collect();
+            WALK.with(|w| w.borrow_mut().insert(k, Some(Foot { pts: v, turns })));
             draw_keep_view();
+            crate::nav::refresh_paths();
         }
     });
-    vec![a, b]
+    direct
+}
+
+/// Étape OSRM → virage à annoncer (les « continue tout droit » sont ignorés).
+fn turn(s: &serde_json::Value) -> Option<((f64, f64), &'static str, String)> {
+    let m = &s["maneuver"];
+    if matches!(m["type"].as_str(), Some("depart" | "arrive")) {
+        return None;
+    }
+    let k = match m["modifier"].as_str()? {
+        "left" | "sharp left" => "left",
+        "right" | "sharp right" => "right",
+        "slight left" => "sleft",
+        "slight right" => "sright",
+        "uturn" => "uturn",
+        _ => return None,
+    };
+    let l = m["location"].as_array()?;
+    Some(((l.get(1)?.as_f64()?, l.first()?.as_f64()?), k, s["name"].as_str().unwrap_or("").to_string()))
 }
 
 thread_local! {

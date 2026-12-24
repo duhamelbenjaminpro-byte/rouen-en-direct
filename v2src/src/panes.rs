@@ -4,7 +4,7 @@ use crate::app;
 use crate::extras::{self, Free};
 use crate::plan::{self, Pt, When};
 use crate::store::{self, Place, PtRef, Trip};
-use crate::ui::{self, fold, Badge, Back, BikeView, Chip, JourneyView, NavView, Tab};
+use crate::ui::{self, fold, Badge, Back, BikeView, Chip, JourneyView, Tab};
 use leptos::prelude::*;
 
 // ---------- onglets ----------
@@ -282,7 +282,10 @@ fn Journey(j: JourneyView) -> impl IntoView {
                     }).collect_view()}
                 </ol>
                 <div class="acts">
-                    <button class="primary" on:click=move |_| { extras::nav_start(); ui::set_snap(0) }>"Démarrer le guidage"</button>
+                    <button class="primary" on:click=move |_| crate::nav::start(false)>"C'est parti"</button>
+                    <button class="jr-see" on:click=move |_| crate::nav::start(true)>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg>"Aperçu"
+                    </button>
                 </div>
             })}
         </li>
@@ -431,6 +434,7 @@ pub fn TripsPane() -> impl IntoView {
                 </Show>
                 {move || place_edit.get().map(|p| view! { <PlaceForm p=p edit=place_edit/> })}
             </section>
+            <crate::nav_ui::Carnet/>
         </div>
     }
 }
@@ -650,7 +654,7 @@ pub fn SettingsPane() -> impl IntoView {
                     </select>
                 </label>
                 <label class="set switch"><span>"Vélos Lovélo sur la carte"</span><input type="checkbox" prop:checked=move || c().bikes on:change=move |ev| { let on = event_target_checked(&ev); set(Box::new(move |c| c.bikes = on)); }/><i aria-hidden="true"></i></label>
-                <label class="set switch"><span>"Guidage en 3D"</span><input type="checkbox" prop:checked=move || c().nav3d on:change=move |ev| { let on = event_target_checked(&ev); set(Box::new(move |c| c.nav3d = on)); }/><i aria-hidden="true"></i></label>
+                <label class="set switch"><span>"Ville en relief pendant le guidage"</span><input type="checkbox" prop:checked=move || c().nav3d on:change=move |ev| { let on = event_target_checked(&ev); set(Box::new(move |c| c.nav3d = on)); }/><i aria-hidden="true"></i></label>
                 <label class="set switch"><span>"Seulement mes lignes favorites"</span><input type="checkbox" prop:checked=move || c().only_fav on:change=move |ev| { let on = event_target_checked(&ev); set(Box::new(move |c| c.only_fav = on)); }/><i aria-hidden="true"></i></label>
                 {move || {
                     let n = c().hide.len();
@@ -707,26 +711,6 @@ pub fn BikePane(b: BikeView) -> impl IntoView {
                 {(!b.uri.is_empty()).then(|| view! { <a class="pill" href=b.uri.clone()>"Ouvrir Lovélo"</a> })}
             </div>
         </div>
-    }
-}
-
-// ---------- bandeau de guidage ----------
-
-#[component]
-pub fn NavBanner(nav: RwSignal<Option<NavView>>) -> impl IntoView {
-    view! {
-        {move || nav.get().map(|n| view! {
-            <div class="nav glass" class:arrived=n.arrived role="status" aria-live="polite">
-                {n.arrived.then(|| view! { <crate::moments::Moment kind=crate::moments::Mk::Arrived/> })}
-                <div class="nt">
-                    <b>{n.text}</b>
-                    <small>{format!("{} · étape {} sur {} · arrivée {}", n.dist, n.step, n.total, n.arr)}</small>
-                </div>
-                <button aria-label="Arrêter le guidage" on:click=move |_| extras::nav_stop()>
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
-                </button>
-            </div>
-        })}
     }
 }
 

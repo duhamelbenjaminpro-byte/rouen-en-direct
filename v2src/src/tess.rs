@@ -12,6 +12,8 @@ pub struct Mesh {
     /// bâtiments, à part pour pouvoir les dessiner en volume
     pub bpos: Vec<f32>,
     pub bidx: Vec<u32>,
+    /// bâtiments avec leur hauteur (tuiles de rue seulement), pour la vue en relief
+    pub bld: Vec<crate::relief::Bld>,
     /// traits : x, y, décalage x, décalage y (unités de demi-largeur), classe
     pub lv: Vec<f32>,
     pub lcol: Vec<u8>,
@@ -164,6 +166,18 @@ pub fn build(layers: &[Layer], t: &Theme, tz: u8) -> Mesh {
             for f in &l.features {
                 if f.kind == Kind::Poly {
                     polys(&f.geom, &mut m.bpos, &mut m.bidx, None);
+                    if tz >= 14 && l.get(f, "hide_3d").is_none() {
+                        let h = l.num(f, "render_height").unwrap_or(6.0) as f32;
+                        let min = l.num(f, "render_min_height").unwrap_or(0.0) as f32;
+                        for r in f.geom.iter().filter(|r| r.len() >= 4) {
+                            let q: Vec<[i16; 2]> = r[..r.len() - 1].iter().map(|p| [p[0] as i16, p[1] as i16]).collect();
+                            if area(r) > 0.0 || m.bld.is_empty() {
+                                m.bld.push(crate::relief::Bld { h: h.clamp(3.0, 160.0), min: min.min(h), rings: vec![q] });
+                            } else if let Some(b) = m.bld.last_mut() {
+                                b.rings.push(q);
+                            }
+                        }
+                    }
                 }
             }
         }

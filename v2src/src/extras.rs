@@ -1,7 +1,6 @@
-//! Réglages, gratuité du réseau, vélos Lovélo, alertes des trajets programmés, export agenda, guidage.
+//! Réglages, gratuité du réseau, vélos Lovélo, alertes des trajets programmés, export agenda.
 
 use crate::app::{self, hm, sleep, wall};
-use crate::data::dist;
 use crate::map;
 use crate::plan::{self, Pt, When};
 use crate::store::{self, PtRef, Trip};
@@ -30,6 +29,9 @@ pub struct Cfg {
     pub lead: f64,
     #[serde(default = "yes", rename = "nav3d")]
     pub nav3d: bool,
+    /// consignes du guidage à voix haute
+    #[serde(default)]
+    pub voice: bool,
 }
 fn auto() -> String {
     "auto".into()
@@ -43,7 +45,7 @@ fn yes() -> bool {
 
 impl Default for Cfg {
     fn default() -> Self {
-        Cfg { theme: auto(), bikes: false, acc: false, only_fav: false, hide: vec![], lead: 10.0, nav3d: true }
+        Cfg { theme: auto(), bikes: false, acc: false, only_fav: false, hide: vec![], lead: 10.0, nav3d: true, voice: false }
     }
 }
 
@@ -473,126 +475,4 @@ pub fn ics(t: &Trip) {
         a.click();
     }
     let _ = web_sys::Url::revoke_object_url(&url);
-}
-
-// ---------- guidage pas à pas ----------
-
-thread_local! {
-    pub static NAV: RefCell<Option<Nav>> = const { RefCell::new(None) };
-}
-
-#[derive(Clone)]
-pub struct Nav {
-    /// étapes : (texte, point visé lat/lon, heure prévue)
-    pub steps: Vec<(String, (f64, f64), Option<f64>)>,
-    pub cur: usize,
-    pub arr: f64,
-}
-
-thread_local! {
-    static NAV_DONE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-}
-
-pub fn nav_start() {
-    NAV_DONE.with(|d| d.set(false));
-    let steps = plan::ST.with(|s| {
-        let s = s.borrow();
-        let j = s.res.get(s.sel?)?.clone();
-        let to = s.to.clone()?;
-        let tt = timetable::get()?;
-        app::with(|a| {
-            let net = &a.net;
-            let mut v = vec![];
-            for l in &j.legs {
-                match l {
-                    Leg::WalkStart { to: st, .. } => v.push((format!("Marche jusqu'à l'arrêt {}", net.s[*st].0), (net.s[*st].1, net.s[*st].2), None)),
-                    Leg::Walk { to: st, .. } => v.push((format!("Rejoins à pied l'arrêt {}", net.s[*st].0), (net.s[*st].1, net.s[*st].2), None)),
-                    Leg::Ride { pi, j: jj, dep, arr, .. } => {
-                        let p = &tt.pat[*pi];
-                        let n = net.r.get(&p.rk).map(|r| r.n.clone()).unwrap_or_default();
-                        let head = app::clean_head(&if p.h >= 0 { net.hd.get(p.h as usize).cloned().unwrap_or_default() } else { String::new() });
-                        let s2 = p.st[*jj];
-                        v.push((format!("Prends {n} vers {head} à {}", hm(*dep)), (net.s[s2].1, net.s[s2].2), Some(*arr)));
-                        v.push((format!("Descends à {}", net.s[s2].0), (net.s[s2].1, net.s[s2].2), Some(*arr)));
-                    }
-                    Leg::WalkEnd { .. } => v.push((format!("Marche jusqu'à {}", to.label), (to.lat, to.lon), Some(j.arr))),
-                }
-            }
-            Some((v, j.arr))
-        })
-        .flatten()
-    });
-    let Some((steps, arr)) = steps else { return };
-    NAV.with(|n| *n.borrow_mut() = Some(Nav { steps, cur: 0, arr }));
-    app::locate(false);
-    app::set_follow_me(true);
-    ui::set_nav(nav_view());
-}
-
-pub fn nav_stop() {
-    NAV.with(|n| *n.borrow_mut() = None);
-    app::set_follow_me(false);
-    map::run(|e| {
-        let mut to = e.cam;
-        to.pitch = 0.0;
-        to.bearing = 0.0;
-        e.anim_to(to, 500.0);
-    });
-    ui::set_nav(None);
-}
-
-/// Avance d'étape quand on approche du point visé ; renvoie la vue du bandeau.
-pub fn nav_tick() -> Option<ui::NavView> {
-    // arrivée : le moment reste affiché 6 s puis le guidage s'arrête
-    if let Some(v) = nav_view().filter(|v| v.arrived) {
-        let first = NAV_DONE.with(|d| d.replace(true)) == false;
-        if first {
-            wasm_bindgen_futures::spawn_local(async {
-                sleep(6000).await;
-                nav_stop();
-            });
-        }
-        return Some(v);
-    }
-    let me = app::with(|a| a.me).flatten();
-    NAV.with(|n| {
-        let mut n = n.borrow_mut();
-        let nav = n.as_mut()?;
-        // détecté à bord : l'étape « Prends … » est faite
-        if crate::more::on_board().is_some() && nav.steps.get(nav.cur).map(|s| s.0.starts_with("Prends")).unwrap_or(false) {
-            nav.cur += 1;
-        }
-        if let Some(m) = me {
-            while nav.cur + 1 < nav.steps.len() {
-                let (_, p, _) = nav.steps[nav.cur];
-                if dist(m.lat, m.lon, p.0, p.1) < 35.0 {
-                    nav.cur += 1;
-                } else {
-                    break;
-                }
-            }
-        }
-        None::<()>
-    });
-    nav_view()
-}
-
-pub fn nav_view() -> Option<ui::NavView> {
-    let me = app::with(|a| a.me).flatten();
-    NAV.with(|n| {
-        let n = n.borrow();
-        let nav = n.as_ref()?;
-        let (t, p, _) = nav.steps.get(nav.cur)?.clone();
-        let d = me.map(|m| dist(m.lat, m.lon, p.0, p.1));
-        let last = nav.cur + 1 == nav.steps.len();
-        let arrived = last && d.map(|d| d < 30.0).unwrap_or(false);
-        if arrived {
-            return Some(ui::NavView { arrived: true, text: "Tu es arrivé·e".into(), dist: String::new(), arr: hm(nav.arr), step: nav.steps.len(), total: nav.steps.len() });
-        }
-        Some(ui::NavView { arrived: false, text: t, dist: d.map(|d| if d > 950.0 { format!("{:.1} km", d / 1000.0) } else { format!("{} m", (d / 10.0).round() * 10.0) }).unwrap_or_default(), arr: hm(nav.arr), step: nav.cur + 1, total: nav.steps.len() })
-    })
-}
-
-pub fn nav_on() -> bool {
-    NAV.with(|n| n.borrow().is_some())
 }

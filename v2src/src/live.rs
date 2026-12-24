@@ -50,6 +50,9 @@ pub struct Veh {
     pub v: Info,
     /// sa course est aussi annoncée par un véhicule plus récent : pas d'horaires pour lui
     pub no_trip: bool,
+    /// relevés récents, et avancée prévue : (instant du relevé, version des horaires, courbe)
+    tr: crate::trajet::Track,
+    plan: Option<(f64, f64, Option<[f64; crate::trajet::NH]>)>,
     pub disp: (f64, f64),
     tgt: (f64, f64),
     pub hd: Option<f64>,
@@ -76,8 +79,8 @@ pub struct Veh {
     pub on_det: bool,
 }
 
-/// modèles comparés : 0 retenu (affiché), 1 vitesse observée, 2 horaires + retard réel (brut), 3 vitesses apprises + croisement, 4 vitesses apprises de la ligne seule, 5 figé
-pub const NM: usize = 6;
+/// modèles comparés : 0 retenu (affiché), 1 vitesse observée, 2 horaires + retard réel (brut), 3 vitesses apprises + croisement, 4 vitesses apprises de la ligne seule, 5 figé, 6 ancien calcul
+pub const NM: usize = 7;
 
 thread_local! {
     /// écarts mesurés (estimation, ancienne méthode « rester au dernier relevé ») en mètres
@@ -240,7 +243,7 @@ impl Fleet {
         let mut seen = std::collections::HashSet::new();
         for v in list {
             seen.insert(v.id.clone());
-            let o = self.v.entry(v.id.clone()).or_insert_with(|| Veh { no_trip: false, disp: (v.lat, v.lon), tgt: (v.lat, v.lon), hd: v.bear, hd_disp: v.bear, gl: None, g_d: None, last_d: None, vobs: None, hist: Default::default(), dis: false, dk: None, dsp: None, dlast: None, jpre: None, mprev: None, on_det: false, v: Info { ts: -1.0, ..v.clone() } });
+            let o = self.v.entry(v.id.clone()).or_insert_with(|| Veh { no_trip: false, tr: Default::default(), plan: None, disp: (v.lat, v.lon), tgt: (v.lat, v.lon), hd: v.bear, hd_disp: v.bear, gl: None, g_d: None, last_d: None, vobs: None, hist: Default::default(), dis: false, dk: None, dsp: None, dlast: None, jpre: None, mprev: None, on_det: false, v: Info { ts: -1.0, ..v.clone() } });
             let new_fix = v.ts > 0.0 && o.v.ts != v.ts;
             let new_trip = o.v.tk != v.tk;
             if o.v.ts > 0.0 && new_fix {
@@ -275,6 +278,13 @@ impl Fleet {
                     let from = o.g_d.map(|d| d - 150.0).unwrap_or(0.0);
                     let old = (o.g_d, o.v.ts, o.v.shape);
                     o.g_d = net.geo(sh).and_then(|g| g.proj(v.lat, v.lon, from)).filter(|p| p.1 < 80.0).map(|p| p.0);
+                    if new_trip || old.2 != v.shape {
+                        o.tr.clear();
+                    }
+                    match o.g_d {
+                        Some(gd) => o.tr.push(net, sh, v.ts / 1000.0, gd, !o.dis),
+                        None => o.tr.clear(),
+                    }
                     if let (Some(gd), (Some(od), ots, Some(osh))) = (o.g_d, old) {
                         if osh == sh && !new_trip && ots > 0.0 {
                             // vitesse réelle entre les deux relevés
@@ -348,6 +358,11 @@ impl Fleet {
         self.last_tgt = 0.0;
     }
 
+    /// Relevés gardés et avancée prévue de chaque véhicule (tests).
+    pub fn plans(&self) -> serde_json::Value {
+        self.v.values().filter_map(|o| Some(serde_json::json!({"t": o.v.tk, "sh": o.v.shape?, "gd": o.g_d?, "dis": o.dis, "tr": o.tr.dump(), "plan": o.plan}))).collect()
+    }
+
     /// Position estimée maintenant, le long du tracé.
     ///
     /// Le flux publie des positions vieilles de 30 à 60 s. On reconstruit la marche du véhicule d'après
@@ -413,6 +428,7 @@ impl Fleet {
         }
         let vfb = o.vobs.filter(|x| *x > 0.5).unwrap_or(0.0);
         let mut off_sched = false;
+        let rail = v.rk.as_ref().and_then(|k| net.r.get(k)).map(|r| r.t <= 2).unwrap_or(false);
         let meth: u8 = if curve.len() >= 2 { 1 } else { 0 };
         let mut models = [gd; NM];
         let mut vcurve: Option<f64> = None;
@@ -453,7 +469,12 @@ impl Fleet {
             // (au-delà de 3 min, le bus ne fait pas cette course-là : il finit la précédente ou il est mal rattaché)
             let lag = v.ts - tau;
             off_sched = lag.abs() > 180_000.0;
+            let late = lag / 1000.0;
             let lag = lag.clamp(-180_000.0, 180_000.0);
+            if o.plan.as_ref().is_none_or(|p| (p.0, p.1) != (v.ts, rt.ts)) {
+                let sc = (!off_sched).then(|| std::array::from_fn(|i| at(v.ts + i as f64 * 10_000.0 - lag) - gd));
+                o.plan = Some((v.ts, rt.ts, crate::trajet::plan(net, sh, &o.tr, rail, sc, Some(late))));
+            }
             models[2] = at(now - lag);
             // correction apprise de l'écart systématique du modèle sur cette ligne
             let b = v.rk.as_deref().map(|r| crate::learn::bias_s(r, now)).unwrap_or(0.0);
@@ -525,6 +546,14 @@ impl Fleet {
         // retenu : moitié horaires (corrigés), moitié marche réelle (apprise si connue, sinon observée)
         let real = if kin.1 > 0 { kin.0 } else { models[1] };
         d = if meth == 1 && !off_sched { 0.5 * d + 0.5 * real } else { real };
+        if meth == 0 && o.plan.as_ref().is_none_or(|p| (p.0, p.1) != (v.ts, rt.ts)) {
+            o.plan = Some((v.ts, rt.ts, crate::trajet::plan(net, sh, &o.tr, rail, None, None)));
+        }
+        // modèle appris sur les relevés du réseau quand il connaît le cas ; sinon le calcul ci-dessus
+        models[6] = d;
+        if let Some((_, _, Some(p))) = &o.plan {
+            d = gd + crate::trajet::at(p, el);
+        }
         models[0] = d;
         for m in models.iter_mut() {
             *m = m.max(gd).min(gd + VMAX * el).min(len);

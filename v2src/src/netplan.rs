@@ -252,7 +252,7 @@ pub fn NetPlan() -> impl IntoView {
                                             <button class="np-stop" on:click=move |_| app::plan_stop(i)>{s.name.clone()}</button>
                                             {move || lv.with(|v| v.as_ref().and_then(|v| v.stops.iter().find(|x| x.i == i).map(|x| x.veh.clone()))).filter(|v| !v.is_empty()).map(|vs| view! {
                                                 <span class="np-vehs">{vs.into_iter().map(|(id, num)| {
-                                                    let lbl = format!("Suivre le véhicule n° {num}");
+                                                    let lbl = format!("Véhicule {num}, suivre sur la carte");
                                                     view! { <button class="np-veh" aria-label=lbl.clone() title=lbl on:click=move |_| app::select_vehicle(&id, true)>{format!("Véhicule {num}")}</button> }
                                                 }).collect_view()}</span>
                                             })}

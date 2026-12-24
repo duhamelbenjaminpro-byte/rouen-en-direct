@@ -269,7 +269,7 @@ pub fn debug_accuracy() -> String {
             v.sort_by(|x, y| x.partial_cmp(y).unwrap_or(std::cmp::Ordering::Equal));
             (v[((v.len() - 1) as f64 * p).round() as usize] * 10.0).round() / 10.0
         };
-        let names = ["retenu", "vitesse_obs", "horaires_brut", "appris_croise", "appris_ligne", "fige"];
+        let names = ["retenu", "vitesse_obs", "horaires_brut", "appris_croise", "appris_ligne", "fige", "ancien"];
         let mut out = serde_json::Map::new();
         out.insert("n".into(), json!(a.len()));
         let (n, seg, lines) = crate::learn::stats();
@@ -430,4 +430,11 @@ pub fn debug_ids() -> String {
         json!({"memes_numeros": s, "courses": n, "introuvables": lost, "incoherentes": bad, "bus_sans_course": vl, "bus": a.fleet.v.len(), "tt": crate::timetable::get().is_some()}).to_string()
     })
     .unwrap_or_default()
+}
+
+/// Relevés, avancée prévue de chaque véhicule (tests).
+#[wasm_bindgen]
+pub fn debug_plans() -> String {
+    let (n, live) = crate::trajet::stats();
+    app::with(|a| json!({"cases": n, "vues": live, "v": a.fleet.plans()}).to_string()).unwrap_or_default()
 }

@@ -170,6 +170,11 @@ pub async fn boot() {
             }
         }
     });
+    wasm_bindgen_futures::spawn_local(async {
+        if let Ok(t) = crate::net::fetch_text("data/allure.json", false, 30000).await {
+            crate::trajet::parse(&t);
+        }
+    });
     wasm_bindgen_futures::spawn_local(poll_positions());
     wasm_bindgen_futures::spawn_local(poll_trips());
     wasm_bindgen_futures::spawn_local(poll_alerts());
@@ -466,37 +471,22 @@ fn frame(e: &mut Engine, t: f64) -> bool {
             }
         }
         // un geste sur la carte arrête le suivi (en guidage, il reprend tout seul)
-        if e.touched {
+        if e.touched && !crate::nav::on() {
             e.touched = false;
-            if a.follow_me && !crate::extras::nav_on() {
+            if a.follow_me {
                 a.follow_me = false;
                 ui::set_following(false);
-            } else if a.follow_me {
-                a.me_pause = t + 6000.0;
             }
         }
-        // la carte suit ta position ; en guidage, orientée dans ton sens de marche
-        if a.follow_me && !e.animating() && t > a.me_pause {
-            if let (Some(m), true) = (a.me, a.me_disp.ok) {
+        // guidage : caméra, relief et tracé
+        if crate::nav::on() {
+            if crate::nav::frame(a, e, t, dt) {
+                e.dirty = true;
+            }
+        } else if a.follow_me && !e.animating() && t > a.me_pause {
+            if a.me.is_some() && a.me_disp.ok {
                 let (x, y) = merc(a.me_disp.lat, a.me_disp.lon);
-                let nav = crate::extras::nav_on();
-                let nav3d = nav && crate::extras::cfg().nav3d;
-                let want_pitch = if nav3d { 52.0 } else { 0.0 };
-                let want_bear = if nav3d { m.hd.unwrap_or(e.cam.bearing) } else { 0.0 };
-                let mut db = (want_bear - e.cam.bearing + 540.0) % 360.0 - 180.0;
-                if db.abs() < 0.5 {
-                    db = 0.0;
-                }
-                let k = (dt / 300.0).min(1.0);
-                let target_y = if nav { e.cam.h * 0.62 - (e.pad_bottom - e.pad_top) / 4.0 } else { e.pad_top + (e.cam.h - e.pad_top - e.pad_bottom) / 2.0 };
-                let want_zoom = if nav { 17.2_f64.max(e.cam.zoom.min(18.0)) } else { e.cam.zoom };
-                if db != 0.0 || (e.cam.pitch - want_pitch).abs() > 0.3 || (e.cam.zoom - want_zoom).abs() > 0.01 {
-                    e.cam.bearing = (e.cam.bearing + db * k + 360.0) % 360.0;
-                    e.cam.pitch += (want_pitch - e.cam.pitch) * k;
-                    e.cam.zoom += (want_zoom - e.cam.zoom) * k;
-                    e.dirty = true;
-                }
-                let _ = m;
+                let target_y = e.pad_top + (e.cam.h - e.pad_top - e.pad_bottom) / 2.0;
                 if let Some((sx, sy)) = e.cam.project(x, y, 0.0) {
                     if (sx - e.cam.w / 2.0).abs() + (sy - target_y).abs() > 1.0 {
                         e.cam.pin(x, y, e.cam.w / 2.0, target_y);
@@ -516,10 +506,8 @@ fn frame(e: &mut Engine, t: f64) -> bool {
     if busy {
         status();
         with(refresh_sheet_light);
-        if crate::extras::nav_on() {
-            ui::set_nav(crate::extras::nav_tick());
-        }
     }
+    crate::nav::after_frame(t);
     st.unwrap_or(false)
 }
 
@@ -546,7 +534,8 @@ fn build_sprites(a: &mut App, e: &mut Engine) {
     // arrêts (au-dessous des véhicules)
     a.stop_boxes.clear();
     let plan_all = a.plan && a.sel_line.is_none();
-    let show_stops = z >= 14.2 || a.sel_line.is_some() && z >= 12.5 || plan_all && z >= 12.8;
+    let guide = crate::nav::marks(a);
+    let show_stops = guide.is_none() && (z >= 14.2 || a.sel_line.is_some() && z >= 12.5 || plan_all && z >= 12.8);
     // apparition des arrêts de la ligne mise en avant : en cascade le long du trajet
     let since = if reduce_motion() { 1e9 } else { wall() - a.focus_t };
     let order: std::collections::HashMap<usize, usize> = a.sel_line.as_ref().and_then(|k| a.net.r.get(k)).map(|r| r.st.iter().enumerate().map(|(n, &i)| (i, n)).collect()).unwrap_or_default();
@@ -709,7 +698,7 @@ fn build_sprites(a: &mut App, e: &mut Engine) {
     // véhicules : silhouette vue du dessus (tourne avec le cap), pastille de ligne toujours droite
     let body_scale = ((z - 11.0) / 3.0).clamp(0.5, 1.0) * if z > 16.0 { 1.0 + ((z - 16.0) * 0.18).min(0.5) } else { 1.0 };
     let board = crate::more::on_board();
-    let mut vs: Vec<&live::Veh> = a.fleet.v.values().collect();
+    let mut vs: Vec<&live::Veh> = a.fleet.v.values().filter(|o| crate::nav::keeps(o)).collect();
     // le véhicule choisi et la ligne choisie au-dessus
     vs.sort_by_key(|o| (a.sel_veh.as_deref() == Some(o.v.id.as_str()), o.v.rk.is_some() && o.v.rk == a.sel_line));
     let mut badges: Vec<[f64; 4]> = vec![];
@@ -780,7 +769,9 @@ fn build_sprites(a: &mut App, e: &mut Engine) {
         push(&mut screen, (p.0 as f32, p.1 as f32), (sl.w, sl.h), 0.0, sl.uv, [alpha as f32; 4], 0.0);
     }
     // ta position
-    if let (Some(m0), true) = (a.me, a.me_disp.ok) {
+    if let Some((puck, marks)) = guide {
+        guide_sprites(e, &mut ground, &mut screen, puck, marks, body_scale as f32, dark);
+    } else if let (Some(m0), true) = (a.me, a.me_disp.ok) {
         let m = Me { lat: a.me_disp.lat, lon: a.me_disp.lon, ..m0 };
         let rp = to_ref(m.lat, m.lon);
         let ppm = world / meters_per_unit(m.lat);
@@ -805,6 +796,9 @@ fn build_sprites(a: &mut App, e: &mut Engine) {
 // ---------- interactions ----------
 
 fn tap(e: &mut Engine, x: f64, y: f64) {
+    if crate::nav::on() {
+        return;
+    }
     crate::peek::clear();
     let hit = with(|a| {
         // véhicule le plus proche du doigt
@@ -1172,6 +1166,54 @@ fn ago(ts: f64) -> String {
         format!("il y a {s} s")
     } else {
         format!("il y a {} min", s / 60)
+    }
+}
+
+/// Arrêts du trajet guidé (avec leur nom quand il compte) et flèche ou véhicule qui te représente.
+fn guide_sprites(e: &mut Engine, ground: &mut Vec<f32>, screen: &mut Vec<f32>, puck: Option<((f64, f64), f64, [u8; 3], Option<&'static str>)>, marks: Vec<crate::nav::Mark>, scale: f32, dark: bool) {
+    let alpha = e.route.as_ref().map(|r| r.alpha).unwrap_or(1.0);
+    let sz = (15.0 + (e.cam.zoom - 15.0).clamp(-2.0, 3.0) * 3.4) as f32;
+    for (p, c, g, past) in crate::nav::dots(e) {
+        let g = if past { 0.0 } else { g };
+        let c = if past { if dark { [0x4c, 0x56, 0x64] } else { [0xb4, 0xbd, 0xc9] } } else { c.map(|x| (x as f32 + (255.0 - x as f32) * g * 0.8) as u8) };
+        push(ground, to_ref(p.0, p.1), (sz * (1.0 + g * 0.5), sz * (1.0 + g * 0.5)), 0.0, [0.0; 4], premul(c, alpha), 7.0);
+    }
+    let mut boxes: Vec<[f64; 4]> = vec![];
+    let (ink, halo) = if dark { ("#eef1f5", "rgba(15,17,20,0.94)") } else { ("#14181f", "rgba(255,255,255,0.95)") };
+    for m in &marks {
+        let Some(p) = e.px(m.lat, m.lon) else { continue };
+        if p.0 < -60.0 || p.1 < e.pad_top - 20.0 || p.0 > e.cam.w + 60.0 || p.1 > e.cam.h {
+            continue;
+        }
+        let s = if m.big { 19.0 } else { 11.0 };
+        push(screen, (p.0 as f32, p.1 as f32), (s, s), 0.0, [0.0; 4], premul(m.col, 1.0), 5.0);
+    }
+    for m in marks.iter().filter(|m| m.big).chain(marks.iter().filter(|m| !m.big)) {
+        let (Some(n), Some(p)) = (&m.name, e.px(m.lat, m.lon)) else { continue };
+        if p.1 < e.pad_top - 4.0 || p.1 > e.cam.h - e.pad_bottom + 20.0 || p.0 < 0.0 || p.0 > e.cam.w {
+            continue;
+        }
+        let Some(sl) = e.atlas.text(n, if m.big { 15.0 } else { 13.0 }, if m.big { 700 } else { 600 }, ink, halo) else { continue };
+        let w = sl.w as f64;
+        // à droite du point, ou à gauche s'il sortirait de l'écran
+        let x = if p.0 + 14.0 + w > e.cam.w - 70.0 && p.0 - 14.0 - w > 6.0 { p.0 - 14.0 - w / 2.0 } else { p.0 + 14.0 + w / 2.0 };
+        let b = [x - w / 2.0, p.1 - 10.0, x + w / 2.0, p.1 + 10.0];
+        if boxes.iter().any(|o| !(b[2] < o[0] || b[0] > o[2] || b[3] < o[1] || b[1] > o[3])) {
+            continue;
+        }
+        boxes.push(b);
+        push(screen, (x as f32, p.1 as f32), (sl.w, sl.h), 0.0, sl.uv, [1.0; 4], 0.0);
+    }
+    if let Some((at, hd, col, kind)) = puck {
+        let r = to_ref(at.0, at.1);
+        let rot = hd.to_radians() as f32;
+        match kind.and_then(|k| e.atlas.vehicle(k)) {
+            Some(sl) => {
+                push(ground, r, (92.0, 92.0), 0.0, [0.0; 4], premul(col, 1.0), 3.0);
+                push(ground, r, (sl.w * scale * 1.5, sl.h * scale * 1.5), rot, sl.uv, premul(col, 1.0), 1.0);
+            }
+            None => push(ground, r, (74.0, 74.0), rot, [0.0; 4], premul(col, 1.0), 6.0),
+        }
     }
 }
 
@@ -1758,7 +1800,7 @@ fn shortcut() {
 
 /// Une fiche ou un cadrage prend la main : la carte cesse de suivre ta position (sauf en guidage).
 fn unfollow_me() {
-    if crate::extras::nav_on() {
+    if crate::nav::on() {
         return;
     }
     let was = with(|a| std::mem::replace(&mut a.follow_me, false)).unwrap_or(false);
@@ -1771,7 +1813,7 @@ fn unfollow_me() {
 /// Racine de l'appli : carte d'accueil, rien d'ouvert.
 pub fn is_root() -> bool {
     let tab_home = ui::ui().map(|u| leptos::prelude::GetUntracked::get_untracked(&u.tab) == ui::Tab::Lines).unwrap_or(true);
-    tab_home && !crate::peek::is_open() && with(|a| a.sel_veh.is_none() && a.sel_bike.is_none() && a.sel_stop.is_none() && !a.plan).unwrap_or(true)
+    !crate::nav::on() && tab_home && !crate::peek::is_open() && with(|a| a.sel_veh.is_none() && a.sel_bike.is_none() && a.sel_stop.is_none() && !a.plan).unwrap_or(true)
 }
 
 /// Un cran en arrière (geste retour du téléphone).
@@ -1780,6 +1822,17 @@ pub fn nav_back() {
     let resync = wasm_bindgen::closure::Closure::once_into_js(|| crate::backnav::sync(is_root()));
     if let Some(w) = web_sys::window() {
         let _ = w.set_timeout_with_callback_and_timeout_and_arguments_0(wasm_bindgen::JsCast::unchecked_ref(&resync), 320);
+    }
+    if crate::nav::on() {
+        // un geste retour ne coupe pas un guidage en cours par accident : il en faut deux
+        thread_local! { static LAST: std::cell::Cell<f64> = const { std::cell::Cell::new(0.0) }; }
+        let sim = ui::ui().map(|u| leptos::prelude::WithUntracked::with_untracked(&u.nav, |n| n.as_ref().is_some_and(|n| n.sim.is_some() || n.recap.is_some()))).unwrap_or(true);
+        if sim || wall() - LAST.with(|l| l.replace(wall())) < 3000.0 {
+            crate::nav::stop();
+        } else {
+            ui::toast("Encore un retour pour quitter le guidage");
+        }
+        return;
     }
     if crate::peek::is_open() {
         crate::peek::clear();
