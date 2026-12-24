@@ -872,7 +872,7 @@ html[data-nav] :is(.bar,.fab,.sheet,.pg,.tabbar,.vs,.sb,.bk,.pk,.pk-ring,.np){di
 .nv-eta b{display:block;font:800 28px/1.05 'Inter Tight','Inter',sans-serif;letter-spacing:-.025em;font-variant-numeric:tabular-nums;white-space:nowrap}
 .nv-eta small{color:var(--muted);font-size:var(--text-sm);font-variant-numeric:tabular-nums}
 .nv-pace{flex:0 1 auto;font-style:normal;font-weight:700;font-size:var(--text-sm);line-height:1.2;text-align:right;color:var(--ok)}
-.nv-pace.hurry{color:var(--warn)}.nv-pace.late{color:var(--err)}
+.nv-pace.hurry{color:color-mix(in srgb,var(--warn) 78%,var(--ink))}.nv-pace.late{color:color-mix(in srgb,var(--err) 72%,var(--ink))}
 .nv-chev{flex:none;width:10px;height:10px;margin:4px 8px 0 2px;border:solid var(--muted);border-width:2px 0 0 2px;transform:rotate(45deg);transition:transform .3s var(--ease)}
 .nv.open .nv-chev{transform:rotate(225deg) translate(3px,3px)}
 .nv-bars{position:relative;display:flex;gap:4px;margin-top:12px}
