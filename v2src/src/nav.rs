@@ -105,7 +105,7 @@ pub fn on() -> bool {
     NAV.with(|n| n.borrow().is_some())
 }
 
-fn mk_geo(pts: Vec<(f64, f64)>) -> Geo {
+pub fn mk_geo(pts: Vec<(f64, f64)>) -> Geo {
     let mut cum = vec![0.0];
     for w in pts.windows(2) {
         cum.push(cum[cum.len() - 1] + dist(w[0].0, w[0].1, w[1].0, w[1].1));
@@ -1118,7 +1118,7 @@ impl Nav {
             })
             .collect();
         let pace = match (ph, margin) {
-            (Ph::Walk, Some(m)) if !sim => Some(if m >= 100_000.0 { ("ok", format!("{} min d'avance", (m / 60_000.0).floor().max(1.0))) } else if m >= 0.0 { ("hurry", "Presse le pas".to_string()) } else { ("late", "Trop juste, le bus passe avant toi".to_string()) }),
+            (Ph::Walk, Some(m)) if !sim => Some(if m >= 100_000.0 { ("ok", format!("{} min d'avance", (m / 60_000.0).floor().max(1.0))) } else if m >= 0.0 { ("hurry", "Presse le pas".to_string()) } else if m + crate::rattrape::run_gain(n.segs[n.cur].len() - n.prog) >= 25_000.0 { ("hurry", "Cours, ça passe".to_string()) } else { ("late", "Trop juste, le bus passe avant toi".to_string()) }),
             _ => None,
         };
         let mut v = NavView {

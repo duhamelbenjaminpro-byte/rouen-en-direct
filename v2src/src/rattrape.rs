@@ -46,6 +46,12 @@ fn how(m: f64, bus: f64, spd: f64) -> (How, f64) {
     }
 }
 
+/// Temps gagné en courant sur ce qu'il reste à faire (ms) ; rien si c'est trop loin pour courir.
+pub fn run_gain(m: f64) -> f64 {
+    let spd = crate::plan::prefs().0;
+    if m > RUN_MAX || spd >= RUN { 0.0 } else { (m / (spd / 3.6) - m / (RUN / 3.6)) * 1000.0 }
+}
+
 /// Le meilleur choix : en marchant si possible (le trajet le plus court), sinon là où courir laisse le plus de marge.
 fn best(v: &[Opt]) -> Option<usize> {
     let pick = |h: How, key: &dyn Fn(&Opt) -> f64| v.iter().enumerate().filter(|x| x.1.how == h).min_by(|a, b| key(a.1).total_cmp(&key(b.1))).map(|x| x.0);
@@ -102,12 +108,82 @@ pub struct View {
     pub state: String,
     pub opts: Vec<Opt>,
     pub best: Option<usize>,
+    /// arrêt regardé : celui que tu as touché, sinon le meilleur
+    pub sel: usize,
 }
 
 thread_local! {
     static SIG: std::cell::RefCell<Option<RwSignal<Option<View>>>> = const { std::cell::RefCell::new(None) };
     /// course ouverte, et position prise à l'ouverture (reprise si tu bouges de plus de 40 m)
     static OPEN: std::cell::RefCell<Option<(String, (f64, f64))>> = const { std::cell::RefCell::new(None) };
+    /// arrêt touché (rang dans la course)
+    static PICK: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
+    /// ce que montre la carte : chemin à pied, et arrêts (rang, repère)
+    static SHOW: std::cell::RefCell<Option<Show>> = const { std::cell::RefCell::new(None) };
+    /// dernier cadrage : arrêt et nombre de points du chemin (recadre quand le vrai chemin arrive)
+    static FRAMED: std::cell::Cell<(usize, usize)> = const { std::cell::Cell::new((usize::MAX, 0)) };
+}
+
+struct Show {
+    path: crate::data::Geo,
+    marks: Vec<(usize, (f64, f64), String)>,
+    sel: usize,
+    col: [u8; 3],
+}
+
+type Dots = Vec<((f64, f64), [u8; 3], f32, bool)>;
+
+/// Points du chemin et repères à dessiner sur la carte.
+pub fn show(e: &crate::map::Engine) -> Option<(Dots, Vec<crate::nav::Mark>)> {
+    SHOW.with(|s| {
+        let s = s.borrow();
+        let s = s.as_ref()?;
+        let step = 4.0 * 2f64.powf((15.0 / e.px_per_m() / 4.0).log2().round().max(-1.0));
+        let len = s.path.cum.last().copied().unwrap_or(0.0);
+        let blue = if e.theme.dark { [0x7f, 0xa8, 0xff] } else { [0x2f, 0x6b, 0xff] };
+        let dots = (0..((len / step) as usize).min(400)).map(|i| (s.path.at((i as f64 + 0.5) * step), blue, 0.0, false)).collect();
+        let marks = s.marks.iter().map(|m| crate::nav::Mark { lat: m.1 .0, lon: m.1 .1, name: Some(m.2.clone()), col: s.col, big: m.0 == s.sel }).collect();
+        Some((dots, marks))
+    })
+}
+
+/// Cadre la carte au-dessus de la feuille : toi, le chemin et l'arrêt regardé.
+fn frame() {
+    let b = SHOW.with(|s| {
+        s.borrow().as_ref().map(|s| {
+            s.path.pts.iter().map(|p| crate::camera::merc(p.0, p.1)).fold((f64::MAX, f64::MAX, f64::MIN, f64::MIN), |b, p| (b.0.min(p.0), b.1.min(p.1), b.2.max(p.0), b.3.max(p.1)))
+        })
+    });
+    let Some(b) = b.filter(|b| b.0 <= b.2) else { return };
+    let h = web_sys::window().and_then(|w| w.document()).and_then(|d| d.query_selector(".rat").ok().flatten()).map(|e| e.client_height() as f64).unwrap_or(0.0);
+    crate::map::run(move |e| {
+        // la feuille couvre le bas : on cadre dans ce qui reste, sans changer les marges de l'écran d'arrêt
+        let (pb, pt) = (e.pad_bottom, e.pad_top);
+        (e.pad_bottom, e.pad_top) = (if e.cam.w < 900.0 { h + 14.0 } else { 20.0 }, 104.0);
+        app::fit(e, b);
+        (e.pad_bottom, e.pad_top) = (pb, pt);
+        e.dirty = true;
+    });
+}
+
+/// Regarde un autre arrêt : la carte montre le chemin, la phrase et le bouton suivent.
+fn pick(n: usize) {
+    PICK.with(|p| p.set(Some(n)));
+    crate::nav::buzz(&[8]);
+    app::with(app::refresh_sheet);
+}
+
+/// Toucher sur la carte : un arrêt proposé se choisit, ailleurs on referme.
+fn tap_map(x: f64, y: f64) {
+    crate::map::run(move |e| {
+        let near = SHOW.with(|s| {
+            s.borrow().as_ref().and_then(|s| {
+                s.marks.iter().filter_map(|m| e.px(m.1 .0, m.1 .1).map(|p| ((p.0 - x).hypot(p.1 - y), m.0))).min_by(|a, b| a.0.total_cmp(&b.0)).filter(|m| m.0 < 34.0).map(|m| m.1)
+            })
+        });
+        // hors du dessin en cours : l'appli peut alors être modifiée
+        leptos::prelude::set_timeout(move || match near { Some(n) => pick(n), None => close() }, std::time::Duration::ZERO);
+    });
 }
 
 fn sig() -> Option<RwSignal<Option<View>>> {
@@ -123,27 +199,17 @@ pub fn open(tk: &str) {
         crate::ui::toast("Active ta position pour savoir où l'attraper");
         return;
     };
+    PICK.with(|p| p.set(None));
+    FRAMED.with(|f| f.set((usize::MAX, 0)));
     OPEN.with(|o| *o.borrow_mut() = Some((tk.to_string(), me)));
     crate::nav::buzz(&[12]);
     app::with(app::refresh_sheet);
-    // cadre la carte entre toi et l'arrêt proposé
-    if let Some(v) = sig().and_then(|s| s.get_untracked()) {
-        let p = app::with(|a| v.best.map(|b| (a.net.s[v.opts[b].i].1, a.net.s[v.opts[b].i].2))).flatten();
-        if let Some(p) = p {
-            let (a, b) = (crate::camera::merc(me.0, me.1), crate::camera::merc(p.0, p.1));
-            crate::map::run(move |e| {
-                // la feuille couvre le bas : on cadre dans ce qui reste, sans changer les marges de l'écran d'arrêt
-                let (pb, pt) = (e.pad_bottom, e.pad_top);
-                (e.pad_bottom, e.pad_top) = (e.cam.h * 0.7, 84.0);
-                app::fit(e, (a.0.min(b.0), a.1.min(b.1), a.0.max(b.0), a.1.max(b.1)));
-                (e.pad_bottom, e.pad_top) = (pb, pt);
-            });
-        }
-    }
 }
 
 pub fn close() {
     OPEN.with(|o| *o.borrow_mut() = None);
+    SHOW.with(|s| *s.borrow_mut() = None);
+    crate::map::run(|e| e.dirty = true);
     if let Some(s) = sig() {
         s.set(None);
     }
@@ -186,7 +252,25 @@ pub fn refresh(a: &App, now: f64) {
     let f = crate::data::txt(r);
     let css = |c: [u8; 3]| format!("#{:02x}{:02x}{:02x}", c[0], c[1], c[2]);
     let b = best(&v);
-    s.set(Some(View { tk, badge: r.n.clone(), bg: css(c), fg: css(f), head: app::clean_head(&t.head), vid: veh.map(|o| o.v.id.clone()), state, opts: v, best: b }));
+    if v.is_empty() {
+        SHOW.with(|s| *s.borrow_mut() = None);
+    }
+    let near = v.iter().enumerate().min_by(|x, y| x.1.m.total_cmp(&y.1.m)).map(|x| x.0).unwrap_or(0);
+    let sel = PICK.with(|p| p.get()).and_then(|n| v.iter().position(|o| o.n == n)).or(b).unwrap_or(near);
+    if let Some(o) = v.get(sel) {
+        let ll = |i: usize| (a.net.s[i].1, a.net.s[i].2);
+        let mut pts = crate::plan::walk_path(at, ll(o.i)).pts;
+        if pts.len() < 2 {
+            pts = vec![at, ll(o.i)];
+        }
+        let key = (o.n, pts.len());
+        SHOW.with(|s| *s.borrow_mut() = Some(Show { path: crate::nav::mk_geo(pts), marks: v.iter().map(|o| (o.n, ll(o.i), o.name.clone())).collect(), sel: o.n, col: [c[0], c[1], c[2]] }));
+        if FRAMED.with(|f| f.replace(key)) != key {
+            // après l'affichage de la feuille, pour connaître sa hauteur
+            leptos::prelude::set_timeout(frame, std::time::Duration::from_millis(60));
+        }
+    }
+    s.set(Some(View { tk, badge: r.n.clone(), bg: css(c), fg: css(f), head: app::clean_head(&t.head), vid: veh.map(|o| o.v.id.clone()), state, opts: v, best: b, sel }));
 }
 
 /// Guidage : à pied jusqu'à l'arrêt, puis à bord jusqu'au terminus (on quitte quand on veut).
@@ -236,50 +320,54 @@ pub fn Rattrape() -> impl IntoView {
     SIG.with(|s| *s.borrow_mut() = Some(v));
     let tk = Memo::new(move |_| v.with(|v| v.as_ref().map(|v| v.tk.clone())));
     let ids = Memo::new(move |_| v.with(|v| v.as_ref().map(|v| v.opts.iter().map(|o| (o.n, o.name.clone())).collect::<Vec<_>>()).unwrap_or_default()));
-    let best = Memo::new(move |_| v.with(|v| v.as_ref().and_then(|v| v.best.map(|b| v.opts[b].clone()))));
+    let best = Memo::new(move |_| v.with(|v| v.as_ref().and_then(|v| v.best.map(|b| v.opts[b].n))));
+    let sel = Memo::new(move |_| v.with(|v| v.as_ref().and_then(|v| v.opts.get(v.sel).cloned())));
     move || tk.get().map(|_| {
-        let first = v.get_untracked().unwrap_or_else(|| View { tk: String::new(), badge: String::new(), bg: String::new(), fg: String::new(), head: String::new(), vid: None, state: String::new(), opts: vec![], best: None });
+        let first = v.get_untracked().unwrap_or_else(|| View { tk: String::new(), badge: String::new(), bg: String::new(), fg: String::new(), head: String::new(), vid: None, state: String::new(), opts: vec![], best: None, sel: 0 });
         let vid = first.vid.clone();
         view! {
-            <div class="rt-veil" on:click=move |_| close()></div>
+            <div class="rt-veil" on:click=move |ev: web_sys::MouseEvent| tap_map(ev.client_x() as f64, ev.client_y() as f64)></div>
             <section class="rat" role="dialog" aria-label=format!("Attraper le {}", first.badge) style=format!("--bg:{};--fg:{}", first.bg, first.fg)>
                 <header>
                     <span class="rt-b">{first.badge.clone()}</span>
                     <div><h2>{format!("Vers {}", first.head)}</h2><p>{move || v.with(|v| v.as_ref().map(|v| v.state.clone()).unwrap_or_default())}</p></div>
                     <button class="rt-x" aria-label="Fermer" on:click=move |_| close()><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
                 </header>
-                <p class="rt-say" aria-live="polite">{move || match best.get() {
-                    Some(o) if o.how == How::Walk => format!("Tu l'as à {}, sans courir.", o.name),
-                    Some(o) => format!("En courant, tu l'as à {}.", o.name),
-                    None => "Celui-là passe avant toi partout. Prends le suivant.".to_string(),
+                <p class="rt-say" aria-live="polite">{move || match (sel.get(), best.get()) {
+                    (Some(o), Some(_)) if o.how == How::Walk => format!("Tu l'as à {}, sans courir.", o.name),
+                    (Some(o), Some(_)) if o.how == How::Run => format!("En courant, tu l'as à {}.", o.name),
+                    (Some(o), Some(_)) => format!("À {}, il risque de passer avant toi.", o.name),
+                    _ => "Celui-là passe avant toi partout. Prends le suivant.".to_string(),
                 }}</p>
                 <ol>
                     <For each=move || ids.get() key=|x| x.clone() children=move |(n, name)| {
                         let o = Memo::new(move |_| v.with(|v| v.as_ref().and_then(|v| v.opts.iter().find(|o| o.n == n).cloned())));
                         let scale = move || v.with(|v| v.as_ref().map(|v| v.opts.iter().map(|o| o.bus.max(o.me)).fold(60.0, f64::max)).unwrap_or(60.0));
-                        let cls = move || match (o.get().map(|o| o.how), best.get().map(|b| b.n) == Some(n)) {
-                            (Some(How::No), _) | (None, _) => "no",
-                            (_, true) => "go best",
-                            _ => "go",
-                        };
+                        let on = Memo::new(move |_| sel.with(|s| s.as_ref().map(|s| s.n) == Some(n)));
+                        let ok = move || o.get().is_some_and(|o| o.how != How::No);
                         view! {
-                            <li class=cls>
-                                <b>{name}</b>
-                                <em>{move || o.get().map(|o| match o.how {
-                                    How::Walk => format!("{} d'avance", dur(o.bus - o.me)),
-                                    How::Run => format!("{} d'avance en courant", dur(o.bus - o.me)),
-                                    How::No => "trop juste".to_string(),
-                                })}</em>
-                                <div class="rt-lane me"><i style=move || format!("--w:{:.3}", o.get().map(|o| o.me / scale()).unwrap_or(0.0))></i><span>{move || o.get().map(|o| format!("Toi {}", dur(o.me)))}</span></div>
-                                <div class="rt-lane bus"><i style=move || format!("--w:{:.3}", o.get().map(|o| o.bus / scale()).unwrap_or(0.0))></i><span>{move || o.get().map(|o| format!("Bus {}", dur(o.bus)))}</span></div>
+                            <li class:go=ok class:on=move || on.get()>
+                                <button aria-pressed=move || on.get().to_string() on:click=move |_| pick(n)>
+                                    <u aria-hidden="true"></u>
+                                    <b>{name}</b>
+                                    <em>{move || o.get().map(|o| match o.how {
+                                        How::Walk => format!("{} d'avance", dur(o.bus - o.me)),
+                                        How::Run => "jouable en courant".to_string(),
+                                        How::No => "trop juste".to_string(),
+                                    })}</em>
+                                    <span class="rt-more"><span>
+                                        <span class="rt-lane me"><i style=move || format!("--w:{:.3}", o.get().map(|o| o.me / scale()).unwrap_or(0.0))></i><span>{move || o.get().map(|o| format!("Toi {}", dur(o.me)))}</span></span>
+                                        <span class="rt-lane bus"><i style=move || format!("--w:{:.3}", o.get().map(|o| o.bus / scale()).unwrap_or(0.0))></i><span>{move || o.get().map(|o| format!("Bus {}", dur(o.bus)))}</span></span>
+                                    </span></span>
+                                </button>
                             </li>
                         }
                     }/>
                 </ol>
                 <footer>
-                    {move || best.get().map(|b| {
+                    {move || sel.get().filter(|b| best.get().is_some() || b.how != How::No).map(|b| {
                         let i = b.i;
-                        view! { <button class="rt-go" aria-label=format!("Me guider à {}", b.name) on:click=move |_| { if let Some(t) = tk.get_untracked() { guide(&t, i) } }>"M'y guider"</button> }
+                        view! { <button class="rt-go" aria-label=format!("Me guider à {}", b.name) on:click=move |_| { if let Some(t) = tk.get_untracked() { guide(&t, i) } }>{if b.how == How::No { "Tenter quand même" } else { "M'y guider" }}</button> }
                     })}
                     {vid.map(|id| view! { <button class="rt-see" on:click=move |_| { close(); app::select_vehicle(&id, true) }>"Suivre le bus"</button> })}
                 </footer>
@@ -291,7 +379,7 @@ pub fn Rattrape() -> impl IntoView {
 /// État de l'écran (tests).
 #[wasm_bindgen::prelude::wasm_bindgen]
 pub fn debug_rattrape() -> String {
-    sig().and_then(|s| s.get_untracked()).map(|v| serde_json::json!({"tk": v.tk, "etat": v.state, "choix": v.best.map(|b| v.opts[b].name.clone()), "arrets": v.opts.iter().map(|o| (o.name.clone(), o.bus, o.me, format!("{:?}", o.how))).collect::<Vec<_>>()}).to_string()).unwrap_or_else(|| "null".into())
+    sig().and_then(|s| s.get_untracked()).map(|v| serde_json::json!({"tk": v.tk, "etat": v.state, "choix": v.best.map(|b| v.opts[b].name.clone()), "regarde": v.opts.get(v.sel).map(|o| o.name.clone()), "chemin": SHOW.with(|s| s.borrow().as_ref().map(|s| s.path.pts.len())), "arrets": v.opts.iter().map(|o| (o.name.clone(), o.bus, o.me, format!("{:?}", o.how))).collect::<Vec<_>>()}).to_string()).unwrap_or_else(|| "null".into())
 }
 
 /// Ouvre un arrêt par son nom (tests).

@@ -258,6 +258,12 @@ async def main():
                 await r.locator('.sb-rows li.late button').first.click()
                 await r.wait_for_timeout(1500)
                 got = await dbg(r, 'debug_rattrape')
+                other = [x for x in got['arrets'] if x[0] != got['regarde']]
+                if other:
+                    await r.locator('.rat li button', has_text=other[-1][0]).first.click()
+                    await r.wait_for_timeout(1500)
+                    g2 = await dbg(r, 'debug_rattrape')
+                    ok('Attraper : toucher un autre arrêt le montre et le choisit', g2['regarde'] == other[-1][0] and await r.locator('.rat li.on').inner_text() != '', g2['regarde'])
                 break
         await r.go_back()
         await r.wait_for_timeout(700)

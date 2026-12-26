@@ -771,9 +771,13 @@ fn build_sprites(a: &mut App, e: &mut Engine) {
     for (p, sl, alpha) in badge_list.into_iter().rev() {
         push(&mut screen, (p.0 as f32, p.1 as f32), (sl.w, sl.h), 0.0, sl.uv, [alpha as f32; 4], 0.0);
     }
+    // rattraper un bus : chemin à pied vers l'arrêt choisi, et les autres arrêts proposés
+    if let Some((dots, marks)) = crate::rattrape::show(e) {
+        guide_sprites(e, &mut ground, &mut screen, dots, None, marks, body_scale as f32, dark);
+    }
     // ta position
     if let Some((puck, marks)) = guide {
-        guide_sprites(e, &mut ground, &mut screen, puck, marks, body_scale as f32, dark);
+        guide_sprites(e, &mut ground, &mut screen, crate::nav::dots(e), puck, marks, body_scale as f32, dark);
     } else if let (Some(m0), true) = (a.me, a.me_disp.ok) {
         let m = Me { lat: a.me_disp.lat, lon: a.me_disp.lon, ..m0 };
         let rp = to_ref(m.lat, m.lon);
@@ -1221,10 +1225,10 @@ fn ago(ts: f64) -> String {
 }
 
 /// Arrêts du trajet guidé (avec leur nom quand il compte) et flèche ou véhicule qui te représente.
-fn guide_sprites(e: &mut Engine, ground: &mut Vec<f32>, screen: &mut Vec<f32>, puck: Option<((f64, f64), f64, [u8; 3], Option<&'static str>)>, marks: Vec<crate::nav::Mark>, scale: f32, dark: bool) {
+fn guide_sprites(e: &mut Engine, ground: &mut Vec<f32>, screen: &mut Vec<f32>, dots: Vec<((f64, f64), [u8; 3], f32, bool)>, puck: Option<((f64, f64), f64, [u8; 3], Option<&'static str>)>, marks: Vec<crate::nav::Mark>, scale: f32, dark: bool) {
     let alpha = e.route.as_ref().map(|r| r.alpha).unwrap_or(1.0);
     let sz = (15.0 + (e.cam.zoom - 15.0).clamp(-2.0, 3.0) * 3.4) as f32;
-    for (p, c, g, past) in crate::nav::dots(e) {
+    for (p, c, g, past) in dots {
         let g = if past { 0.0 } else { g };
         let c = if past { if dark { [0x4c, 0x56, 0x64] } else { [0xb4, 0xbd, 0xc9] } } else { c.map(|x| (x as f32 + (255.0 - x as f32) * g * 0.8) as u8) };
         push(ground, to_ref(p.0, p.1), (sz * (1.0 + g * 0.5), sz * (1.0 + g * 0.5)), 0.0, [0.0; 4], premul(c, alpha), 7.0);
