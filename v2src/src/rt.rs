@@ -67,6 +67,8 @@ pub struct Rt {
     pub cancelled: HashSet<String>,
     /// arrêts non desservis par ligne
     pub skp: HashMap<String, HashSet<usize>>,
+    /// retards constatés d'après la position des véhicules (passage.rs)
+    pub held: HashMap<String, crate::passage::Held>,
     pub ts: f64,
     pub ok: f64,
     pub alerts: Vec<Alert>,
@@ -264,13 +266,24 @@ impl Rt {
             .collect()
     }
 
+    /// Passage au rang `n`, recalé si le véhicule est visiblement plus en retard que ce que dit le réseau.
+    pub fn fix(&self, t: &Trip, n: usize) -> StopTime {
+        let mut x = t.s[n];
+        if let Some(h) = self.held.get(&t.tk).filter(|h| n >= h.from) {
+            x.a += h.shift;
+            x.d += h.shift;
+            x.dl = Some(x.dl.unwrap_or(0.0) + h.shift / 1000.0);
+        }
+        x
+    }
+
     /// Prochains passages à un groupe d'arrêts (départ ≥ maintenant − 30 s), triés.
     pub fn board(&self, gr: &[usize], now: f64) -> Vec<(&Trip, StopTime, usize)> {
         let mut v = vec![];
         for &i in gr {
             for (tk, n) in self.at.get(&i).map(|x| x.as_slice()).unwrap_or(&[]) {
                 if let Some(t) = self.trips.get(tk) {
-                    let x = t.s[*n];
+                    let x = self.fix(t, *n);
                     if x.d >= now - 30000.0 {
                         v.push((t, x, i));
                     }

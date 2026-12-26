@@ -160,7 +160,7 @@ impl Tt {
         let Some(tu) = rt.trips.get(&tr.tk) else { return sched };
         let pick = |jj: usize| -> Option<crate::rt::StopTime> {
             let sc = tr.b + p.off[jj];
-            tu.s.iter().filter(|x| x.i == p.st[jj]).min_by(|a, b| (a.a - sc).abs().partial_cmp(&(b.a - sc).abs()).unwrap_or(std::cmp::Ordering::Equal)).copied().filter(|x| (x.a - sc).abs() < 75.0 * 60000.0)
+            tu.s.iter().enumerate().filter(|(_, x)| x.i == p.st[jj]).map(|(n, _)| rt.fix(tu, n)).min_by(|a, b| (a.a - sc).abs().partial_cmp(&(b.a - sc).abs()).unwrap_or(std::cmp::Ordering::Equal)).filter(|x| (x.a - sc).abs() < 75.0 * 60000.0)
         };
         if let Some(x) = pick(j) {
             return if dep { x.d } else { x.a };

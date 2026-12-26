@@ -41,6 +41,11 @@ pub struct VehView {
     pub from: Option<(String, bool)>,
     /// avancée vers le prochain arrêt (0 à 1) et secondes restantes
     pub bead: Option<(f64, f64)>,
+    /// horaires recalés : pourquoi
+    pub late: Option<&'static str>,
+    pub tk: String,
+    /// des arrêts à venir sont à portée de marche
+    pub catch: bool,
     pub id: String,
     pub line: String,
     pub badge: String,
@@ -95,6 +100,13 @@ pub struct LineStop {
 
 #[derive(Clone, PartialEq, Debug)]
 pub struct Dep {
+    pub tk: String,
+    /// le GPS montre qu'il est plus en retard que l'heure annoncée
+    pub wait: Option<&'static str>,
+    /// véhicule vraiment devant l'arrêt
+    pub here: bool,
+    /// trop tard ici, mais jouable : où et comment
+    pub catch: Option<String>,
     /// part restante d'une fenêtre de 15 min (1 = plus loin)
     pub frac: f64,
     pub badge: String,
@@ -863,6 +875,7 @@ pub fn App() -> impl IntoView {
         <crate::screens::BikeScreen view=u.view/>
         <crate::panes::TabBar tab=u.tab/>
         <crate::netplan::NetPlan/>
+        <crate::rattrape::Rattrape/>
         <crate::peek::LinePeek/>
         <crate::nav_ui::NavScreen nav=u.nav/>
         <crate::panes::TourOverlay tour=u.tour/>

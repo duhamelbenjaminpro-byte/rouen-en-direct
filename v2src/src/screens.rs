@@ -89,6 +89,8 @@ fn VehBody(vv: Memo<Option<VehView>>) -> impl IntoView {
                 "Course déviée : il suit le tracé de déviation publié par le réseau."
             } else if v.disrupted {
                 "Ligne perturbée : position GPS réelle, sans estimation."
+            } else if let Some(l) = v.late {
+                l
             } else {
                 return None;
             })
@@ -141,6 +143,7 @@ fn VehBody(vv: Memo<Option<VehView>>) -> impl IntoView {
                         }).unwrap_or_default())
                     }}</span>
                     <span class="vs-facts">
+                        {move || vv.with(|v| v.as_ref().filter(|v| v.catch).map(|v| v.tk.clone())).map(|tk| view! { <button class="vs-catch" on:click=move |_| crate::rattrape::open(&tk)>"Où l'attraper"</button> })}
                         {g(|v| v.occ.clone())}
                         {move || vv.with(|v| v.as_ref().map(|v| v.acc).unwrap_or(false)).then(|| view! { <span class="vs-acc" title="Accessible en fauteuil">"Accessible"</span> })}
                     </span>
@@ -198,6 +201,9 @@ fn unreachable_veh() -> VehView {
     VehView {
         from: None,
         bead: None,
+        late: None,
+        tk: String::new(),
+        catch: false,
         id: String::new(),
         line: String::new(),
         badge: String::new(),
@@ -320,39 +326,40 @@ fn StopBody(sv: Memo<Option<StopView>>) -> impl IntoView {
                         if has_deps.get() {
                             return view! {
                                 <ul>
-                                    <For each={move || deps.get().into_iter().enumerate().collect::<Vec<_>>()} key={|(k, d): &(usize, crate::ui::Dep)| (*k, d.badge.clone(), d.head.clone(), d.mins.clone(), d.hm.clone())} children={move |(k, d): (usize, crate::ui::Dep)| {
+                                    <For each={move || deps.get().into_iter().enumerate().collect::<Vec<_>>()} key={|(k, d): &(usize, crate::ui::Dep)| (*k, d.badge.clone(), d.head.clone(), d.mins.clone(), d.hm.clone(), d.wait, d.here, d.catch.clone(), d.tk.clone())} children={move |(k, d): (usize, crate::ui::Dep)| {
                                         let soon = d.mins == "0" || d.mins.starts_with('<');
                                         let vd = verdict(mins_of(&d.mins), sv.with_untracked(|v| v.as_ref().and_then(|v| v.reach)));
                                         let cls = vd.map(|x| x.0).unwrap_or("");
                                         view! {
-                                            <li style=format!("--k:{k}") class=cls class:rt=d.live.is_some()>
-                                                {match d.vid.clone() {
-                                                    // un départ en direct se touche : suivi du véhicule
-                                                    Some(id) => view! { <button class="sb-row" title="Suivre ce véhicule" on:click=move |_| app::select_vehicle(&id, true)>
-                                                <span class="sb-b" style=format!("--bg:{};--fg:{}", d.bg, d.fg)>{d.badge.clone()}</span>
-                                                <span class="sb-h">
-                                                    <b>{d.head.clone()}</b>
-                                                    <small>
-                                                        {match &d.live { Some(n) => format!("En direct · n° {n}{}", if d.acc { " · accessible" } else { "" }), None => format!("Prévu à {}", d.hm) }}
-                                                        {d.delay.clone().map(|(t, k)| view! { <span class=format!("dl {k}")>{format!(" · {t}")}</span> })}
-                                                    </small>
-                                                    {vd.map(|(_, t)| view! { <em class="sb-vd">{t}</em> })}
-                                                </span>
-                                                <span class="sb-m" class:soon=soon>{if soon { view! { <b>"À quai"</b> }.into_any() } else { view! { <b>{d.mins.clone()}</b><i>"min"</i> }.into_any() }}</span>
-                                            <i class="sb-go-i chev" aria-hidden="true"></i></button> }.into_any(),
-                                                    None => view! { <div class="sb-row">
-                                                <span class="sb-b" style=format!("--bg:{};--fg:{}", d.bg, d.fg)>{d.badge.clone()}</span>
-                                                <span class="sb-h">
-                                                    <b>{d.head.clone()}</b>
-                                                    <small>
-                                                        {match &d.live { Some(n) => format!("En direct · n° {n}{}", if d.acc { " · accessible" } else { "" }), None => format!("Prévu à {}", d.hm) }}
-                                                        {d.delay.clone().map(|(t, k)| view! { <span class=format!("dl {k}")>{format!(" · {t}")}</span> })}
-                                                    </small>
-                                                    {vd.map(|(_, t)| view! { <em class="sb-vd">{t}</em> })}
-                                                </span>
-                                                <span class="sb-m" class:soon=soon>{if soon { view! { <b>"À quai"</b> }.into_any() } else { view! { <b>{d.mins.clone()}</b><i>"min"</i> }.into_any() }}</span>
-                                            </div> }.into_any(),
-                                                }}
+                                            <li style=format!("--k:{k}") class=cls class:rt=d.live.is_some() class:save=d.catch.is_some()>
+                                                {
+                                                    let inner = view! {
+                                                        <span class="sb-b" style=format!("--bg:{};--fg:{}", d.bg, d.fg)>{d.badge.clone()}</span>
+                                                        <span class="sb-h">
+                                                            <b>{d.head.clone()}</b>
+                                                            <small>
+                                                                {match (&d.live, d.wait) {
+                                                                    (Some(n), Some(w)) => format!("En direct · n° {n} · {w}"),
+                                                                    (Some(n), None) => format!("En direct · n° {n}{}", if d.acc { " · accessible" } else { "" }),
+                                                                    _ => format!("Prévu à {}", d.hm),
+                                                                }}
+                                                                {d.delay.clone().map(|(t, k)| view! { <span class=format!("dl {k}")>{format!(" · {t}")}</span> })}
+                                                            </small>
+                                                            {match d.catch.clone() {
+                                                                Some(c) => Some(view! { <em class="sb-vd">{c}</em> }.into_any()),
+                                                                None => vd.map(|(_, t)| view! { <em class="sb-vd">{t}</em> }.into_any()),
+                                                            }}
+                                                        </span>
+                                                        <span class="sb-m" class:soon=soon>{if soon { view! { <b>{if d.here { "À quai" } else { "Imminent" }}</b> }.into_any() } else { view! { <b>{d.mins.clone()}</b><i>"min"</i> }.into_any() }}</span>
+                                                    };
+                                                    // trop tard ici : le toucher montre où l'attraper. Sinon, suivi du véhicule en direct
+                                                    let late = cls == "late";
+                                                    match (d.vid.clone(), late) {
+                                                        (_, true) => { let tk = d.tk.clone(); view! { <button class="sb-row" title="Où l'attraper" on:click=move |_| crate::rattrape::open(&tk)>{inner}<i class="sb-go-i chev" aria-hidden="true"></i></button> }.into_any() }
+                                                        (Some(id), _) => view! { <button class="sb-row" title="Suivre ce véhicule" on:click=move |_| app::select_vehicle(&id, true)>{inner}<i class="sb-go-i chev" aria-hidden="true"></i></button> }.into_any(),
+                                                        _ => view! { <div class="sb-row">{inner}</div> }.into_any(),
+                                                    }
+                                                }
                                             </li>
                                         }
                                     }}/>

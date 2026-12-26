@@ -369,10 +369,12 @@ def main(dossiers):
     jours = sorted({jour(c) for c in T})
     print(len(T), 'courses,', len(jours), 'jours :', ', '.join(jours))
     if len(jours) < 2:
-        sys.exit('Il faut au moins deux jours de relevés pour juger le nouveau modèle.')
+        print('Il faut au moins deux jours de relevés pour juger le nouveau modèle : rien à changer pour l\'instant.')
+        return
     ancien, neuf = [c for c in T if jour(c) != jours[-1]], [c for c in T if jour(c) == jours[-1]]
     if len(ancien) < 300 or len(neuf) < 100:
-        sys.exit('Trop peu de courses pour juger le nouveau modèle.')
+        print('Trop peu de courses pour juger le nouveau modèle : rien à changer pour l\'instant.')
+        return
     m, FS, _ = apprendre(ancien)
     res = []
     print('Essai sur le', jours[-1], ':', len(neuf), 'courses jamais vues')

@@ -239,6 +239,11 @@ const GPS_HOLD: f64 = 180_000.0;
 const VMAX: f64 = 15.0;
 
 impl Veh {
+    /// Avancée au dernier relevé, si le véhicule est sur son tracé (m).
+    pub fn fix(&self) -> Option<f64> {
+        self.g_d
+    }
+
     /// Avancée affichée le long du tracé habituel (m).
     pub fn along(&self) -> Option<f64> {
         if self.on_det { None } else { self.last_d.or(self.g_d) }

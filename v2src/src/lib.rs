@@ -11,6 +11,8 @@ pub mod nav;
 pub mod nav_ui;
 pub mod relief;
 pub mod schema;
+pub mod passage;
+pub mod rattrape;
 pub mod trajet;
 mod learn;
 pub mod live;

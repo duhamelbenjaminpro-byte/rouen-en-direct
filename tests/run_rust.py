@@ -242,6 +242,28 @@ async def main():
         ok('Guidage : consigne et heure d\'arrivée ; un retour prévient, le second quitte', n3 and n3['title'] and n3['eta'] and kept == 1 and await g.locator('.nv').count() == 0 and not gerr, '; '.join(gerr[:2]))
         await c2.close()
 
+        # 12 ter. trop tard ici : l'écran « attraper » s'ouvre et se ferme, l'arrêt reste derrière
+        c3 = await b.new_context(viewport={'width': 390, 'height': 844}, geolocation={'latitude': 49.4431, 'longitude': 1.0893, 'accuracy': 8}, permissions=['geolocation'], service_workers='block')
+        await c3.add_init_script("localStorage.setItem('rouen-tour','1');localStorage.setItem('rouen-geo','precise')")
+        r = await c3.new_page()
+        rerr = []
+        r.on('pageerror', lambda e: rerr.append(str(e)[:200]))
+        await r.goto(URL)
+        await r.wait_for_timeout(8000)
+        got = None
+        for name in ['Hôtel de Ville', 'Pasteur', 'Boulingrin', 'Saint-Marc', 'Gare-Rue Verte', 'Joffre-Mutualité', 'Martainville']:
+            await r.evaluate("n=>import('./pkg/rouen.js').then(m=>m.debug_stop(n))", name)
+            await r.wait_for_timeout(1500)
+            if await r.locator('.sb-rows li.late').count():
+                await r.locator('.sb-rows li.late button').first.click()
+                await r.wait_for_timeout(1500)
+                got = await dbg(r, 'debug_rattrape')
+                break
+        await r.go_back()
+        await r.wait_for_timeout(700)
+        ok('Trop tard ici : les arrêts où attraper le bus, puis retour au tableau', got and await r.locator('.rat').count() == 0 and await r.locator('.sb').count() == 1 and not rerr, str(got)[:120] + '; '.join(rerr[:2]))
+        await c3.close()
+
         # 13. raccourci de l'icône
         await pg.goto(URL.split('?')[0] + '?go=route')
         await pg.wait_for_timeout(6000)

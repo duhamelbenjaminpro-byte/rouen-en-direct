@@ -1372,6 +1372,8 @@ fn next_deps(a: &App, i: usize, n: usize) -> Vec<ui::MiniDep> {
 
 pub fn refresh_sheet(a: &mut App) {
     let now = wall();
+    crate::passage::update(&a.net, &a.fleet, &mut a.rt, now);
+    crate::rattrape::refresh(a, now);
     // plan schématique : affiché tant que le plan est ouvert, sauf en mode carte, ligne absente du schéma ou véhicule suivi
     let sch = a.plan && crate::netplan::schema_mode() && a.sel_veh.is_none() && crate::schema::has(a.sel_line.as_deref());
     if sch != crate::schema::wanted() {
@@ -1408,13 +1410,14 @@ pub fn refresh_sheet(a: &mut App) {
             _ => String::new(),
         } };
         let next: Vec<ui::NextStop> = a.rt.trips.get(&o.v.tk).filter(|_| !o.no_trip).map(|t| {
-            t.s.iter().filter(|x| x.a > now - 30000.0).take(10).map(|x| ui::NextStop { i: x.i, name: net.s[x.i].0.clone(), hm: hm(x.a), inmin: in_min(x.a) }).collect()
+            (0..t.s.len()).map(|n| a.rt.fix(t, n)).filter(|x| x.a > now - 30000.0).take(10).map(|x| ui::NextStop { i: x.i, name: net.s[x.i].0.clone(), hm: hm(x.a), inmin: in_min(x.a) }).collect()
         }).unwrap_or_default();
         // course déviée avec tracé officiel : elle avance sur ce tracé (ce n'est pas « sans estimation »)
         let on_detour = o.on_det;
         let disr = !on_detour && !o.v.depot && crate::detour::geo(&o.v.tk).is_none() && o.v.rk.as_deref().map(|rk| a.rt.trip_disrupted(rk, &o.v.tk, now) || crate::more::guessed(rk)).unwrap_or(false);
         // perle entre l'arrêt quitté et le prochain (arrondie pour ne pas reconstruire la fiche à chaque image)
-        let bead = a.rt.trips.get(&o.v.tk).filter(|_| !o.no_trip).and_then(|t| {
+        let held = a.rt.held.get(&o.v.tk).copied();
+        let bead = a.rt.trips.get(&o.v.tk).filter(|_| !o.no_trip && held.is_none()).and_then(|t| {
             let k = t.s.iter().position(|x| x.a > now - 30000.0)?;
             let nx = t.s[k].a;
             let pv = if k > 0 { t.s[k - 1].d } else { nx - 120_000.0 };
@@ -1431,6 +1434,9 @@ pub fn refresh_sheet(a: &mut App) {
                     .map(|(_, n)| (n.name.clone(), true))
             }),
             bead,
+            late: held.map(|h| if h.term { "Pas encore parti de son terminus : horaires recalés sur sa vraie position." } else { "En retard sur l'heure annoncée : horaires recalés sur sa vraie position." }),
+            tk: o.v.tk.clone(),
+            catch: a.me.is_some() && a.rt.trips.get(&o.v.tk).is_some_and(|t| crate::rattrape::near(a, t, now)),
             id: o.v.id.clone(),
             line: r.map(|r| r.n.clone()).unwrap_or_else(|| "Hors service".into()),
             badge: r.map(short_name).unwrap_or_else(|| "?".into()),
@@ -1496,6 +1502,12 @@ pub fn refresh_sheet(a: &mut App) {
         let dirs: Vec<String> = order.iter().map(|&k| dirs[k].clone()).collect();
         let dir_lines: Vec<Vec<(String, String, String)>> = order.iter().map(|&k| dir_lines[k].clone()).collect();
         let dsel = a.dir_sel.get(&name).filter(|d| dirs.contains(d)).cloned();
+        let reach = a.me.and_then(|m| {
+            let (spd, mrg) = crate::plan::prefs();
+            let s0 = &net.s[i];
+            let w = (dist(m.lat, m.lon, s0.1, s0.2) * 1.3 / (spd / 3.6) / 60.0).ceil();
+            (w <= 45.0).then_some((w.max(1.0) as u32, mrg as u32))
+        });
         let deps: Vec<ui::Dep> = board
             .into_iter()
             .filter(|(t, _, _)| dsel.as_ref().map(|d| &clean_head(&t.head) == d).unwrap_or(true))
@@ -1504,7 +1516,13 @@ pub fn refresh_sheet(a: &mut App) {
                 let r = net.r.get(&t.rk)?;
                 let (n0, bg, fg) = badge_of(r);
                 let veh = a.fleet.v.values().find(|o| o.v.tk == t.tk);
+                let held = a.rt.held.get(&t.tk);
+                let s = &net.s[q];
                 Some(ui::Dep {
+                    tk: t.tk.clone(),
+                    wait: held.filter(|h| h.term).map(|_| "encore au terminus"),
+                    here: veh.is_some_and(|o| crate::passage::at_quay(o, s.1, s.2)),
+                    catch: reach.filter(|r| ((x.d - now) / 60_000.0).round() < r.0 as f64).and_then(|_| crate::rattrape::hint(a, t, q, now)),
                     frac: if x.d - now < 15.0 * 60_000.0 { ((x.d - now) / (15.0 * 60_000.0)).max(0.0) } else { 1.0 },
                     badge: n0,
                     bg,
@@ -1512,7 +1530,7 @@ pub fn refresh_sheet(a: &mut App) {
                     head: if t.head.is_empty() { r.l.clone() } else { clean_head(&t.head) },
                     mins: mins(x.d),
                     hm: hm(x.d),
-                    delay: delay_txt(x.dl),
+                    delay: if held.is_some_and(|h| h.term) { None } else { delay_txt(x.dl) },
                     live: veh.map(|o| o.v.num.clone()),
                     vid: veh.map(|o| o.v.id.clone()),
                     acc: veh.map(|o| o.v.acc).unwrap_or(false),
@@ -1535,12 +1553,7 @@ pub fn refresh_sheet(a: &mut App) {
             rt_ready: a.rt.ok > 0.0,
             alerts: alert_views(a, &rks, &gr),
             sched: crate::timetable::next_sched(net, &gr, now, 4),
-            reach: a.me.and_then(|m| {
-                let (spd, mrg) = crate::plan::prefs();
-                let s0 = &net.s[i];
-                let w = (dist(m.lat, m.lon, s0.1, s0.2) * 1.3 / (spd / 3.6) / 60.0).ceil();
-                (w <= 45.0).then_some((w.max(1.0) as u32, mrg as u32))
-            }),
+            reach,
         })
     } else if let Some(k) = a.sel_line.as_ref() {
         let r = &net.r[k];
@@ -1901,6 +1914,10 @@ pub fn nav_back() {
     }
     if crate::peek::is_open() {
         crate::peek::clear();
+        return;
+    }
+    if crate::rattrape::is_open() {
+        crate::rattrape::close();
         return;
     }
     let (sel, plan, focus, tab_home) = with(|a| {

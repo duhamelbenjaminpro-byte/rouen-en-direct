@@ -534,8 +534,9 @@ fn times(a: &App, r: &Ride) -> (f64, f64, bool) {
         // l'arrêt de montée n'est plus annoncé : la course est déjà passée, l'arrivée reste connue
         return (r.dep, t.s.iter().find(|s| s.i == y.i).map(|s| s.a).unwrap_or(r.arr), true);
     };
-    let arr = t.s[k..].iter().find(|s| s.i == y.i).map(|s| s.a).unwrap_or(r.arr + t.s[k].d - r.dep);
-    (t.s[k].d, arr, true)
+    let dep = a.rt.fix(t, k).d;
+    let arr = (k..t.s.len()).find(|&n| t.s[n].i == y.i).map(|n| a.rt.fix(t, n).a).unwrap_or(r.arr + dep - r.dep);
+    (dep, arr, true)
 }
 
 /// Véhicule qui assure la course.
@@ -1206,8 +1207,9 @@ impl Nav {
                     v.sub = match vehicle(a, r).filter(|_| !sim) {
                         Some(o) => {
                             let d = dist(stop.0, stop.1, o.disp.0, o.disp.1);
+                            let term = a.rt.held.get(&r.tk).is_some_and(|h| h.term);
                             let before = a.rt.trips.get(&r.tk).map(|t| t.s.iter().take_while(|s| s.i != r.stops[0].i).filter(|s| s.a > now).count()).unwrap_or(0);
-                            if d < 60.0 { format!("Il est là, n° {}", o.v.num) } else { format!("À {}, {}", { let m = metres(d); format!("{} {}", m.0, m.1) }, if before > 1 { format!("encore {before} arrêts avant toi") } else { "il arrive chez toi".into() }) }
+                            if d < 60.0 { format!("Il est là, n° {}", o.v.num) } else if term { "Pas encore parti de son terminus".to_string() } else { format!("À {}, {}", { let m = metres(d); format!("{} {}", m.0, m.1) }, if before > 1 { format!("encore {before} arrêts avant toi") } else { "il arrive chez toi".into() }) }
                         }
                         None => format!("Arrêt {}, prévu à {}", r.stops[0].name, hm(dep)),
                     };
